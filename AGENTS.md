@@ -54,7 +54,7 @@ Use src/public, src/model, src/core, src/backend, and separate frontend director
 2. Review dependencies, identities, lifetime and business invariants.
 3. Implement a minimal vertical slice using Memory; introduce only the backend operations actually needed.
 4. Add focused tests and a runnable example. Verify that Model works without Application.Initialize and that Public and Model share identical record, ID and vector types. For lists, cover empty, filtered, reloaded and cleared snapshots, native iteration, independent vector edits, and detached list and record readability across application sessions. Test failure paths and assertions-enabled/disabled builds as applicable.
-5. Check documentation and report actual build/test results and limitations. Do not claim tests were run if they were not.
+5. Build with `./build.sh` and run `./tests/run.sh` to verify all tests in both assertion modes. Keep the runner and GPR main list in sync when adding tests. Check documentation and report actual build/test results and limitations. Do not claim tests were run if they were not.
 6. Extend the design incrementally; preserve agreed behavior unless a deliberate change is documented.
 
 Prefer small coherent commits. Keep examples backend-independent where possible. Do not change unrelated files or rewrite history without explicit authorization. Never commit credentials, real tenant records, bank statements, private database files, or generated build artifacts. Use synthetic data for tests and examples.

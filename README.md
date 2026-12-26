@@ -110,21 +110,21 @@ Minimal Memory-backed house and apartment management slice with one shared Model
 Requires GNAT and GPRbuild:
 
 ```sh
-gprbuild -p -P imo.gpr
+./build.sh
 ./bin/haus
 ./bin/wohnung
-./bin/test_haeuser
-./bin/test_wohnungen
-./bin/test_model
 ```
 
-To run the tests again with assertions disabled:
+Run all tests with assertions enabled and disabled:
 
 ```sh
-gprbuild -p -f -P imo.gpr -XIMO_ASSERTIONS=disabled
-./bin/test_haeuser
-./bin/test_wohnungen
-./bin/test_model
+./tests/run.sh
+```
+
+The build script uses the default Memory backend and forwards additional arguments to GPRbuild. For example, to build with assertions disabled:
+
+```sh
+./build.sh -XIMO_ASSERTIONS=disabled
 ```
 
 The minimal implementation and adapted test sources were reviewed but could not be compiled or executed in the development environment because GNAT and GPRbuild were unavailable.

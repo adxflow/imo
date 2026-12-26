@@ -13,7 +13,6 @@ with NAT.Tables;
 with GUI.Style; use GUI.Style;
 with GUI.Utils; use GUI.Utils;
 with GUI.Dialogs;
-with GUI.Buildings;
 
 package body GUI.Units is
    function Area_Image (Value : IMO.Units.Area_Type) return String is
@@ -119,6 +118,15 @@ package body GUI.Units is
    end Load_Form;
 
    procedure Refresh is
+      function Building_Name (Id : Id_Type) return String is
+      begin
+         for Item of Parents loop
+            if Item.Id = Id then
+               return To_String (Item.Name) & " (#" & Image (Id) & ")";
+            end if;
+         end loop;
+         return "#" & Image (Id);
+      end Building_Name;
    begin
       Items.Load;
       Parents.Load;
@@ -129,7 +137,7 @@ package body GUI.Units is
       Table.Clear;
       for Item of Items loop
          Table.Add_Row ((Text (Image (Item.Id)), Item.Name,
-              Text (GUI.Buildings.Building_Name (Parents, Item.Building_Id)),
+              Text (Building_Name (Item.Building_Id)),
               Text (Area_Image (Item.Area)), Text (Image (Item.Floor))));
       end loop;
       Reset_Form;

@@ -1,5 +1,7 @@
 with Ada.Strings; use Ada.Strings;
 with Ada.Strings.Fixed;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
+with IMO.Types; use IMO.Types;
 with IMO.Properties;
 with IMO.Buildings;
 with IMO.Units;
@@ -9,8 +11,6 @@ with NAT.Labels;
 with NAT.Tables;
 with GUI.Style; use GUI.Style;
 with GUI.Utils; use GUI.Utils;
-with GUI.Buildings;
-with GUI.Units;
 
 package body GUI.Overview is
    type Metric_Kind is (Property_Count, Building_Count, Unit_Count, Total_Area);
@@ -46,6 +46,27 @@ package body GUI.Overview is
    end Format_Area;
 
    procedure Refresh is
+      function Building_Name (Id : Id_Type) return String is
+      begin
+         for Item of Building_List loop
+            if Item.Id = Id then
+               return To_String (Item.Name) & " (#" & Image (Id) & ")";
+            end if;
+         end loop;
+         return "#" & Image (Id);
+      end Building_Name;
+
+      function Area_Image (Value : IMO.Units.Area_Type) return String is
+         Result : String := Ada.Strings.Fixed.Trim (IMO.Units.Area_Type'Image (Value), Both);
+      begin
+         for C of Result loop
+            if C = '.' then
+               C := ',';
+            end if;
+         end loop;
+         return Result;
+      end Area_Image;
+
       Area : Total_Area_Type := 0.0;
    begin
       Property_List.Load;
@@ -58,8 +79,8 @@ package body GUI.Overview is
       for Item of Unit_List loop
          Area := Area + Total_Area_Type (Item.Area);
          Overview_Table.Add_Row
-           ((Item.Name, Text (GUI.Buildings.Building_Name (Building_List, Item.Building_Id)),
-             Text (GUI.Units.Area_Image (Item.Area) & " m²"), Text (Image (Item.Floor))));
+           ((Item.Name, Text (Building_Name (Item.Building_Id)),
+             Text (Area_Image (Item.Area) & " m²"), Text (Image (Item.Floor))));
       end loop;
       Metric_Values (Total_Area).Set_Text (Format_Area (Area));
    end Refresh;

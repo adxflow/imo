@@ -13,17 +13,6 @@ with GUI.Utils; use GUI.Utils;
 with GUI.Dialogs;
 
 package body GUI.Buildings is
-   function Building_Name (List : IMO.Buildings.Building_List_Type;
-                           Id : Id_Type) return String is
-   begin
-      for Item of List loop
-         if Item.Id = Id then
-            return To_String (Item.Name) & " (#" & Image (Id) & ")";
-         end if;
-      end loop;
-      return "#" & Image (Id);
-   end Building_Name;
-
    type Field_Kind is (Name_Field, Street_Field, Postal_Field, City_Field);
 
    Items : IMO.Buildings.Building_List_Type;

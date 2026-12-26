@@ -1,4 +1,4 @@
-with IMO.Model.Haeuser;
+with IMO.Model.Haeuser; use IMO.Model.Haeuser;
 
 package IMO.Haeuser is
    subtype Haus_Id_Type is Model.Haeuser.Haus_Id_Type;

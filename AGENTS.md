@@ -23,6 +23,7 @@ Use src/public, src/model, src/core, src/backend, and separate frontend director
 ## 3. Ada and API conventions
 
 - Target Ada 2012. Prefer standard Ada packages, strongly typed operations, limited interfaces and composition over unnecessary class hierarchies or custom runtime mechanisms.
+- Prefer `with ...; use ...;` in Public business package specifications and use unqualified imported names when unambiguous. Keep Model subtype and renaming targets explicitly qualified when exposing the same names in Public.
 - Use direct child packages of IMO for public business concepts. Avoid redundant Domain/Public namespaces.
 - Use consistent German business vocabulary, ASCII source identifiers and English operation names (Initialize, Shutdown, Create, Open, Save, Delete, Get_*, Set_*, Add_*, Remove_*, Is_*, Has_*).
 - Standardize the Object API: Create, Open, Save, Delete, Get_* and Set_*; Save handles insertion and update. Define each tagged business record and vector once in Model. Expose that record and vector via subtype and package renaming in the respective public business package, alongside a private editable object and vector-derived list (e.g. Haus_Type, Haus_Record_Type and Haus_List_Type in IMO.Haeuser). Keep primitive record getters in Model and rename them in Public.

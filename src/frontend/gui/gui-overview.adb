@@ -8,6 +8,7 @@ with NAT.Styles;
 with NAT.Labels;
 with NAT.Tables;
 with GUI.Style; use GUI.Style;
+with GUI.Main; use GUI.Main;
 
 package body GUI.Overview is
    type Metric_Kind is (Property_Count, Building_Count, Unit_Count, Total_Area);

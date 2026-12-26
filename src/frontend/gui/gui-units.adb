@@ -4,12 +4,12 @@ with IMO.Types; use IMO.Types;
 with IMO.Units;
 with IMO.Buildings;
 with NAT.Buttons;
-with NAT.Dialogs;
 with NAT.Entries;
 with NAT.Labels;
 with NAT.Selectors;
 with NAT.Tables;
 with GUI.Style; use GUI.Style;
+with GUI.Main; use GUI.Main;
 
 package body GUI.Units is
    type Field_Kind is (Name_Field, Area_Field, Floor_Field);
@@ -154,8 +154,7 @@ package body GUI.Units is
                Editor.Status.Set_Text ("Bitte einen Datensatz auswählen.");
                return;
             end if;
-            if NAT.Dialogs.Confirm (Window, "Datensatz löschen",
-                "Einheit #" & Image (Editor_Id) & " wirklich löschen?")
+            if Confirm_Delete ("Einheit #" & Image (Editor_Id) & " wirklich löschen?")
             then
                declare
                   Item : IMO.Units.Unit_Type;

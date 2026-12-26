@@ -12,6 +12,7 @@ with NAT.Layout;
 with NAT.Labels;
 with NAT.Buttons;
 with NAT.Menus;
+with NAT.Dialogs;
 with NAT.Styles;
 with GUI.Style; use GUI.Style;
 with GUI.Overview;
@@ -19,7 +20,10 @@ with GUI.Properties;
 with GUI.Buildings;
 with GUI.Units;
 
-package body GUI is
+package body GUI.Main is
+   function Confirm_Delete (Message : String) return Boolean is
+     (NAT.Dialogs.Confirm (Window, "Datensatz löschen", Message));
+
    function Text (Value : String) return Unbounded_String is (To_Unbounded_String (Value));
 
    function Image (Id : Id_Type) return String is
@@ -120,10 +124,10 @@ package body GUI is
       procedure Refresh_Page (Kind : Page_Kind) is
       begin
          case Kind is
-            when Overview_Page => Overview.Refresh;
-            when Property_Page => Properties.Refresh;
-            when Building_Page => Buildings.Refresh;
-            when Unit_Page => Units.Refresh;
+            when Overview_Page => GUI.Overview.Refresh;
+            when Property_Page => GUI.Properties.Refresh;
+            when Building_Page => GUI.Buildings.Refresh;
+            when Unit_Page => GUI.Units.Refresh;
          end case;
       end Refresh_Page;
 
@@ -160,10 +164,10 @@ package body GUI is
                     else "Verwaltung der Einheiten"));
          Style_Label (Page_Subtitle, Muted);
          case Kind is
-            when Overview_Page => Overview.Build (Page);
-            when Property_Page => Properties.Build (Page);
-            when Building_Page => Buildings.Build (Page);
-            when Unit_Page => Units.Build (Page);
+            when Overview_Page => GUI.Overview.Build (Page);
+            when Property_Page => GUI.Properties.Build (Page);
+            when Building_Page => GUI.Buildings.Build (Page);
+            when Unit_Page => GUI.Units.Build (Page);
          end case;
          Body_Panel.Show;
       end Navigate;
@@ -263,4 +267,4 @@ package body GUI is
          IMO.Application.Shutdown;
          raise;
    end Run;
-end GUI;
+end GUI.Main;

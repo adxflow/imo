@@ -162,7 +162,7 @@ Target: Ada 2012, GNAT and GPRbuild, with no external library required for the d
 ### Optional NAT desktop frontend
 
 The desktop frontend in `src/frontend/gui` uses only the public NAT and IMO APIs.
-The `GUI` package owns the window and navigation; child packages `Style`,
+The pure `GUI` package is a namespace. `GUI.Main` owns the window and navigation; child packages `Style`,
 `Overview`, `Properties`, `Buildings` and `Units` implement the common style
 and individual pages. `GUI_Main` is the executable entry point; the binary
 remains `bin/imo_gui`. Each page owns its own list snapshots and editor state.

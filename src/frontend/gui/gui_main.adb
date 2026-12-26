@@ -1,6 +1,6 @@
-with GUI;
+with GUI.Main;
 
 procedure GUI_Main is
 begin
-   GUI.Run;
+   GUI.Main.Run;
 end GUI_Main;

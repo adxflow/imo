@@ -56,7 +56,8 @@ package body GUI.Style is
 
    procedure Create_Table
      (Card, Parent : in out NAT.Panels.Panel_Type;
-      Table : in out NAT.Tables.Table_Type'Class) is
+      Table : in out NAT.Tables.Table_Type'Class;
+      Caption : String := "Bezeichnung") is
    begin
       Card.Create (Parent);
       Card.Set_Layout (NAT.Layout.Vertical, Padding => 16, Spacing => 8);
@@ -64,7 +65,7 @@ package body GUI.Style is
       Table.Create (Card);
       Style_Table (Table);
       Table.Add_Column ("ID", 55);
-      Table.Add_Column ("Bezeichnung", 140);
+      Table.Add_Column (Caption, 140);
    end Create_Table;
 
    procedure Add_Field

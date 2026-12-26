@@ -1,4 +1,5 @@
 with IMO.Core.Buildings;
+with IMO.Model.Unit_Meters; use IMO.Model.Unit_Meters;
 
 package body IMO.Core.Units is
 
@@ -18,8 +19,24 @@ package body IMO.Core.Units is
    function Get_Unit (Id : Id_Type) return Unit_Record_Type is
      (Driver.all.Get_Unit (Id));
 
+   procedure Require_Unit (Id : Id_Type) is
+   begin
+      if Id = No_Id then
+         raise Data_Error with "Unit must be saved first";
+      end if;
+      if Get_Unit (Id).Id /= Id then
+         raise Data_Error with "Invalid Unit identity";
+      end if;
+   end Require_Unit;
+
    procedure Delete_Unit (Id : Id_Type) is
    begin
+      Require_Unit (Id);
+      for Meter of Driver.all.Get_Unit_Meter_List loop
+         if Meter.Unit_Id = Id then
+            raise Data_Error with "Unit still contains meters";
+         end if;
+      end loop;
       Driver.all.Delete_Unit (Id);
    end Delete_Unit;
 

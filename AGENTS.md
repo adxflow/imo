@@ -6,7 +6,7 @@ Read [DESIGN.md](DESIGN.md) before changing architecture or public interfaces. I
 
 IMO is an independent Ada application library for property management. Follow the design philosophy of NAT and the common ADX application architecture intended for IMO, WAWI and future applications.
 
-The initial implementation consists of the application foundation, typed Memory backend, properties, buildings and units, list iteration, a GPR project, examples and focused tests. The optional NAT desktop client provides Property, Building and Unit CRUD; keep its build separate from the default application and the dependency-free Web and CLI stubs. Do not introduce additional business modules, a database, GUI or code generator until requested.
+The initial implementation consists of the application foundation, typed Memory backend, properties, buildings, units and the five metering entities, list iteration, a GPR project, examples and focused tests. The optional NAT desktop client provides CRUD for all eight implemented entities; keep its build separate from the default application and the dependency-free Web and CLI stubs. Do not introduce additional business modules, a database, GUI or code generator until requested.
 
 ## 2. Mandatory dependency boundaries
 
@@ -44,6 +44,7 @@ Use src/public, src/model, src/core, src/backend and src/frontend. Keep frontend
 - Distinguish entity identity from the lifetime of an Ada reference. No public entity Close operation. Finalization, if needed, releases internal resources only; never delete or implicitly save business data when an Ada object leaves scope.
 - Express mandatory relationships through typed Create parameters (e.g. Property.Create, Building.Create (Property), Unit.Create (Building), or the planned Lease.Create (Unit, Tenant)). A required parent must not be optional. Validate saved identity and the active context at runtime and revalidate at Save. Use typed identities internally, not the lifetime of an Ada parent reference.
 - Treat Property as the independent economic management object. Each Building requires exactly one saved Property and each Unit exactly one saved Building; both child types retain parent identity, and parent deletion is restricted while saved children exist. Use Name on Property, address on Building and positive Area on Unit. Do not add a separate cadastral or ownership model until requested.
+- Keep building and unit meters and readings separate; share configurable Metertypes. Apply date, reading and restricted-deletion rules from DESIGN.md in the matching Core packages.
 - Use explicit Save for validated changes and explicit Delete for deliberate removal where business rules allow it. Never attach automatic deletion semantics to ordinary object nesting.
 - Reject storage operations outside an initialized context and invalid, stale or cross-application references. Use the small session identifier only for editable objects at identity and storage boundaries. Local non-identity getters/setters, records and lists do not perform session checks.
 - Keep business rules in Core, and preserve relevant historical data. Do not derive financial identities or amounts from display strings.
@@ -65,4 +66,4 @@ If requirements conflict with DESIGN.md or require an architectural deviation, e
 
 ## 6. Initial baseline
 
-The Memory-backed Property, Building and Unit hierarchy is implemented in source with examples and tests. The developer reported all eight tests passing in both assertion modes with no compiler warnings at the previous two-entity baseline `673b9fe`; rerun the updated nine-test suite for the new hierarchy. Rebuild and rerun tests after every relevant change. Other business modules remain design targets.
+The Memory-backed Property, Building and Unit hierarchy is implemented in source with examples and tests. The developer reported all eight tests passing in both assertion modes with no compiler warnings at the previous two-entity baseline `673b9fe`; rerun the updated ten-test suite including the new metering tests. Rebuild and rerun tests after every relevant change. The five metering modules are implemented in source; consumption calculations and other business modules remain design targets.

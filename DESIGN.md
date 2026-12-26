@@ -97,7 +97,8 @@ Public business packages expose the same record type through an Ada subtype decl
 - IMO.Application, IMO.Types
 - IMO.Properties, IMO.Buildings, IMO.Units, IMO.Tenants, IMO.Leases
 - IMO.Rents, IMO.Payments, IMO.Invoices, IMO.Expenses
-- IMO.Meters, IMO.Meter_Readings, IMO.Consumption, IMO.Service_Charge_Statements
+- IMO.Metertypes, IMO.Building_Meters, IMO.Building_Meter_Readings, IMO.Unit_Meters, IMO.Unit_Meter_Readings
+- IMO.Consumption, IMO.Service_Charge_Statements (planned)
 
 Names and individual operations are provisional until their requirements are established. Use English business terms and consistent English operation names; Ada source identifiers should use ASCII spelling. German labels belong in the optional frontend. User-facing text supports UTF-8.
 
@@ -167,6 +168,11 @@ Use a distinct object type for a collection of each relevant business entity, in
 | IMO.Properties | Property_Type | Property_Record_Type | Property_List_Type |
 | IMO.Buildings | Building_Type | Building_Record_Type | Building_List_Type |
 | IMO.Units | Unit_Type | Unit_Record_Type | Unit_List_Type |
+| IMO.Metertypes | Metertype_Type | Metertype_Record_Type | Metertype_List_Type |
+| IMO.Building_Meters | Building_Meter_Type | Building_Meter_Record_Type | Building_Meter_List_Type |
+| IMO.Building_Meter_Readings | Building_Meter_Reading_Type | Building_Meter_Reading_Record_Type | Building_Meter_Reading_List_Type |
+| IMO.Unit_Meters | Unit_Meter_Type | Unit_Meter_Record_Type | Unit_Meter_List_Type |
+| IMO.Unit_Meter_Readings | Unit_Meter_Reading_Type | Unit_Meter_Reading_Record_Type | Unit_Meter_Reading_List_Type |
 | IMO.Tenants (planned) | Tenant_Type | Tenant_Record_Type | Tenant_List_Type |
 | WAWI.Artikel | Artikel_Type | Artikel_Record_Type | Artikel_List_Type |
 | WAWI.Kunden | Kunde_Type | Kunde_Record_Type | Kunde_List_Type |
@@ -215,7 +221,7 @@ Lists do not own business entities. Clear, Load, local vector edits and finaliza
 
 ## 5. Core — Correctness
 
-The root IMO.Core owns the application context, private Driver access and shared validation such as Validate_Name. Entity-specific business operations belong to matching private descendants of IMO.Core: Properties, Buildings and Units. Public bodies call these typed packages; public specifications and the backend contract remain unchanged. Child business rules validate their saved parents through the parent entity package. Parent deletion guards inspect the typed backend snapshot directly in Core, so the business package dependency direction stays acyclic (Units → Buildings → Properties). No additional service or repository abstraction is introduced.
+The root IMO.Core owns the application context, private Driver access and shared validation such as Validate_Name. Entity-specific business operations belong to matching private descendants of IMO.Core, including the five metering entities. Public bodies call these typed packages; public specifications and the backend contract remain unchanged. Child business rules validate their saved parents through the parent entity package. Parent deletion guards inspect the typed backend snapshot directly in Core, so the business package dependency direction stays acyclic (Units → Buildings → Properties). No additional service or repository abstraction is introduced.
 
 ### Application context
 
@@ -272,13 +278,18 @@ The application owns the business context, not a GUI-style destruction tree.
 Application
 ├── Property
 │   └── Building
+│       ├── Building_Meter
+│       │   └── Building_Meter_Reading
 │       └── Unit
+│           └── Unit_Meter
+│               └── Unit_Meter_Reading
+├── Metertype   ── referenced by both meter entities
 ├── Tenant
 ├── Lease       ── refers to Unit and Tenant
 ├── Rent        ── refers to Lease
 ├── Payment     ── allocated to receivables
 ├── Invoice / Expense
-└── Meter / Meter Reading / Service Charge Statement
+└── Consumption / Service Charge Statement (planned)
 ```
 
 A Property is an economic/administrative management object (Liegenschaft), not necessarily one cadastral parcel. A Property can be undeveloped or contain multiple Buildings. Every Building belongs to exactly one Property; every Unit belongs to exactly one Building. A Building can have zero or more Units. Unit covers apartments, commercial spaces and other managed usage units. Tenant and Lease are planned separate concepts; a Tenant is independent of any specific Unit.
@@ -293,7 +304,15 @@ Unit.Create (Building);
 
 There are no parameterless Building.Create or Unit.Create operations. Store Property_Id on Building and Building_Id on Unit. Parent identities have no public setter. Core validates saved parent identity and active context at Create and Save, and rejects changing a stored record's parent. A Property containing saved Buildings cannot be deleted; a Building containing saved Units cannot be deleted. No implicit cascade is performed. A pending unsaved child does not prevent parent deletion, but must be rejected when later saved.
 
-The Ada type system enforces the presence and type of the parent argument; Core additionally verifies saved identity. The child's lifetime is not tied to the scope of its parent's reference. Future relationships (e.g. Lease.Create (Unit, Tenant), Meter_Reading.Create (Meter)) require their own design review. Model relationships through typed references, not forced inheritance.
+The Ada type system enforces the presence and type of the parent argument; Core additionally verifies saved identity. The child's lifetime is not tied to the scope of its parent's reference. Future relationships (e.g. Lease.Create (Unit, Tenant)) require their own design review. Model relationships through typed references, not forced inheritance.
+
+### Metering
+
+Use five separate Model records and Public/Core packages: Metertypes, Building_Meters, Building_Meter_Readings, Unit_Meters and Unit_Meter_Readings. Building_Meter stores Building_Id and Metertype_Id; Unit_Meter stores Unit_Id and Metertype_Id. Readings store the corresponding required meter ID, Date and Value. Do not encode the owner's type through a zero or nullable foreign key. Future databases can map these records directly to separate tables and mandatory foreign keys.
+
+Typed Create requires the saved building/unit and metertype for meters, and the matching saved meter for each reading. All retain immutable parent/type assignments. Use the same universal Id_Type, native list snapshots and four storage operations per entity. Core validates and filters the backend snapshots. Parent deletion checks directly inspect dependent records to keep child-to-parent Core dependencies acyclic.
+
+Metertypes are configurable (Name, Unit). Meter fields are Number, Installed_At, Removed_At (optional) and Info. Dates use the shared Time_Type derived from Ada.Calendar.Time with No_Time for absent dates; the GUI uses UTC ISO date/time input. Reading_Type is decimal fixed-point, delta 0.0001, digits 18; the value is the absolute reading in the metertype's measurement unit. Require nonblank names, measurement units and meter numbers, an installation date, an optional removal date no earlier than installation, and nonnegative readings at unique timestamps within the inclusive installation period. Do not permit a date edit to exclude saved readings. Restrict deletion of referenced types, owners and meters; do not cascade. The unit of a referenced metertype is immutable to avoid reinterpreting historical readings. Consumption, rollover, allocation and billing remain separate future use cases.
 
 ### Business rules and calculations
 
@@ -332,7 +351,7 @@ A frontend is a client of the application, not a dependency of it and not a stor
 - CLI: invoke the same business operations from a terminal.
 - Web/API: expose workflows through appropriate request/response interfaces.
 
-The optional NAT desktop client in src/frontend/gui is built separately through src/frontend/gui/gui.gpr. It uses NAT's public panels, menus, tables, selectors, entries and confirmation dialogs and IMO's public Object and List APIs for Property, Building and Unit CRUD. The pure GUI root is a namespace. GUI.Main owns the desktop shell, window and navigation; each child page (GUI.Overview, GUI.Properties, GUI.Buildings and GUI.Units) owns its widgets, list snapshots and event handlers. GUI.Main exposes only Run; GUI.Style provides shared presentation and layout without business behavior. GUI.Utils contains shared presentation types and general string conversions and GUI.Dialogs manages confirmation dialogs with the window supplied by the shell. Entity-specific formatting and parsing belong to the relevant page packages. Pages rebuild under the shell's page panel, whose destruction invalidates their previous controls. The ADX desktop shell uses a grouped sidebar and a live dashboard displaying counts of properties, buildings and units plus total unit area, derived from public list snapshots. Unimplemented modules have no navigation entries or fabricated data. It maps selected rows to typed identities through detached list snapshots; child creation selects a saved parent, and editing does not reassign the parent. Each entity page has a table and an inline editor below it. Selecting a row loads its current values; + Neu clears the form and selection. Failed saves retain the fields; deleting requires confirmation. The Web and CLI stubs live in src/frontend/web and src/frontend/cli and are built through src/frontend/frontends.gpr without NAT. NAT is included as a pinned source snapshot in vendor/nat, with local panel expansion and GTK presentation extensions recorded in vendor/README.md; the GUI project imports that local project directly, without a separate checkout. The default IMO build remains independent of NAT and its native system libraries. All frontend dependencies remain outside the default IMO build.
+The optional NAT desktop client in src/frontend/gui is built separately through src/frontend/gui/gui.gpr. It uses NAT's public panels, menus, tables, selectors, entries and confirmation dialogs and IMO's public Object and List APIs for Property, Building, Unit and all five metering entities. The pure GUI root is a namespace. GUI.Main owns the desktop shell, window and navigation; each child page (GUI.Overview, GUI.Properties, GUI.Buildings, GUI.Units and the five matching metering pages) owns its widgets, list snapshots and event handlers. GUI.Main exposes only Run; GUI.Style provides shared presentation and layout without business behavior. GUI.Utils contains shared presentation types and general string conversions and GUI.Dialogs manages confirmation dialogs with the window supplied by the shell. Entity-specific formatting and parsing belong to the relevant page packages. Pages rebuild under the shell's page panel, whose destruction invalidates their previous controls. The ADX desktop shell uses a grouped sidebar and a live dashboard displaying counts of properties, buildings and units plus total unit area, derived from public list snapshots. Unimplemented modules have no navigation entries or fabricated data. It maps selected rows to typed identities through detached list snapshots; child creation selects a saved parent, and editing does not reassign the parent. Each entity page has a table and an inline editor below it. Selecting a row loads its current values; + Neu clears the form and selection. Failed saves retain the fields; deleting requires confirmation. The Web and CLI stubs live in src/frontend/web and src/frontend/cli and are built through src/frontend/frontends.gpr without NAT. NAT is included as a pinned source snapshot in vendor/nat, with local panel expansion and GTK presentation extensions recorded in vendor/README.md; the GUI project imports that local project directly, without a separate checkout. The default IMO build remains independent of NAT and its native system libraries. All frontend dependencies remain outside the default IMO build.
 
 Keep business validation and calculations in Core. A frontend may perform presentation-level validation, format values and coordinate workflows, but it cannot bypass the Public API to write business data directly. An executable's composition root may configure backend and frontend together. No frontend or NAT imports from the independent application library.
 
@@ -362,9 +381,9 @@ Develop in small vertical increments: application foundation and Memory; propert
 
 Before 1.0, refine the API deliberately. After 1.0, preserve documented source compatibility where practical. Update this document and tests when architectural decisions change.
 
-This design is the architecture baseline, not an inventory of implemented features. The initial Property, Building and Unit implementation uses monotonic Memory identifiers, editable objects whose lifecycle is derived from session and record identity, one shared Model data record per entity and standard Ada vectors. Property contains a name; Building contains its Property_Id, name and address; Unit contains its Building_Id, name, positive decimal fixed-point area in square metres (Area_Type, delta 0.01) and an integer Floor (0 = ground floor, negative values = below ground). Core validates nonblank names, required parents and restricted deletion at both relationship levels. Filtered lists accept a saved editable parent or a detached parent record validated in the active store. Copies of records and lists remain readable between sessions; editable handles are session-checked. No external storage, transaction API, concurrent access or further business modules are implemented.
+This design is the architecture baseline, not an inventory of implemented features. The initial Property, Building and Unit implementation uses monotonic Memory identifiers, editable objects whose lifecycle is derived from session and record identity, one shared Model data record per entity and standard Ada vectors. Property contains a name; Building contains its Property_Id, name and address; Unit contains its Building_Id, name, positive decimal fixed-point area in square metres (Area_Type, delta 0.01) and an integer Floor (0 = ground floor, negative values = below ground). Core validates nonblank names, required parents and restricted deletion at both relationship levels. Filtered lists accept a saved editable parent or a detached parent record validated in the active store. Copies of records and lists remain readable between sessions; editable handles are session-checked. The separate metering entities extend the same model with typed relationships, date/value validation and restricted deletion. No external storage, transaction API, concurrent access, consumption calculation or further business modules are implemented.
 
-The developer verified the previous two-entity baseline at commit `673b9fe` on Linux: all eight tests passed with assertions enabled and disabled, with no compiler warnings. The English three-level API deliberately replaces the initial German API before a stable release; there are no compatibility aliases. The new hierarchy requires fresh compilation and testing.
+The developer verified the previous two-entity baseline at commit `673b9fe` on Linux: all eight tests passed with assertions enabled and disabled, with no compiler warnings. The English three-level API deliberately replaces the initial German API before a stable release; there are no compatibility aliases. The extended metering implementation and ten-test suite require fresh compilation and testing; GNAT/GPRbuild were unavailable in the editing environment.
 
 ## 10. Design review question
 

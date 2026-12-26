@@ -1,5 +1,6 @@
 with IMO.Core.Properties;
 with IMO.Model.Units; use IMO.Model.Units;
+with IMO.Model.Building_Meters; use IMO.Model.Building_Meters;
 
 package body IMO.Core.Buildings is
 
@@ -38,6 +39,11 @@ package body IMO.Core.Buildings is
             end if;
          end loop;
       end;
+      for Meter of Driver.all.Get_Building_Meter_List loop
+         if Meter.Building_Id = Id then
+            raise Data_Error with "Building still contains meters";
+         end if;
+      end loop;
       Driver.all.Delete_Building (Id);
    end Delete_Building;
 

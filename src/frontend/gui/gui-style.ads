@@ -40,7 +40,8 @@ package GUI.Style is
 
    procedure Create_Table
      (Card, Parent : in out NAT.Panels.Panel_Type;
-      Table : in out NAT.Tables.Table_Type'Class);
+      Table : in out NAT.Tables.Table_Type'Class;
+      Caption : String := "Bezeichnung");
 
    procedure Add_Field
      (Parent, Panel : in out NAT.Panels.Panel_Type;

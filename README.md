@@ -30,7 +30,7 @@ Public, Core, Backend
       Model
 ```
 
-Model defines the shared data structures in IMO.Model.Types, IMO.Model.Properties, IMO.Model.Buildings and IMO.Model.Units. Core and Backend depend directly on Model; Public aliases its types and vector packages, sharing one canonical record per entity. Model needs no application initialization.
+Model defines shared types in IMO.Model.Types and one record and vector package per entity. Core and Backend depend directly on Model; Public aliases its types and vector packages, sharing one canonical record per entity. Model needs no application initialization.
 
 IMO is the application, not its GUI or database. The intended default configuration uses Memory storage and standard Ada only. SQLite and a NAT-based GUI can be added independently.
 
@@ -40,6 +40,7 @@ IMO is the application, not its GUI or database. The intended default configurat
 - `IMO.Core.Properties` — Property rules and storage operations.
 - `IMO.Core.Buildings` — Building rules and Property relationships.
 - `IMO.Core.Units` — Unit rules and Building relationships.
+- `IMO.Core.Metertypes`, `Building_Meters`, `Unit_Meters`, `Building_Meter_Readings` and `Unit_Meter_Readings` — metering rules, validation and relationships.
 
 The public application interface is independent of this internal organization.
 
@@ -48,7 +49,13 @@ The public application interface is independent of this internal organization.
 ```text
 Property (Liegenschaft / Verwaltungsobjekt)
 └── Building (Gebäude)
+    ├── Building_Meter
+    │   └── Building_Meter_Reading
     └── Unit (Nutzungseinheit)
+        └── Unit_Meter
+            └── Unit_Meter_Reading
+
+Metertype ── referenced by both meter entities
 ```
 
 A Property is the economic management object and may have zero or more Buildings; each Building has exactly one Property. A Building may have zero or more Units; each Unit has exactly one Building. The source API uses English business names; German presentation labels can be provided by a frontend.
@@ -116,19 +123,51 @@ end Main;
 
 Lists contain independent plain record snapshots using standard Ada vectors. Read their fields directly; Get_* and Set_* are methods of the separate editable objects only. Load replaces their contents; Clear and inherited vector operations never alter saved entities. Lists and extracted records remain readable after Application.Shutdown. Public record fields can be edited locally, but only the explicit Object API Save persists business changes. No custom iterator, cursor, revision or list-session mechanism is needed. Property_List.Load, Building_List.Load and Unit_List.Load return all corresponding entities. Building_List.Load (Property) and Unit_List.Load (Building) filter by a saved editable parent or a detached parent record. Core validates and filters the backend's complete lists. All entities require a nonblank name; Units require a positive area in square metres. Buildings and Units require saved parents. Parent deletion is rejected while saved children exist; parent reassignment is not supported.
 
+## Metering
+
+The metering module follows the same typed Object and List APIs as the property hierarchy. Building and unit meters and readings are separate entities; there is no optional or polymorphic owner ID.
+
+| Public package | GUI | Required relationships |
+|---|---|---|
+| IMO.Metertypes | Zählertypen | — |
+| IMO.Building_Meters | Zähler Gebäude | Building, Metertype |
+| IMO.Building_Meter_Readings | Zählerstände Gebäude | Building_Meter |
+| IMO.Unit_Meters | Zähler Einheiten | Unit, Metertype |
+| IMO.Unit_Meter_Readings | Zählerstände Einheiten | Unit_Meter |
+
+A Metertype has a name and a measurement unit. Examples include Gas (m³), Wasser (m³), Heizung (kWh) and Strom (kWh). These are configurable data, not enumeration literals or automatically seeded records. Create the required types before creating meters. A meter stores its number, installation date, optional removal date and info. Readings store a timestamp and an absolute meter value using decimal fixed point (Reading_Type, delta 0.0001, digits 18). Time_Type uses Ada.Calendar.Time; No_Time denotes a missing date. The GUI accepts ISO dates (YYYY-MM-DD, midnight UTC) and timestamps (YYYY-MM-DD HH:MM:SS, UTC); empty removal dates are permitted.
+
+Core requires saved parents and metertypes, nonblank meter numbers, installation dates, nonnegative readings and at most one reading per meter per timestamp. Readings must fall inside the installation period, inclusive of its boundaries. Existing readings cannot be excluded by changing meter dates. Deleting a referenced metertype, a building/unit containing meters or a meter containing readings is rejected. Parent and metertype assignment cannot be changed after creation, and the measurement unit of a referenced metertype cannot be changed. Readings can be corrected explicitly; no consumption calculation or automatic deletion is performed.
+
+```ada
+Building_Meter.Create (Building, Water);
+Building_Meter.Set_Number ("W-001");
+Building_Meter.Set_Installed_At (Date);
+Building_Meter.Save;
+
+Reading.Create (Building_Meter);
+Reading.Set_Date (Date);
+Reading.Set_Value (123.4567);
+Reading.Save;
+
+Readings.Load (Building_Meter);
+```
+
+See `examples/meter.adb` and `tests/test_meters.adb`.
+
 ## Planned capabilities
 
 - Properties, buildings and usage units (initial implementation)
 - Tenants and rental agreements
 - Rent and payments
 - Invoices and costs
-- Meters, readings and consumption
+- Meters and readings (implemented); consumption calculation (planned)
 - Operating-cost and heating-cost statements
 - Optional persistent backend and native desktop frontend
 
 ## Project status
 
-Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. An optional NAT desktop frontend provides CRUD for properties, buildings and units. Web and CLI entry points remain stubs. No HTTP server, CLI commands, external database, transaction API or other business modules have been implemented.
+Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. The five metering entities extend this hierarchy using the same API and Memory backend. An optional NAT desktop frontend provides CRUD for the eight entities. Web and CLI entry points remain stubs. No HTTP server, CLI commands, external database, transaction API, consumption calculation or further business modules have been implemented.
 
 ### Build and run
 
@@ -139,6 +178,7 @@ Requires GNAT and GPRbuild:
 ./bin/property
 ./bin/building
 ./bin/unit
+./bin/meter
 ```
 
 Run all tests with assertions enabled and disabled:
@@ -147,7 +187,7 @@ Run all tests with assertions enabled and disabled:
 ./tests/run.sh
 ```
 
-The test runner includes the model, three entity and five Public API suites: application context, object lifecycle, validation and failed writes, list snapshots and relationship integrity. The five Public API suites require no direct Model, Core or Backend access.
+The test runner includes the model, three entity and five Public API suites: application context, object lifecycle, validation and failed writes, list snapshots and relationship integrity. The metering suite covers both separate meter and reading paths. The Public API suites require no direct Model, Core or Backend access.
 
 The build script uses the default Memory backend and forwards additional arguments to GPRbuild. For example, to build with assertions disabled:
 
@@ -155,7 +195,7 @@ The build script uses the default Memory backend and forwards additional argumen
 ./build.sh -XIMO_ASSERTIONS=disabled
 ```
 
-Baseline verification (2026-12-26): the developer reported a warning-free build and all eight tests passing in both assertion modes at commit `673b9fe` (previous two-entity API). The new three-level English API and nine-test suite require a fresh build and run.
+Baseline verification (2026-12-26): the developer reported a warning-free build and all eight tests passing in both assertion modes at commit `673b9fe` (previous two-entity API). The extended ten-test suite requires a fresh build and run; the metering changes were not executable in the editing environment because GNAT/GPRbuild were unavailable.
 
 Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
 
@@ -163,7 +203,7 @@ Target: Ada 2012, GNAT and GPRbuild, with no external library required for the d
 
 The desktop frontend in `src/frontend/gui` uses only the public NAT and IMO APIs.
 The pure `GUI` package is a namespace. `GUI.Main` exposes only `Run` and owns the window and navigation; child packages `Style`,
-`Overview`, `Properties`, `Buildings` and `Units` implement the common style
+`Overview`, `Properties`, `Buildings`, `Units` and the five metering pages implement the common style
 and individual pages. `GUI_Main` is the executable entry point; the binary
 remains `bin/imo_gui`. Each page owns its own list snapshots and editor state.
 `GUI.Utils` contains shared presentation types and general string conversions,
@@ -171,7 +211,7 @@ and `GUI.Dialogs` confirmation dialogs bound to the shell's window. Entity-speci
 formatting belongs in the relevant page package.
 It provides an ADX-style desktop shell with a navy header, grouped sidebar
 navigation, native menus, a live overview with four metrics and a unit table.
-Liegenschaften, Gebäude and Einheiten have tables and an inline editor below the table for creating, editing and deleting
+All entity pages, including the five under Verbrauchserfassung, have tables and an inline editor below the table for creating, editing and deleting
 records. Clicking a row loads its fields; + Neu resets the editor. Creating a child requires selecting a saved parent; an existing
 child's parent cannot be reassigned. Failed saves keep the entered values,
 and deletion requires confirmation. All business validation remains in IMO.
@@ -210,7 +250,7 @@ property, create a unit using that building, edit each record, verify a
 blank name and invalid area are rejected, navigate back to the overview and
 verify the counts, total area and unit table, reset an edit using + Neu, reject deleting
 a parent with saved children, then delete the unit, building and property.
-Confirm restarting the application starts with empty Memory storage.
+Also create a Zählertyp, a building meter and a unit meter, and enter a reading for each. Check the table selections, red field-level validation, date/number input and restricted deletion. Confirm restarting the application starts with empty Memory storage.
 
 ### Optional Web and CLI stubs
 

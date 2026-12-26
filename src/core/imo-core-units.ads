@@ -8,4 +8,5 @@ package IMO.Core.Units is
    function Get_Unit_List return Unit_Vectors.Vector;
    function Get_Unit_List_From_Building_Id
      (Building_Id : Id_Type) return Unit_Vectors.Vector;
+   procedure Require_Unit (Id : Id_Type);
 end IMO.Core.Units;

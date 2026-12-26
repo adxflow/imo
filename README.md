@@ -128,7 +128,7 @@ Lists contain independent plain record snapshots using standard Ada vectors. Rea
 
 ## Project status
 
-Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. No external database, GUI, transaction API or other business modules have been implemented.
+Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. Optional NAT, Web and CLI frontend entry-point stubs are provided separately; no actual GUI, HTTP server, CLI commands, external database, transaction API or other business modules have been implemented.
 
 ### Build and run
 
@@ -158,6 +158,21 @@ The build script uses the default Memory backend and forwards additional argumen
 Baseline verification (2026-12-26): the developer reported a warning-free build and all eight tests passing in both assertion modes at commit `673b9fe` (previous two-entity API). The new three-level English API and nine-test suite require a fresh build and run.
 
 Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
+
+### Optional frontend stubs
+
+`frontend/nat`, `frontend/web` and `frontend/cli` contain independent executable entry points. Each initializes the default Memory application through IMO.Application, prints a stub message and shuts down. They do not import NAT, Core, Backend or a web framework.
+
+Build and run separately from the default application and tests:
+
+```sh
+./frontend/build.sh
+./bin/imo_nat
+./bin/imo_web
+./bin/imo_cli
+```
+
+The existing `./build.sh` and `./tests/run.sh` remain independent of the frontends.
 
 ## Documentation
 

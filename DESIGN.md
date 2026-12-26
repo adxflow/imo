@@ -69,9 +69,11 @@ imo/
 │       ├── imo-backend-memory.ads
 │       └── imo-backend-memory.adb
 ├── frontend/
-│   ├── gui/
+│   ├── nat/
+│   ├── web/
 │   ├── cli/
-│   └── api/
+│   ├── frontends.gpr
+│   └── build.sh
 ├── examples/
 ├── tests/
 ├── imo.gpr
@@ -326,7 +328,9 @@ A frontend is a client of the application, not a dependency of it and not a stor
 
 - GUI: use NAT's public API for native desktop interaction.
 - CLI: invoke the same business operations from a terminal.
-- API: expose workflows through appropriate request/response interfaces.
+- Web/API: expose workflows through appropriate request/response interfaces.
+
+The initial entry-point stubs live in frontend/nat, frontend/web and frontend/cli and are built separately through frontend/frontends.gpr. They exercise explicit application initialization and shutdown using the Public API only. No desktop toolkit, HTTP server or command processing is implemented yet. Future concrete frontend dependencies must remain outside the default IMO build.
 
 Keep business validation and calculations in Core. A frontend may perform presentation-level validation, format values and coordinate workflows, but it cannot bypass the Public API to write business data directly. An executable's composition root may configure backend and frontend together. No frontend or NAT imports from the independent application library.
 

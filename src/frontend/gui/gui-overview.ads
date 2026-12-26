@@ -1,6 +1,6 @@
 with NAT.Panels;
 
-package IMO_GUI.Buildings is
+package GUI.Overview is
    procedure Build (Parent : in out NAT.Panels.Panel_Type);
    procedure Refresh;
-end IMO_GUI.Buildings;
+end GUI.Overview;

@@ -13,13 +13,13 @@ with NAT.Labels;
 with NAT.Buttons;
 with NAT.Menus;
 with NAT.Styles;
-with IMO_GUI.Style; use IMO_GUI.Style;
-with IMO_GUI.Overview;
-with IMO_GUI.Properties;
-with IMO_GUI.Buildings;
-with IMO_GUI.Units;
+with GUI.Style; use GUI.Style;
+with GUI.Overview;
+with GUI.Properties;
+with GUI.Buildings;
+with GUI.Units;
 
-package body IMO_GUI is
+package body GUI is
    function Text (Value : String) return Unbounded_String is (To_Unbounded_String (Value));
 
    function Image (Id : Id_Type) return String is
@@ -263,4 +263,4 @@ package body IMO_GUI is
          IMO.Application.Shutdown;
          raise;
    end Run;
-end IMO_GUI;
+end GUI;

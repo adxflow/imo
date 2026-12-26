@@ -5,7 +5,7 @@ with IMO.Buildings;
 with IMO.Units;
 with NAT.Windows;
 
-package IMO_GUI is
+package GUI is
    procedure Run;
 
 private
@@ -23,4 +23,4 @@ private
                            Id : IMO.Types.Id_Type) return String;
    function Building_Name (List : IMO.Buildings.Building_List_Type;
                            Id : IMO.Types.Id_Type) return String;
-end IMO_GUI;
+end GUI;

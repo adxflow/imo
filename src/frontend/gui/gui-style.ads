@@ -6,7 +6,7 @@ with NAT.Buttons;
 with NAT.Entries;
 with NAT.Selectors;
 
-package IMO_GUI.Style is
+package GUI.Style is
    Navy       : constant NAT.Styles.Color_Type := (34, 52, 72);
    Canvas     : constant NAT.Styles.Color_Type := (234, 239, 242);
    White      : constant NAT.Styles.Color_Type := (255, 255, 255);
@@ -53,4 +53,4 @@ package IMO_GUI.Style is
       Label : in out NAT.Labels.Label_Type;
       Input : in out NAT.Selectors.Selector_Type;
       Caption : String);
-end IMO_GUI.Style;
+end GUI.Style;

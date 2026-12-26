@@ -1,17 +1,17 @@
 with "../../../vendor/nat/nat.gpr";
 
-project IMO_GUI extends "../../../imo.gpr" is
+project GUI extends "../../../imo.gpr" is
    type Backend_Mode is ("mock", "gtk", "wxwidgets");
    Backend : Backend_Mode := external ("NAT_BACKEND", "mock");
 
    for Source_Dirs use (".");
    for Object_Dir use "../../../obj/frontend-gui-" & Backend;
    for Exec_Dir use "../../../bin";
-   for Main use ("imo_gui_main.adb");
+   for Main use ("gui_main.adb");
 
    package Builder is
-      for Executable ("imo_gui_main.adb") use "imo_gui";
+      for Executable ("gui_main.adb") use "imo_gui";
    end Builder;
 
    package Linker renames NAT.Linker;
-end IMO_GUI;
+end GUI;

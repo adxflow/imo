@@ -7,9 +7,9 @@ with NAT.Dialogs;
 with NAT.Entries;
 with NAT.Labels;
 with NAT.Tables;
-with IMO_GUI.Style; use IMO_GUI.Style;
+with GUI.Style; use GUI.Style;
 
-package body IMO_GUI.Properties is
+package body GUI.Properties is
    type Field_Kind is (Name_Field);
 
    Items : IMO.Properties.Property_List_Type;
@@ -143,4 +143,4 @@ package body IMO_GUI.Properties is
                  Inputs (Name_Field), "Bezeichnung");
       Refresh;
    end Build;
-end IMO_GUI.Properties;
+end GUI.Properties;

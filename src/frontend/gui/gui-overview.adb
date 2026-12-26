@@ -7,9 +7,9 @@ with NAT.Layout;
 with NAT.Styles;
 with NAT.Labels;
 with NAT.Tables;
-with IMO_GUI.Style; use IMO_GUI.Style;
+with GUI.Style; use GUI.Style;
 
-package body IMO_GUI.Overview is
+package body GUI.Overview is
    type Metric_Kind is (Property_Count, Building_Count, Unit_Count, Total_Area);
    type Total_Area_Type is delta 0.01 digits 18;
 
@@ -100,4 +100,4 @@ package body IMO_GUI.Overview is
       Refresh;
    end Build;
 
-end IMO_GUI.Overview;
+end GUI.Overview;

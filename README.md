@@ -207,8 +207,13 @@ The pure `GUI` package is a namespace. `GUI.Main` exposes only `Run` and owns th
 and individual pages. `GUI_Main` is the executable entry point; the binary
 remains `bin/imo_gui`. Each page owns its own list snapshots and editor state.
 `GUI.Utils` contains shared presentation types and general string conversions,
-and `GUI.Dialogs` confirmation dialogs bound to the shell's window. Entity-specific
-formatting belongs in the relevant page package.
+and `GUI.Dialogs` confirmation dialogs bound to the shell's window. The
+reusable GUI controls are `GUI.Fields` (labelled text input and field errors),
+`GUI.Selectors` (labelled selection mapped to business IDs, never row
+indices), `GUI.Tables` (shared selection/activation handler) and
+`GUI.Editors` (standard layout and action workflow). Pages retain their own
+typed list snapshots, Save/Delete routines, and entity-specific validation,
+formatting and parsing. All business operations still use IMO's Public API.
 It provides an ADX-style desktop shell with a navy header, grouped sidebar
 navigation, native menus, a live overview with four metrics and a unit table.
 All entity pages, including the five under Verbrauchserfassung, have tables and an inline editor below the table for creating, editing and deleting
@@ -243,6 +248,15 @@ The mock backend can be used to compile without native GUI libraries:
 
 ```sh
 ./src/frontend/gui/build.sh mock
+```
+
+A separate mock-backend smoke test exercises the field/selector components,
+identity mapping, and rebuilding and refreshing all eight populated pages.
+It does not run the native desktop event loop.
+
+```sh
+./src/frontend/gui/build.sh mock test_gui_components.adb
+./bin/test_gui_components
 ```
 
 Manual desktop smoke test: create a property, create a building using that

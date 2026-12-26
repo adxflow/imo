@@ -1,0 +1,44 @@
+with IMO.Types; use IMO.Types;
+with NAT.Buttons;
+with NAT.Labels;
+with NAT.Panels;
+with GUI.Fields;
+with GUI.Selectors;
+with GUI.Utils; use GUI.Utils;
+
+package GUI.Editors is
+   type Action_Handler is access procedure (Action : Action_Kind);
+   type Editor_Type is tagged limited private;
+
+   procedure Create (Item : in out Editor_Type; Parent : in out NAT.Panels.Panel_Type;
+                     Title : String; Handler : not null Action_Handler);
+   procedure Add_Field (Item : in out Editor_Type; Field : in out GUI.Fields.Entry_Field_Type;
+                        Caption : String);
+   procedure Add_Selector (Item : in out Editor_Type;
+                           Field : in out GUI.Selectors.Selector_Field_Type; Caption : String);
+   procedure Set_Title (Item : in out Editor_Type; Title : String);
+   procedure Set_Status (Item : in out Editor_Type; Message : String);
+
+   -- Common UI workflow only. All entity operations are supplied by the page.
+   procedure Execute
+     (Item : in out Editor_Type; Action : Action_Kind;
+      Id : Id_Type; Entity_Name : String;
+      Reset_Form : not null access procedure;
+      Save_Entity : not null access function return Boolean;
+      Delete_Entity : not null access procedure;
+      Refresh : not null access procedure);
+
+private
+   type Action_Button is new NAT.Buttons.Button_Type with record
+      Action : Action_Kind := New_Item;
+      Handler : Action_Handler := null;
+   end record;
+   overriding procedure On_Click (Item : in out Action_Button);
+   type Action_Buttons is array (Action_Kind) of Action_Button;
+
+   type Editor_Type is tagged limited record
+      Card, Top, Spacer, Fields, Actions : NAT.Panels.Panel_Type;
+      Heading, Status : NAT.Labels.Label_Type;
+      Buttons : Action_Buttons;
+   end record;
+end GUI.Editors;

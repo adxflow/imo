@@ -22,37 +22,12 @@ package body GUI.Style is
          & "*:selected { background-color: #b9d7ee; color: #223448; }");
    end Style_Table;
 
-   procedure Create_Editor
-     (Item : in out Editor_Layout_Type;
-      Parent : in out NAT.Panels.Panel_Type;
-      Title : String;
-      New_Button, Save_Button, Delete_Button : in out NAT.Buttons.Button_Type'Class) is
+   procedure Set_Field_Message (Label : in out NAT.Labels.Label_Type;
+                                Caption : String; Message : String := "") is
    begin
-      Item.Card.Create (Parent, Expand => False);
-      Item.Card.Set_Layout (NAT.Layout.Vertical, Padding => 16, Spacing => 8);
-      Style_Card (Item.Card);
-      Item.Top.Create (Item.Card, Expand => False);
-      Item.Top.Set_Layout (NAT.Layout.Horizontal, Padding => 0, Spacing => 8);
-      Item.Heading.Create (Item.Top, Title);
-      Style_Label (Item.Heading, Navy);
-      Item.Heading.Set_Font_Weight (NAT.Styles.Bold);
-      Item.Spacer.Create (Item.Top);
-      New_Button.Create (Item.Top, "+ Neu");
-
-      Item.Fields.Create (Item.Card, Expand => False);
-      Item.Fields.Set_Layout (NAT.Layout.Grid, Padding => 0, Spacing => 10, Columns => 2);
-
-      Item.Actions.Create (Item.Card, Expand => False);
-      Item.Actions.Set_Layout (NAT.Layout.Horizontal, Padding => 0, Spacing => 8);
-      Save_Button.Create (Item.Actions, "Speichern");
-      Delete_Button.Create (Item.Actions, "Löschen");
-      Save_Button.Set_Background ((41, 90, 130));
-      Save_Button.Set_Foreground (White);
-      Save_Button.Set_Font_Weight (NAT.Styles.Bold);
-      Delete_Button.Set_Foreground ((153, 44, 44));
-      Item.Status.Create (Item.Card);
-      Style_Label (Item.Status, Muted);
-   end Create_Editor;
+      Label.Set_Text (if Message = "" then Caption else Caption & " – " & Message);
+      Label.Set_Foreground (if Message = "" then Muted else (180, 35, 35));
+   end Set_Field_Message;
 
    procedure Create_Table
      (Card, Parent : in out NAT.Panels.Panel_Type;

@@ -2,7 +2,6 @@ with NAT.Styles;
 with NAT.Panels;
 with NAT.Labels;
 with NAT.Tables;
-with NAT.Buttons;
 with NAT.Entries;
 with NAT.Selectors;
 
@@ -26,17 +25,8 @@ package GUI.Style is
    procedure Style_Label (Item : in out NAT.Labels.Label_Type; Color : NAT.Styles.Color_Type);
    procedure Style_Table (Item : in out NAT.Tables.Table_Type'Class);
 
-   -- Shared visual layout only; each page owns its data and event handlers.
-   type Editor_Layout_Type is limited record
-      Card, Top, Spacer, Fields, Actions : NAT.Panels.Panel_Type;
-      Heading, Status : NAT.Labels.Label_Type;
-   end record;
-
-   procedure Create_Editor
-     (Item : in out Editor_Layout_Type;
-      Parent : in out NAT.Panels.Panel_Type;
-      Title : String;
-      New_Button, Save_Button, Delete_Button : in out NAT.Buttons.Button_Type'Class);
+   procedure Set_Field_Message (Label : in out NAT.Labels.Label_Type;
+                                Caption : String; Message : String := "");
 
    procedure Create_Table
      (Card, Parent : in out NAT.Panels.Panel_Type;

@@ -139,7 +139,7 @@ package body GUI.Units is
       for Item of Items loop
          Table.Add_Row ((Text (Image (Item.Id)), Item.Name,
               Text (Building_Name (Item.Building_Id)),
-              Text (Area_Image (Item.Area)), Text (Image (Item.Floor))));
+              Text (Area_Image (Item.Area)), Text (Image (Item.Floor)), Item.Info));
       end loop;
       Reset_Form;
    end Refresh;
@@ -213,6 +213,7 @@ package body GUI.Units is
       Table.Add_Column ("Gebäude", 230);
       Table.Add_Column ("Fläche (m²)", 130);
       Table.Add_Column ("Geschoss", 100);
+      Table.Add_Column ("Info", 200);
       for Action in Action_Kind loop
          Buttons (Action).Action := Action;
       end loop;

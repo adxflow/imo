@@ -17,7 +17,8 @@ private package NAT.Backend is
    -- Lifecycle operations must not dispatch application callbacks.
    function Create (Driver : in out Driver_Type; Kind : Kind_Type;
                     Parent : Handle_Type; Text : String;
-                    Width, Height : Natural; Event, Activate_Event : Event_Id) return Handle_Type is abstract;
+                    Width, Height : Natural; Event, Activate_Event : Event_Id;
+                    Expand : Boolean := True) return Handle_Type is abstract;
    -- On failure, the handle must remain valid and retryable.
    -- On success, the handle is invalidated exactly once.
    procedure Destroy (Driver : in out Driver_Type; Handle : Handle_Type) is abstract;

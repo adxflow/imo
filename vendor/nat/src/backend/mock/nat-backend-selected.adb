@@ -128,13 +128,13 @@ package body NAT.Backend.Selected is
    overriding procedure Set_Layout (Driver : in out Mock_Type; Handle : Handle_Type;
       Mode : Layout.Layout_Type; Padding, Spacing, Columns : Natural);
    overriding function Create (Driver : in out Mock_Type; Kind : Kind_Type;
-      Parent : Handle_Type; Text : String; Width, Height : Natural; Event, Activate_Event : Event_Id) return Handle_Type;
+      Parent : Handle_Type; Text : String; Width, Height : Natural; Event, Activate_Event : Event_Id; Expand : Boolean := True) return Handle_Type;
    overriding procedure Destroy (Driver : in out Mock_Type; Handle : Handle_Type);
    overriding procedure Show (Driver : in out Mock_Type; Handle : Handle_Type);
    overriding procedure Run (Driver : in out Mock_Type; Handle : Handle_Type);
    overriding function Create (Driver : in out Mock_Type; Kind : Kind_Type;
-      Parent : Handle_Type; Text : String; Width, Height : Natural; Event, Activate_Event : Event_Id) return Handle_Type is
-      pragma Unreferenced (Height);
+      Parent : Handle_Type; Text : String; Width, Height : Natural; Event, Activate_Event : Event_Id; Expand : Boolean := True) return Handle_Type is
+      pragma Unreferenced (Height, Expand);
    begin
       Trigger (Create_Failure);
       if Fault = Reentrant_Create then

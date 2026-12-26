@@ -511,14 +511,14 @@ package body NAT.Backend.Selected is
       Mode : Layout.Layout_Type; Padding, Spacing, Columns : Natural);
    overriding function Create (Driver : in out Gtk_Driver; Kind : Kind_Type;
       Parent : Handle_Type; Text : String; Width, Height : Natural;
-      Event, Activate_Event : Event_Id) return Handle_Type;
+      Event, Activate_Event : Event_Id; Expand : Boolean := True) return Handle_Type;
    overriding procedure Destroy (Driver : in out Gtk_Driver; Handle : Handle_Type);
    overriding procedure Show (Driver : in out Gtk_Driver; Handle : Handle_Type);
    overriding procedure Run (Driver : in out Gtk_Driver; Handle : Handle_Type);
 
    overriding function Create (Driver : in out Gtk_Driver; Kind : Kind_Type;
       Parent : Handle_Type; Text : String; Width, Height : Natural;
-      Event, Activate_Event : Event_Id) return Handle_Type is
+      Event, Activate_Event : Event_Id; Expand : Boolean := True) return Handle_Type is
       pragma Unreferenced (Driver);
       W, B, Selection : Pointer := Null_Pointer;
       P : Node;
@@ -645,7 +645,7 @@ package body NAT.Backend.Selected is
                P.Next_Cell := P.Next_Cell + 1;
                Tree.Replace (Parent, P);
             elsif Kind = Panel or Kind = Table or Kind = Tab_Bar then
-               Pack (P.Box, W, 1, 1, 0);
+               Pack (P.Box, W, C.int (Boolean'Pos (Kind /= Panel or else Expand)), 1, 0);
             else
                Pack (P.Box, W, 0, 0, 0);
             end if;

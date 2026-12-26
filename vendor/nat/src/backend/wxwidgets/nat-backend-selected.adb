@@ -25,7 +25,7 @@ package body NAT.Backend.Selected is
    type Callback is access function (Event : C.long_long) return C.int
      with Convention => C;
    function Native_Create (Kind, Parent : C.int; Text : C.Strings.chars_ptr;
-      Width, Height : C.int; Event, Activate_Event : C.long_long; Click : Callback) return C.int
+      Width, Height : C.int; Event, Activate_Event : C.long_long; Click : Callback; Expand : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_create";
    function Native_Destroy (Handle : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_destroy";
@@ -136,7 +136,7 @@ package body NAT.Backend.Selected is
       Mode : Layout.Layout_Type; Padding, Spacing, Columns : Natural);
    overriding function Create (Driver : in out Wx_Driver; Kind : Kind_Type;
       Parent : Handle_Type; Text : String; Width, Height : Natural;
-      Event, Activate_Event : Event_Id) return Handle_Type;
+      Event, Activate_Event : Event_Id; Expand : Boolean := True) return Handle_Type;
    overriding procedure Destroy (Driver : in out Wx_Driver; Handle : Handle_Type);
    overriding procedure Show (Driver : in out Wx_Driver; Handle : Handle_Type);
    overriding procedure Run (Driver : in out Wx_Driver; Handle : Handle_Type);
@@ -165,7 +165,7 @@ package body NAT.Backend.Selected is
 
    overriding function Create (Driver : in out Wx_Driver; Kind : Kind_Type;
       Parent : Handle_Type; Text : String; Width, Height : Natural;
-      Event, Activate_Event : Event_Id) return Handle_Type is
+      Event, Activate_Event : Event_Id; Expand : Boolean := True) return Handle_Type is
       pragma Unreferenced (Driver);
       S : C.Strings.chars_ptr := C.Strings.Null_Ptr;
       H : C.int;
@@ -173,7 +173,7 @@ package body NAT.Backend.Selected is
       S := C.Strings.New_String (Text);
       H := Native_Create (Native_Kind (Kind), C.int (Parent), S,
                           C.int (Width), C.int (Height), C.long_long (Event), C.long_long (Activate_Event),
-                          Dispatch'Access);
+                          Dispatch'Access, C.int (Boolean'Pos (Expand)));
       C.Strings.Free (S);
       if H <= 0 then raise GUI_Error with "wxWidgets create failed"; end if;
       return Handle_Type (H);

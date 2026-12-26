@@ -10,7 +10,8 @@ package NAT.Core.Lifetime is
    procedure Create (Item, Parent : System.Address; Kind : Backend.Kind_Type;
                      Text : String := ""; Width, Height : Natural := 0;
                      On_Click : Click_Handler := null;
-                     On_Activate : Click_Handler := null);
+                     On_Activate : Click_Handler := null;
+                     Expand : Boolean := True);
    procedure Destroy (Item : System.Address);
    function Is_Alive (Item : System.Address) return Boolean;
    procedure Show (Item : System.Address);

@@ -137,7 +137,7 @@ wxIMPLEMENT_APP_NO_MAIN(NatApp);
 
 extern "C" int nat_wx_create(int kind_id, int parent, const char* text,
                              int width, int height, long long event, long long activate_event,
-                             nat_click click) {
+                             nat_click click, int expand) {
     const auto kind = static_cast<Widget_Kind>(kind_id);
     try {
         if (last == std::numeric_limits<int>::max()) return 0;
@@ -322,7 +322,7 @@ extern "C" int nat_wx_create(int kind_id, int parent, const char* text,
                     ? static_cast<int>(wxALIGN_TOP) : static_cast<int>(wxEXPAND);
                 const int border = parent_node.mode == 1 ? wxRIGHT : wxBOTTOM;
                 parent_node.content->Add(w.get(),
-                    (kind == Kind_Panel || kind == Kind_Table || kind == Kind_Tab_Bar) && parent_node.mode != 2 ? 1 : 0,
+                    ((kind == Kind_Panel && expand != 0) || kind == Kind_Table || kind == Kind_Tab_Bar) && parent_node.mode != 2 ? 1 : 0,
                     flags | border, parent_node.spacing);
             }
         } catch (...) { nodes.erase(id); throw; }

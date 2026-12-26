@@ -110,7 +110,8 @@ package body NAT.Core.Lifetime is
    procedure Create (Item, Parent : System.Address; Kind : Backend.Kind_Type;
                      Text : String := ""; Width, Height : Natural := 0;
                      On_Click : Click_Handler := null;
-                     On_Activate : Click_Handler := null) is
+                     On_Activate : Click_Handler := null;
+                     Expand : Boolean := True) is
       Parent_Handle : Backend.Handle_Type := Backend.No_Handle;
       Dialog_Root : System.Address := System.Null_Address;
       Handle : Backend.Handle_Type := Backend.No_Handle;
@@ -167,7 +168,7 @@ package body NAT.Core.Lifetime is
          Last_Event := Last_Event + 1;
          Activate_Event := Last_Event;
       end if;
-      Handle := D.Create (Kind, Parent_Handle, Text, Width, Height, Event, Activate_Event);
+      Handle := D.Create (Kind, Parent_Handle, Text, Width, Height, Event, Activate_Event, Expand);
       if Handle = Backend.No_Handle then raise GUI_Error with "Backend returned no handle"; end if;
       Tree.Append (Node_Type'
         (Identity       => Item,

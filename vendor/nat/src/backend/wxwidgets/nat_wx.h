@@ -5,7 +5,7 @@ extern "C" {
 #endif
 typedef int (*nat_click)(long long);
 int nat_wx_create(int kind, int parent, const char *text, int width, int height,
-                  long long event, long long activate_event, nat_click click);
+                  long long event, long long activate_event, nat_click click, int expand);
 int nat_wx_destroy(int handle);
 int nat_wx_show(int handle);
 int nat_wx_menu_add_separator(int handle);

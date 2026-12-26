@@ -23,13 +23,13 @@ package IMO.Haeuser is
    procedure Set_PLZ     (Item : in out Haus_Type; Value : String);
    procedure Set_Ort     (Item : in out Haus_Type; Value : String);
 
-   -- A read-only value snapshot of a saved Haus.
-   type Haus_View_Type is tagged private;
-   function Get_Id      (Item : Haus_View_Type) return Haus_Id_Type;
-   function Get_Name    (Item : Haus_View_Type) return String;
-   function Get_Strasse (Item : Haus_View_Type) return String;
-   function Get_PLZ     (Item : Haus_View_Type) return String;
-   function Get_Ort     (Item : Haus_View_Type) return String;
+   -- A read-only value snapshot, independent of application and list lifetime.
+   type Haus_Record_Type is tagged private;
+   function Get_Id      (Item : Haus_Record_Type) return Haus_Id_Type;
+   function Get_Name    (Item : Haus_Record_Type) return String;
+   function Get_Strasse (Item : Haus_Record_Type) return String;
+   function Get_PLZ     (Item : Haus_Record_Type) return String;
+   function Get_Ort     (Item : Haus_Record_Type) return String;
 
    -- Ada iteration protocol; ordinary clients use "for Haus of Haus_List".
    type Cursor is private;
@@ -39,7 +39,7 @@ package IMO.Haeuser is
    type Haus_List_Type is tagged limited private
      with Constant_Indexing => Element,
           Default_Iterator  => Iterate,
-          Iterator_Element  => Haus_View_Type;
+          Iterator_Element  => Haus_Record_Type;
 
    procedure Load (Item : in out Haus_List_Type);
    procedure Clear (Item : in out Haus_List_Type);
@@ -49,7 +49,7 @@ package IMO.Haeuser is
    function Iterate
      (Item : Haus_List_Type) return Iterators.Forward_Iterator'Class;
    function Element
-     (Item : Haus_List_Type'Class; Position : Cursor) return Haus_View_Type;
+     (Item : Haus_List_Type'Class; Position : Cursor) return Haus_Record_Type;
 
 private
    type State_Type is (Unbound, New_Object, Existing);
@@ -60,9 +60,8 @@ private
       Data    : Core.Haus_Data_Type;
    end record;
 
-   type Haus_View_Type is tagged record
-      Session : Core.Session_Type := Core.No_Session;
-      Data    : Core.Haus_Data_Type;
+   type Haus_Record_Type is tagged record
+      Data : Core.Haus_Data_Type;
    end record;
 
    type Cursor is record

@@ -119,33 +119,28 @@ package body IMO.Haeuser is
       Item.Data.Ort := To_Unbounded_String (Value);
    end Set_Ort;
 
-   function Get_Id (Item : Haus_View_Type) return Haus_Id_Type is
+   function Get_Id (Item : Haus_Record_Type) return Haus_Id_Type is
    begin
-      Core.Require_Session (Item.Session);
       return Item.Data.Id;
    end Get_Id;
 
-   function Get_Name (Item : Haus_View_Type) return String is
+   function Get_Name (Item : Haus_Record_Type) return String is
    begin
-      Core.Require_Session (Item.Session);
       return To_String (Item.Data.Name);
    end Get_Name;
 
-   function Get_Strasse (Item : Haus_View_Type) return String is
+   function Get_Strasse (Item : Haus_Record_Type) return String is
    begin
-      Core.Require_Session (Item.Session);
       return To_String (Item.Data.Strasse);
    end Get_Strasse;
 
-   function Get_PLZ (Item : Haus_View_Type) return String is
+   function Get_PLZ (Item : Haus_Record_Type) return String is
    begin
-      Core.Require_Session (Item.Session);
       return To_String (Item.Data.PLZ);
    end Get_PLZ;
 
-   function Get_Ort (Item : Haus_View_Type) return String is
+   function Get_Ort (Item : Haus_Record_Type) return String is
    begin
-      Core.Require_Session (Item.Session);
       return To_String (Item.Data.Ort);
    end Get_Ort;
 
@@ -231,7 +226,7 @@ package body IMO.Haeuser is
    end Iterate;
 
    function Element
-     (Item : Haus_List_Type'Class; Position : Cursor) return Haus_View_Type is
+     (Item : Haus_List_Type'Class; Position : Cursor) return Haus_Record_Type is
    begin
       Check_List (Item);
       if Position.Revision /= Item.Revision or else not Has_Element (Position)
@@ -239,6 +234,6 @@ package body IMO.Haeuser is
       then
          raise State_Error with "Invalid or stale Haus list cursor";
       end if;
-      return (Session => Item.Session, Data => Item.Data.Element (Position.Index));
+      return (Data => Item.Data.Element (Position.Index));
    end Element;
 end IMO.Haeuser;

@@ -144,13 +144,13 @@ Express mandatory business relationships as typed parameters on Create. Use Save
 
 Use a distinct object type for a collection of each relevant business entity, in the same public package:
 
-| Package | Object | List |
-| --- | --- | --- |
-| IMO.Haeuser | Haus_Type | Haus_List_Type |
-| IMO.Wohnungen | Wohnung_Type | Wohnung_List_Type |
-| IMO.Mieter | Mieter_Type | Mieter_List_Type |
-| WAWI.Artikel | Artikel_Type | Artikel_List_Type |
-| WAWI.Kunden | Kunde_Type | Kunde_List_Type |
+| Package | Object | Record | List |
+| --- | --- | --- | --- |
+| IMO.Haeuser | Haus_Type | Haus_Record_Type | Haus_List_Type |
+| IMO.Wohnungen | Wohnung_Type | Wohnung_Record_Type | Wohnung_List_Type |
+| IMO.Mieter | Mieter_Type | Mieter_Record_Type | Mieter_List_Type |
+| WAWI.Artikel | Artikel_Type | Artikel_Record_Type | Artikel_List_Type |
+| WAWI.Kunden | Kunde_Type | Kunde_Record_Type | Kunde_List_Type |
 
 Standard list operations:
 
@@ -187,11 +187,11 @@ begin
 end Main;
 ```
 
-This is the reference list API used in the initial house implementation. List elements expose read-only, typed business views with familiar Get_* operations and a stable typed identity (Get_Id). Use a separate editable object opened by identity to make and save changes. Required relationship-based queries must also accept the appropriate typed read-only view or identity, with Core validation. For example, when iterating over Haus_List, the client can load Wohnung_List for the current Haus without first constructing an editable house.
+This is the reference list API used in the initial house implementation. List elements are independent, copyable, read-only record values (e.g. Haus_Record_Type) with familiar Get_* operations and a typed identity (Get_Id). A record owns its snapshot data, has no session or active storage reference, and its getters require no initialized application. A record is not a live entity handle. Use a separate editable object opened by identity to make and save changes. Required relationship-based queries must accept the appropriate typed identity or record, with Core validation of the current target entity and store. A detached record alone does not establish that its identity is valid in a different store. For example, when iterating over Haus_List, the client can load Wohnung_List for the current Haus without first constructing an editable house.
 
-Do not expose an internal vector, cursor manipulation, manual index loop or storage query as a required part of ordinary client code. Use standard Ada iterator facilities, choosing the appropriate iterator and element-view representation after checking Ada 2012 compatibility. Do not assume a vector of limited, stateful business handles is legal or desirable. A private implementation may use typed snapshots or identities and resolve them safely.
+Do not expose an internal vector, cursor manipulation, manual index loop or storage query as a required part of ordinary client code. Use standard Ada iterator facilities, choosing the appropriate iterator and record representation after checking Ada 2012 compatibility. Do not assume a vector of limited, stateful business handles is legal or desirable. A private implementation may use typed snapshots or identities and resolve them safely.
 
-Lists do not own business entities. Clear, reloading or finalizing a list never deletes or implicitly saves them. Define the scope and validity of read-only views and iterators, including invalidation by Clear, Load, application Shutdown and subsequent Initialize, before implementation. Do not permit structural list changes to invalidate active iteration silently. No requirement for editable list elements, lazy queries, pagination or a generic public collection framework is introduced by this design.
+Lists do not own business entities. Clear, reloading or finalizing a list never deletes or implicitly saves them. Clear and Load invalidate old list cursors; Shutdown and subsequent Initialize invalidate loaded lists and their iterators. Already extracted record values remain readable independently of these operations. Do not permit structural list changes to invalidate active iteration silently. No requirement for editable list elements, lazy queries, pagination or a generic public collection framework is introduced by this design.
 
 ## 5. Core — Correctness
 
@@ -320,13 +320,13 @@ Both use the same logical source organization, explicitly initialized default ap
 
 Target Ada 2012 and GNAT/GPRbuild. Prefer standard Ada and keep foreign interfaces isolated. Use contracts to clarify meaningful invariants, but enforce essential integrity checks even when assertions are disabled. Keep lifecycle and resource ownership explicit; use controlled types where they solve a real ownership problem.
 
-Develop executable examples using the Public API and shared backend conformance tests. Verify explicit initialization and shutdown, default Memory behavior, state transitions, identity and reference lifetimes, stale handles across application sessions, invalid relationships, save/delete semantics, empty and filtered lists, reload/clear behavior, read-only view and iterator validity, native element iteration, exact calculations, transactions, rollback and error paths. Run relevant tests with assertions enabled and disabled. A build alone is not evidence of correctness.
+Develop executable examples using the Public API and shared backend conformance tests. Verify explicit initialization and shutdown, default Memory behavior, state transitions, identity and reference lifetimes, stale handles across application sessions, invalid relationships, save/delete semantics, empty and filtered lists, reload/clear behavior, detached record readability and iterator validity, native element iteration, exact calculations, transactions, rollback and error paths. Run relevant tests with assertions enabled and disabled. A build alone is not evidence of correctness.
 
 Develop in small vertical increments: application foundation and Memory; houses and apartments; tenants and leases; rent and payments; costs and invoices; meters and consumption; billing; persistent storage; optional frontends. Build the first useful business slice before generalizing the storage contract. Introduce each abstraction only when it has a concrete purpose.
 
 Before 1.0, refine the API deliberately. After 1.0, preserve documented source compatibility where practical. Update this document and tests when architectural decisions change.
 
-This design is the architecture baseline, not an inventory of implemented features. The initial house slice uses monotonic typed Memory identifiers, the three-state object lifecycle, and read-only list value snapshots with revision-tagged cursors. Reload or Clear invalidates earlier cursors; copied view values remain readable within their original application session and are independent of later list changes. Session checks reject stale handles and view access after Shutdown or subsequent Initialize. The initial Core validates a nonblank house name on Save. Other business schemas, transaction protocols, persistent storage and concurrent access remain to be designed. The source and test suite for this slice have not been compiled or run in the current development environment.
+This design is the architecture baseline, not an inventory of implemented features. The initial house slice uses monotonic typed Memory identifiers, the three-state object lifecycle, and read-only list value snapshots with revision-tagged cursors. Reload or Clear invalidates earlier cursors; copied Haus_Record_Type values remain readable after Clear, Load, Shutdown and subsequent Initialize. Session checks continue to reject stale editable handles and loaded lists; record getters have no such check. The initial Core validates a nonblank house name on Save. Other business schemas, transaction protocols, persistent storage and concurrent access remain to be designed. The source and test suite for this slice have not been compiled or run in the current development environment.
 
 ## 10. Design review question
 

@@ -7,6 +7,7 @@ procedure Test_Haeuser is
    use type Haus_Id_Type;
    Item, Other, Stale : Haus_Type;
    List : Haus_List_Type;
+   Snapshot : Haus_Record_Type;
    Id : Haus_Id_Type;
    N : Natural := 0;
 
@@ -60,6 +61,7 @@ begin
       N := N + 1;
       Check (Haus.Get_Id = Id, "list identity");
       Check (Haus.Get_Name = "Haus A", "list name");
+      Snapshot := Haus;
    end loop;
    Check (N = 1, "iteration count");
 
@@ -78,6 +80,7 @@ begin
 
    List.Clear;
    Check (List.Is_Empty and List.Count = 0, "Clear list");
+   Check (Snapshot.Get_Name = "Haus A", "record survives Clear and Load");
    List.Load;
    Check (List.Count = 1, "Clear did not delete entity");
 
@@ -96,7 +99,10 @@ begin
    Stale.Save;
    List.Load;
    IMO.Application.Shutdown;
+   Check (Snapshot.Get_Id = Id and Snapshot.Get_Name = "Haus A",
+          "record survives Shutdown");
    IMO.Application.Initialize;
+   Check (Snapshot.Get_Strasse = "Testweg 1", "record survives new session");
 
    begin
       Stale.Save;

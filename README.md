@@ -56,7 +56,7 @@ The application exposes an explicitly initialized default Memory context. Busine
 
 ### List API
 
-Load, Clear, Count, Is_Empty and native Ada element iteration. Each applicable business package provides an object and a list type, for example Haus_Type and Haus_List_Type.
+Load, Clear, Count, Is_Empty and native Ada element iteration. Each applicable business package provides an object, read-only record and list type, for example Haus_Type, Haus_Record_Type and Haus_List_Type.
 
 ```ada
 with Ada.Text_IO; use Ada.Text_IO;
@@ -80,7 +80,7 @@ begin
 end Main;
 ```
 
-Lists contain read-only snapshots, Load replaces their contents, and Clear never deletes business entities. The first list implementation is included in IMO.Haeuser; other business packages remain planned.
+Lists yield independent read-only record snapshots, Load replaces their contents, and Clear never deletes business entities. An extracted Haus_Record_Type remains readable after Clear, Load and Application.Shutdown; it is not a live session-bound entity. The first list implementation is included in IMO.Haeuser; other business packages remain planned.
 
 ## Planned capabilities
 

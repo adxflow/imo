@@ -29,6 +29,7 @@ begin
       Item.Create (Building);
       Item.Set_Name ("Unit 1");
       Item.Set_Area (85.50);
+      Item.Set_Floor (2);
       Item.Save;
    end;
 
@@ -38,6 +39,7 @@ begin
       Item.Create (Building);
       Item.Set_Name ("Unit 2");
       Item.Set_Area (62.00);
+      Item.Set_Floor (0);
       Item.Save;
    end;
 
@@ -47,6 +49,7 @@ begin
    for Unit of Unit_List loop
       Put_Line (Unit.Get_Name);
       Put_Line (Area_Type'Image (Unit.Get_Area) & " m2");
+      Put_Line ("Floor:" & Integer'Image (Unit.Get_Floor));
    end loop;
 
    IMO.Application.Shutdown;

@@ -70,6 +70,7 @@ Building.Save;
 Unit.Create (Building);
 Unit.Set_Name ("Unit 1");
 Unit.Set_Area (85.50);
+Unit.Set_Floor (2);
 Unit.Save;
 
 IMO.Application.Shutdown;

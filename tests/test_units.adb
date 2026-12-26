@@ -51,6 +51,7 @@ begin
 
    Item.Create (Building_A);
    Check (Item.Get_Id = No_Id, "new Unit");
+   Check (Item.Get_Floor = 0, "default ground floor");
    Check (Item.Get_Building_Id = Building_A.Get_Id, "parent association");
 
    List.Load;
@@ -64,6 +65,8 @@ begin
       when IMO.Data_Error => null;
    end;
    Item.Set_Area (85.50);
+   Item.Set_Floor (2);
+   Check (Item.Get_Floor = 2, "editable Floor getter");
    Item.Save;
    Id := Item.Get_Id;
 
@@ -86,6 +89,7 @@ begin
    Other.Create (Building_B);
    Other.Set_Name ("Unit B");
    Other.Set_Area (62.00);
+   Other.Set_Floor (-1);
    Other.Save;
 
    List.Load;
@@ -99,6 +103,7 @@ begin
       Check (Unit.Get_Name = "Unit A", "filtered name");
       Check (Unit.Get_Building_Id = Building_A.Get_Id, "parent identity");
       Check (Unit.Get_Area = 85.50, "exact area");
+      Check (Unit.Get_Floor = 2, "saved floor in list");
       Snapshot := Unit;
    end loop;
    Check (N = 1, "native iteration");
@@ -110,6 +115,7 @@ begin
         W.Unit_Vectors.Vector (List);
    begin
       Check (W.Get_Name (Public_Record) = "Unit A", "public record getter");
+      Check (W.Get_Floor (Public_Record) = 2, "public record floor getter");
       Check (W."=" (Public_Record, Snapshot), "public record equality");
       Check (Model_List.First_Element.Get_Building_Id = Building_A.Get_Id,
              "shared Unit vector type");
@@ -128,6 +134,10 @@ begin
       Copy := Snapshot;
       Copy.Area := 90.25;
       Check (not (Copy = Snapshot), "different Unit area");
+
+      Copy := Snapshot;
+      Copy.Floor := 3;
+      Check (not (Copy = Snapshot), "different Unit floor");
 
       Copy := Snapshot;
       Copy.Building_Id := Building_B.Get_Id;
@@ -154,17 +164,21 @@ begin
       Edited : W.Unit_Type;
    begin
       Edited.Open (Id);
+      Check (Edited.Get_Floor = 2, "floor loaded by Open");
       Edited.Set_Area (90.25);
+      Edited.Set_Floor (3);
       Edited.Save;
    end;
 
    List.Load (Building_A);
    for Unit of List loop
       Check (Unit.Get_Area = 90.25, "update saved");
+      Check (Unit.Get_Floor = 3, "updated floor saved");
       Check (Unit.Get_Id = Snapshot.Get_Id, "updated Unit retains identity");
       Check (not W."=" (Unit, Snapshot), "updated Unit differs from old snapshot");
    end loop;
    Check (Snapshot.Get_Area = 85.50, "detached snapshot unchanged");
+   Check (Snapshot.Get_Floor = 2, "old floor snapshot unchanged");
 
    List.Clear;
    Check (List.Is_Empty, "clear list");
@@ -184,6 +198,7 @@ begin
    Pending.Set_Area (50.0);
 
    Item.Delete;
+   Check (Item.Get_Floor = 0, "Delete resets floor");
    Building_A.Delete;
 
    begin
@@ -208,6 +223,7 @@ begin
    Check (List.Count = 1, "detached list survives Shutdown");
    for Unit of List loop
       Check (Unit.Get_Name = "Unit B", "detached list content after Shutdown");
+      Check (Unit.Get_Floor = -1, "negative floor retained after Shutdown");
    end loop;
    Check (Snapshot.Get_Name = "Unit A", "record survives Shutdown");
    IMO.Application.Initialize;

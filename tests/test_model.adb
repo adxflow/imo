@@ -24,6 +24,7 @@ begin
    -- The model needs neither Application.Initialize nor any storage.
    Check (Building.Get_Id = No_Id, "default Building identity");
    Check (Unit.Get_Id = No_Id, "default Unit identity");
+   Check (Unit.Get_Floor = 0, "default Unit floor");
    Check (Property.Get_Id = No_Id, "default Property identity");
    Property.Id := 1;
    Property.Name := To_Unbounded_String ("Property A");
@@ -34,6 +35,7 @@ begin
    Unit.Building_Id := Building.Get_Id;
    Unit.Name := To_Unbounded_String ("Unit A");
    Unit.Area := 85.50;
+   Unit.Floor := 2;
    Properties.Append (Property);
    Buildings.Append (Building);
    Units.Append (Unit);
@@ -49,6 +51,7 @@ begin
       Check (W.Get_Building_Id = Building.Get_Id, "model relation");
       Check (W.Get_Name = "Unit A", "model Unit getter");
       Check (W.Get_Area = 85.50, "model area");
+      Check (W.Get_Floor = 2, "model floor");
    end loop;
    Put_Line ("PASS: test_model");
 end Test_Model;

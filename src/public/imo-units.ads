@@ -15,6 +15,8 @@ package IMO.Units is
      renames Model.Units.Get_Name;
    function Get_Area        (Item : Unit_Record_Type) return Area_Type
      renames Model.Units.Get_Area;
+   function Get_Floor       (Item : Unit_Record_Type) return Integer
+     renames Model.Units.Get_Floor;
 
    function "=" (Left, Right : Unit_Record_Type) return Boolean
      renames Model.Units."=";
@@ -30,9 +32,11 @@ package IMO.Units is
    function Get_Building_Id (Item : Unit_Type) return Building_Id_Type;
    function Get_Name        (Item : Unit_Type) return String;
    function Get_Area        (Item : Unit_Type) return Area_Type;
+   function Get_Floor       (Item : Unit_Type) return Integer;
 
    procedure Set_Name        (Item : in out Unit_Type; Value : String);
    procedure Set_Area        (Item : in out Unit_Type; Value : Area_Type);
+   procedure Set_Floor       (Item : in out Unit_Type; Value : Integer);
 
    package Unit_Vectors renames Model.Units.Unit_Vectors;
 

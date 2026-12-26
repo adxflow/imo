@@ -70,6 +70,7 @@ package body IMO.Units is
      (Item.Data.Get_Building_Id);
    function Get_Name (Item : Unit_Type) return String is (Item.Data.Get_Name);
    function Get_Area (Item : Unit_Type) return Area_Type is (Item.Data.Get_Area);
+   function Get_Floor (Item : Unit_Type) return Integer is (Item.Data.Get_Floor);
 
    procedure Set_Name (Item : in out Unit_Type; Value : String) is
    begin
@@ -80,6 +81,11 @@ package body IMO.Units is
    begin
       Item.Data.Area := Value;
    end Set_Area;
+
+   procedure Set_Floor (Item : in out Unit_Type; Value : Integer) is
+   begin
+      Item.Data.Floor := Value;
+   end Set_Floor;
 
    procedure Load (Item : in out Unit_List_Type) is
       Data : Unit_Vectors.Vector := Core.Get_Unit_List;

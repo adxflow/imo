@@ -1,4 +1,5 @@
 with Ada.Text_IO; use Ada.Text_IO;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO;
 with IMO.Application;
 with IMO.Types;
@@ -82,6 +83,35 @@ begin
       Check (Model_List.First_Element.Get_Id = Id, "shared vector type");
    end;
 
+   declare
+      Copy : Haus_Record_Type := Snapshot;
+   begin
+      Check (Copy = Snapshot, "identical Haus records");
+
+      Copy.Name := To_Unbounded_String ("Other name");
+      Check (Copy.Get_Id = Snapshot.Get_Id, "same Haus identity");
+      Check (not (Copy = Snapshot), "different Haus name");
+
+      Copy := Snapshot;
+      Copy.Strasse := To_Unbounded_String ("Other street");
+      Check (not (Copy = Snapshot), "different Haus street");
+
+      Copy := Snapshot;
+      Copy.PLZ := To_Unbounded_String ("79199");
+      Check (not (Copy = Snapshot), "different Haus postal code");
+
+      Copy := Snapshot;
+      Copy.Ort := To_Unbounded_String ("Kirchzarten");
+      Check (not (Copy = Snapshot), "different Haus city");
+
+      Copy := Snapshot;
+      Copy.Id := Id + 1;
+      Check (not (Copy = Snapshot), "different Haus identity");
+
+      Copy := Snapshot;
+      Check (Copy = Snapshot, "restored Haus record equality");
+   end;
+
    Other.Open (Id);
    Other.Set_Name ("Haus B");
    Other.Save;
@@ -93,6 +123,8 @@ begin
    List.Load;
    for Haus of List loop
       Check (Haus.Get_Name = "Haus B", "updated snapshot");
+      Check (Haus.Get_Id = Snapshot.Get_Id, "updated Haus retains identity");
+      Check (not (Haus = Snapshot), "updated Haus differs from old snapshot");
    end loop;
 
    List.Clear;

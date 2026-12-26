@@ -1,4 +1,5 @@
 with Ada.Text_IO; use Ada.Text_IO;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO;
 with IMO.Application;
 with IMO.Types; use IMO.Types;
@@ -108,6 +109,32 @@ begin
              "shared Wohnung vector type");
    end;
 
+   declare
+      use W;
+      Copy : Wohnung_Record_Type := Snapshot;
+   begin
+      Check (Copy = Snapshot, "identical Wohnung records");
+
+      Copy.Name := To_Unbounded_String ("Other name");
+      Check (Copy.Get_Id = Snapshot.Get_Id, "same Wohnung identity");
+      Check (not (Copy = Snapshot), "different Wohnung name");
+
+      Copy := Snapshot;
+      Copy.Flaeche := 90.25;
+      Check (not (Copy = Snapshot), "different Wohnung area");
+
+      Copy := Snapshot;
+      Copy.Haus_Id := Haus_B.Get_Id;
+      Check (not (Copy = Snapshot), "different Wohnung parent");
+
+      Copy := Snapshot;
+      Copy.Id := Other.Get_Id;
+      Check (not (Copy = Snapshot), "different Wohnung identity");
+
+      Copy := Snapshot;
+      Check (Copy = Snapshot, "restored Wohnung record equality");
+   end;
+
    Haus_List.Load;
    for Haus of Haus_List loop
       List.Load (Haus);
@@ -128,6 +155,8 @@ begin
    List.Load (Haus_A);
    for Wohnung of List loop
       Check (Wohnung.Get_Flaeche = 90.25, "update saved");
+      Check (Wohnung.Get_Id = Snapshot.Get_Id, "updated Wohnung retains identity");
+      Check (not W."=" (Wohnung, Snapshot), "updated Wohnung differs from old snapshot");
    end loop;
    Check (Snapshot.Get_Flaeche = 85.50, "detached snapshot unchanged");
 

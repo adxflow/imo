@@ -3,6 +3,8 @@ with IMO;
 with IMO.Application;
 with IMO.Types;
 with IMO.Haeuser; use IMO.Haeuser;
+with IMO.Model.Haeuser;
+with IMO.Model.Types;
 
 procedure Test_Haeuser is
    use type Haus_Id_Type;
@@ -66,6 +68,19 @@ begin
       Snapshot := Haus;
    end loop;
    Check (N = 1, "iteration count");
+
+   declare
+      Model_Id : constant IMO.Model.Types.Id_Type := Id;
+      Model_Record : constant IMO.Model.Haeuser.Haus_Record_Type := Snapshot;
+      Public_Record : constant Haus_Record_Type := Model_Record;
+      Model_List : constant IMO.Model.Haeuser.Haus_Vectors.Vector :=
+        Haus_Vectors.Vector (List);
+   begin
+      Check (Model_Record.Get_Id = Model_Id, "shared identity type");
+      Check (Get_Name (Public_Record) = "Haus A", "public record getter");
+      Check (Public_Record = Snapshot, "public record equality");
+      Check (Model_List.First_Element.Get_Id = Id, "shared vector type");
+   end;
 
    Other.Open (Id);
    Other.Set_Name ("Haus B");

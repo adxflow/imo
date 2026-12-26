@@ -4,6 +4,7 @@ with IMO.Application;
 with IMO.Types; use IMO.Types;
 with IMO.Haeuser; use IMO.Haeuser;
 with IMO.Wohnungen;
+with IMO.Model.Wohnungen;
 
 procedure Test_Wohnungen is
    package W renames IMO.Wohnungen;
@@ -94,6 +95,18 @@ begin
       Snapshot := Wohnung;
    end loop;
    Check (N = 1, "native iteration");
+
+   declare
+      Model_Record : constant IMO.Model.Wohnungen.Wohnung_Record_Type := Snapshot;
+      Public_Record : constant W.Wohnung_Record_Type := Model_Record;
+      Model_List : constant IMO.Model.Wohnungen.Wohnung_Vectors.Vector :=
+        W.Wohnung_Vectors.Vector (List);
+   begin
+      Check (W.Get_Name (Public_Record) = "Wohnung A", "public record getter");
+      Check (W."=" (Public_Record, Snapshot), "public record equality");
+      Check (Model_List.First_Element.Get_Haus_Id = Haus_A.Get_Id,
+             "shared Wohnung vector type");
+   end;
 
    Haus_List.Load;
    for Haus of Haus_List loop

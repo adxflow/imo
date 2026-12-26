@@ -1,6 +1,6 @@
-with IMO.Types; use IMO.Types;
-with IMO.Haeuser; use IMO.Haeuser;
-with IMO.Wohnungen; use IMO.Wohnungen;
+with IMO.Model.Types; use IMO.Model.Types;
+with IMO.Model.Haeuser; use IMO.Model.Haeuser;
+with IMO.Model.Wohnungen; use IMO.Model.Wohnungen;
 
 package IMO.Backend.Memory is
    type Memory_Type is new Backend_Type with private;

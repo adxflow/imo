@@ -1,25 +1,23 @@
-with Ada.Containers.Vectors;
-with Ada.Strings.Unbounded;
-with IMO.Types;
+with IMO.Model.Haeuser;
 
 package IMO.Haeuser is
-   use Ada.Strings.Unbounded;
+   subtype Haus_Id_Type is Model.Haeuser.Haus_Id_Type;
 
-   subtype Haus_Id_Type is Types.Id_Type;
+   subtype Haus_Record_Type is Model.Haeuser.Haus_Record_Type;
 
-   type Haus_Record_Type is tagged record
-      Id      : Haus_Id_Type := Types.No_Id;
-      Name    : Unbounded_String;
-      Strasse : Unbounded_String;
-      PLZ     : Unbounded_String;
-      Ort     : Unbounded_String;
-   end record;
+   function Get_Id      (Item : Haus_Record_Type) return Haus_Id_Type
+     renames Model.Haeuser.Get_Id;
+   function Get_Name    (Item : Haus_Record_Type) return String
+     renames Model.Haeuser.Get_Name;
+   function Get_Strasse (Item : Haus_Record_Type) return String
+     renames Model.Haeuser.Get_Strasse;
+   function Get_PLZ     (Item : Haus_Record_Type) return String
+     renames Model.Haeuser.Get_PLZ;
+   function Get_Ort     (Item : Haus_Record_Type) return String
+     renames Model.Haeuser.Get_Ort;
 
-   function Get_Id      (Item : Haus_Record_Type) return Haus_Id_Type;
-   function Get_Name    (Item : Haus_Record_Type) return String;
-   function Get_Strasse (Item : Haus_Record_Type) return String;
-   function Get_PLZ     (Item : Haus_Record_Type) return String;
-   function Get_Ort     (Item : Haus_Record_Type) return String;
+   function "=" (Left, Right : Haus_Record_Type) return Boolean
+     renames Model.Haeuser."=";
 
    type Haus_Type is tagged limited private;
 
@@ -39,8 +37,7 @@ package IMO.Haeuser is
    procedure Set_PLZ     (Item : in out Haus_Type; Value : String);
    procedure Set_Ort     (Item : in out Haus_Type; Value : String);
 
-   package Haus_Vectors is new Ada.Containers.Vectors
-     (Index_Type => Positive, Element_Type => Haus_Record_Type);
+   package Haus_Vectors renames Model.Haeuser.Haus_Vectors;
 
    type Haus_List_Type is new Haus_Vectors.Vector with null record;
 

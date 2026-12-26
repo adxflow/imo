@@ -9,6 +9,7 @@ IMO is an independent property management application written in Ada. The projec
 | Area | Responsibility |
 | --- | --- |
 | Public | Simple, strongly typed application API |
+| Model | Independent shared types, records and vectors |
 | Core | Business rules, relationships, validation and calculations |
 | Backend | Replaceable data storage through a typed contract |
 | Frontend | Optional desktop GUI, CLI or API |
@@ -23,7 +24,13 @@ Frontend (optional)
       Backend
         ^
    Memory / SQLite
+
+Public, Core, Backend
+        |
+      Model
 ```
+
+Model defines the shared data structures in IMO.Model.Types, IMO.Model.Haeuser and IMO.Model.Wohnungen. Core and Backend depend directly on Model; Public aliases its types and vector packages, keeping existing application code unchanged. Model needs no application initialization.
 
 IMO is the application, not its GUI or database. The intended default configuration uses Memory storage and standard Ada only. SQLite and a NAT-based GUI can be added independently.
 
@@ -31,7 +38,7 @@ IMO is the application, not its GUI or database. The intended default configurat
 
 Application: Initialize, Is_Initialized, Shutdown.
 
-All business identifiers use IMO.Types.Id_Type, with descriptive entity-specific subtypes such as Haus_Id_Type and a common No_Id sentinel.
+All business identifiers use IMO.Types.Id_Type (a public alias of IMO.Model.Types.Id_Type), with descriptive entity-specific subtypes such as Haus_Id_Type and a common No_Id sentinel.
 
 ### Object API
 
@@ -58,7 +65,7 @@ The application exposes an explicitly initialized default Memory context. Busine
 
 ### List API
 
-Load, Clear, Count, Is_Empty and native Ada element iteration. Each applicable business package provides an editable object, shared record and standard Ada vector-derived list type, for example Haus_Type, Haus_Record_Type and Haus_List_Type.
+Load, Clear, Count, Is_Empty and native Ada element iteration. Each applicable public business package provides an editable object, a subtype of its shared Model record and a list derived from the Model's standard Ada vector, for example Haus_Type, Haus_Record_Type and Haus_List_Type.
 
 ```ada
 with Ada.Text_IO; use Ada.Text_IO;
@@ -96,7 +103,7 @@ Lists contain independent record snapshots using standard Ada vectors. Load repl
 
 ## Project status
 
-Minimal Memory-backed house and apartment management slice with one shared record per entity and native Ada vectors. IMO.Application, IMO.Haeuser and IMO.Wohnungen provide explicit initialization, create/open/save/delete, typed getters/setters, and iterable list snapshots with house-based apartment filtering. No external database, GUI, transaction API or other business modules have been implemented.
+Minimal Memory-backed house and apartment management slice with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Haeuser and IMO.Wohnungen provide explicit initialization, create/open/save/delete, typed getters/setters, and iterable list snapshots with house-based apartment filtering. No external database, GUI, transaction API or other business modules have been implemented.
 
 ### Build and run
 
@@ -108,6 +115,7 @@ gprbuild -p -P imo.gpr
 ./bin/wohnung
 ./bin/test_haeuser
 ./bin/test_wohnungen
+./bin/test_model
 ```
 
 To run the tests again with assertions disabled:
@@ -116,6 +124,7 @@ To run the tests again with assertions disabled:
 gprbuild -p -f -P imo.gpr -XIMO_ASSERTIONS=disabled
 ./bin/test_haeuser
 ./bin/test_wohnungen
+./bin/test_model
 ```
 
 The minimal implementation and adapted test sources were reviewed but could not be compiled or executed in the development environment because GNAT and GPRbuild were unavailable.

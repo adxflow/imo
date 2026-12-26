@@ -3,12 +3,6 @@ with IMO.Core;
 
 package body IMO.Haeuser is
 
-   function Get_Id (Item : Haus_Record_Type) return Haus_Id_Type is (Item.Id);
-   function Get_Name (Item : Haus_Record_Type) return String is (To_String (Item.Name));
-   function Get_Strasse (Item : Haus_Record_Type) return String is (To_String (Item.Strasse));
-   function Get_PLZ (Item : Haus_Record_Type) return String is (To_String (Item.PLZ));
-   function Get_Ort (Item : Haus_Record_Type) return String is (To_String (Item.Ort));
-
    procedure Require_Bound (Item : Haus_Type) is
    begin
       if Item.State = Unbound then

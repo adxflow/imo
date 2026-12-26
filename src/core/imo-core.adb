@@ -2,9 +2,9 @@ with Ada.Strings;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Task_Identification; use Ada.Task_Identification;
-with IMO.Types; use IMO.Types;
-with IMO.Haeuser; use IMO.Haeuser;
-with IMO.Wohnungen; use IMO.Wohnungen;
+with IMO.Model.Types; use IMO.Model.Types;
+with IMO.Model.Haeuser; use IMO.Model.Haeuser;
+with IMO.Model.Wohnungen; use IMO.Model.Wohnungen;
 
 package body IMO.Core is
    use type Backend.Backend_Access;

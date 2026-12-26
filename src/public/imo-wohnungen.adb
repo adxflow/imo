@@ -4,11 +4,6 @@ with IMO.Core;
 
 package body IMO.Wohnungen is
 
-   function Get_Id (Item : Wohnung_Record_Type) return Wohnung_Id_Type is (Item.Id);
-   function Get_Haus_Id (Item : Wohnung_Record_Type) return Haeuser.Haus_Id_Type is (Item.Haus_Id);
-   function Get_Name (Item : Wohnung_Record_Type) return String is (To_String (Item.Name));
-   function Get_Flaeche (Item : Wohnung_Record_Type) return Flaeche_Type is (Item.Flaeche);
-
    procedure Require_Bound (Item : Wohnung_Type) is
    begin
       if Item.State = Unbound then

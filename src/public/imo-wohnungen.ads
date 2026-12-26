@@ -1,25 +1,23 @@
-with Ada.Containers.Vectors;
-with Ada.Strings.Unbounded;
-with IMO.Types;
+with IMO.Model.Wohnungen;
 with IMO.Haeuser;
 
 package IMO.Wohnungen is
-   use Ada.Strings.Unbounded;
+   subtype Wohnung_Id_Type is Model.Wohnungen.Wohnung_Id_Type;
+   subtype Flaeche_Type is Model.Wohnungen.Flaeche_Type;
 
-   subtype Wohnung_Id_Type is Types.Id_Type;
-   subtype Flaeche_Type is Types.Flaeche_Type;
+   subtype Wohnung_Record_Type is Model.Wohnungen.Wohnung_Record_Type;
 
-   type Wohnung_Record_Type is tagged record
-      Id      : Wohnung_Id_Type := Types.No_Id;
-      Haus_Id : Haeuser.Haus_Id_Type := Types.No_Id;
-      Name    : Unbounded_String;
-      Flaeche : Flaeche_Type := 0.0;
-   end record;
+   function Get_Id      (Item : Wohnung_Record_Type) return Wohnung_Id_Type
+     renames Model.Wohnungen.Get_Id;
+   function Get_Haus_Id (Item : Wohnung_Record_Type) return Haeuser.Haus_Id_Type
+     renames Model.Wohnungen.Get_Haus_Id;
+   function Get_Name    (Item : Wohnung_Record_Type) return String
+     renames Model.Wohnungen.Get_Name;
+   function Get_Flaeche (Item : Wohnung_Record_Type) return Flaeche_Type
+     renames Model.Wohnungen.Get_Flaeche;
 
-   function Get_Id      (Item : Wohnung_Record_Type) return Wohnung_Id_Type;
-   function Get_Haus_Id (Item : Wohnung_Record_Type) return Haeuser.Haus_Id_Type;
-   function Get_Name    (Item : Wohnung_Record_Type) return String;
-   function Get_Flaeche (Item : Wohnung_Record_Type) return Flaeche_Type;
+   function "=" (Left, Right : Wohnung_Record_Type) return Boolean
+     renames Model.Wohnungen."=";
 
    type Wohnung_Type is tagged limited private;
 
@@ -36,8 +34,7 @@ package IMO.Wohnungen is
    procedure Set_Name    (Item : in out Wohnung_Type; Value : String);
    procedure Set_Flaeche (Item : in out Wohnung_Type; Value : Flaeche_Type);
 
-   package Wohnung_Vectors is new Ada.Containers.Vectors
-     (Index_Type => Positive, Element_Type => Wohnung_Record_Type);
+   package Wohnung_Vectors renames Model.Wohnungen.Wohnung_Vectors;
 
    type Wohnung_List_Type is new Wohnung_Vectors.Vector with null record;
 

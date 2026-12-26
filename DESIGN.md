@@ -4,7 +4,7 @@
 
 ## 1. Design philosophy
 
-IMO is an independent, native Ada application for property management. Its public API is the application from the developer's perspective. The Core implements the business rules. The Backend is replaceable. The Frontend is optional.
+IMO is an independent, native Ada application for property management. Its public API is the application from the developer's perspective. The Model defines shared business data. The Core implements the business rules. The Backend is replaceable. The Frontend is optional.
 
 Use Ada's language features rather than inventing framework mechanisms. Prefer strong typing, explicit ownership, composition, compile-time guarantees and meaningful contracts. Introduce abstractions only for concrete requirements.
 
@@ -15,6 +15,7 @@ The architecture follows the same principles as NAT (Native Ada Application Tool
 | Area | Design goal | Responsibility |
 | --- | --- | --- |
 | Public | Simplicity | Typed application API and business objects |
+| Model | Independence | Shared value types, records, record getters and vector instances |
 | Core | Correctness | Business rules, identity, relationships, validation and transaction coordination |
 | Backend | Replaceability | Typed storage contract and concrete data storage implementations |
 | Frontend | Usability | Optional interaction with users or external systems |
@@ -30,9 +31,13 @@ The architecture follows the same principles as NAT (Native Ada Application Tool
           ^           ^
           |           |
         Memory      SQLite
+
+    Public, Core, Backend
+               |
+             Model
 ```
 
-Arrows denote dependencies, not runtime call direction. Public bodies use Core services; Core uses the abstract backend contract. Memory and SQLite implement that contract. A private composition point may select or construct the default Memory implementation; business logic must depend only on the contract. Frontends use the Public API, not Core or raw storage operations.
+Arrows denote dependencies, not runtime call direction. Public bodies use Core services; Core uses the abstract backend contract. Memory and SQLite implement that contract. A private composition point may select or construct the default Memory implementation; business logic must depend only on the contract. Frontends use the Public API, not Core or raw storage operations. Public, Core and Backend use the common Model directly. Model packages depend only on standard Ada, the minimal IMO root package and other Model packages. Core and Backend never depend on public business packages; the root package remains the shared Ada namespace and exception contract.
 
 The complete application must be usable without NAT, a database server, SQLite, a web server or any other external runtime library. The default Memory backend is real, functional storage, not merely a test double. A concrete persistent backend and a frontend can be added independently. The application must not require either.
 
@@ -48,6 +53,11 @@ imo/
 │   │   ├── imo-application.ads
 │   │   ├── imo-types.ads
 │   │   └── ...
+│   ├── model/
+│   │   ├── imo-model.ads
+│   │   ├── imo-model-types.ads
+│   │   ├── imo-model-haeuser.ads
+│   │   └── imo-model-wohnungen.ads
 │   ├── core/
 │   │   └── imo-core.ads
 │   └── backend/
@@ -66,7 +76,13 @@ imo/
 └── README.md
 ```
 
-The Public API uses direct child packages of IMO, not an additional Domain or Public namespace. Core and Backend are identifiable implementation areas. Frontends belong outside the library source tree. Separate build projects or explicit source selection must prevent optional dependencies from entering the default build. Keep all backends independently testable. Do not create placeholder packages purely to match this tree.
+The Public API uses direct child packages of IMO, not an additional Domain or Public namespace. Model, Core and Backend are identifiable implementation areas. Frontends belong outside the library source tree. Separate build projects or explicit source selection must prevent optional dependencies from entering the default build. Keep all backends independently testable. Do not create placeholder packages purely to match this tree.
+
+### Model — Independence
+
+IMO.Model is the application-owned data model. IMO.Model.Types defines common value types; each business child package defines a single tagged record, its pure value getters and a standard Ada vector instance. It has no application session, object handles, validation of persisted entities, backend selection, storage operations or frontend dependencies. The Model can be used without initializing IMO.Application.
+
+Public business packages expose the same record and identifier types through Ada subtype declarations, and the same vector packages and record getters through renamings. IMO.Types is a library package renaming of IMO.Model.Types, preserving the original public API and numeric operators. No copies, conversions between duplicate record types or new vector instantiations are needed. The tagged record's primitive Get_* operations are defined where the record is declared, so prefixed notation remains usable on list elements. Editable object and list operations remain in Public; business rules remain in Core.
 
 ### Planned public packages
 
@@ -126,7 +142,7 @@ The public API may expose stable business identifiers and detached record values
 
 ### Object API
 
-The three common public concepts are Application, Object and List. Each business package defines one tagged record used directly by the public API, Core and backend, a private editable object that contains this record, and a list derived from a standard Ada vector of the same record. Do not duplicate storage and public data record types. Public specifications depend only on standard Ada, common types and relevant business package specifications; public bodies depend on Core. Backend contract specifications may depend on the independent public record and vector declarations without creating a circular specification dependency. There is no universal entity base class or custom collection framework.
+The three common public concepts are Application, Object and List. Each public business package exposes the shared tagged Model record, a private editable object that contains this record, and a list derived from the Model's standard Ada vector of the same record. Do not duplicate storage and public data record types. Public specifications depend only on standard Ada, Model and relevant public business package specifications; public bodies depend on Core. Backend contract specifications depend directly on Model rather than public business packages. There is no universal entity base class or custom collection framework.
 
 Use the following standard Object API, with business-specific parameters and properties:
 
@@ -190,7 +206,7 @@ end Main;
 
 List elements are independent, copyable record values (e.g. Haus_Record_Type) with familiar Get_* operations and an identity (Get_Id). Record fields are public; changing a detached record or a list element changes that local snapshot only and never writes to the application. A record owns its snapshot data, has no session or active storage reference, and its getters require no initialized application. A record is not a live entity handle. Use a separate editable object opened by identity to make and save changes. Required relationship-based queries must accept the appropriate typed identity or record, with Core validation of the current target entity and store. A detached record alone does not establish that its identity is valid in a different store. For example, when iterating over Haus_List, the client can load Wohnung_List for the current Haus without first constructing an editable house.
 
-Instantiate Ada.Containers.Vectors once per record type. Derive the corresponding list type directly from its vector type, using a null record extension. Inherit Clear, Is_Empty and native Ada iteration; implement Load and Count only (plus typed filter overloads where needed). The inherited vector operations are intentionally available, but operate only on detached record snapshots. Do not require manual indices or cursor manipulation for ordinary use. Do not implement custom cursors, list revisions, iterators or a generic public collection framework.
+Instantiate Ada.Containers.Vectors once per record type in Model. Derive the corresponding list type directly from its vector type, using a null record extension. Inherit Clear, Is_Empty and native Ada iteration; implement Load and Count only (plus typed filter overloads where needed). The inherited vector operations are intentionally available, but operate only on detached record snapshots. Do not require manual indices or cursor manipulation for ordinary use. Do not implement custom cursors, list revisions, iterators or a generic public collection framework.
 
 Lists do not own business entities. Clear, Load, local vector edits and finalization never delete or implicitly save them. Lists and extracted records can be read after Shutdown and subsequent Initialize; only Load and operations involving current business storage require an initialized application. Use standard Ada container cursor validity and tampering rules. Load first obtains a complete temporary snapshot, then moves it into the target vector.
 
@@ -214,7 +230,7 @@ Initially support one active context per process. Keep context ownership and sto
 
 ### Business object identity and lifetime
 
-Each saved entity has an identity scoped to its relevant entity type and store. An entity and its Ada reference are separate concepts. Use tagged limited private types for stateful handles where identity, ownership and non-copyability are meaningful. Use ordinary value types for amounts, dates and addresses where appropriate. Use the common identifier type IMO.Types.Id_Type for all business IDs, with a value of zero (No_Id) reserved for an unassigned identity. Each business package may expose a descriptive subtype, for example subtype Haus_Id_Type is Types.Id_Type. These subtypes share the same Ada type and do not provide compile-time separation between different entity IDs; typed business objects, entity-specific operations and Core validation enforce relationship correctness. A universal ID type does not imply globally unique numeric IDs across entity types or stores. Do not use a physical database row position, memory address or GUI selection as business identity.
+Each saved entity has an identity scoped to its relevant entity type and store. An entity and its Ada reference are separate concepts. Use tagged limited private types for stateful handles where identity, ownership and non-copyability are meaningful. Use ordinary value types for amounts, dates and addresses where appropriate. Use the common identifier type IMO.Model.Types.Id_Type (publicly available as IMO.Types.Id_Type) for all business IDs, with a value of zero (No_Id) reserved for an unassigned identity. Each business package may expose a descriptive subtype, for example subtype Haus_Id_Type is Types.Id_Type. These subtypes share the same Ada type and do not provide compile-time separation between different entity IDs; typed business objects, entity-specific operations and Core validation enforce relationship correctness. A universal ID type does not imply globally unique numeric IDs across entity types or stores. Do not use a physical database row position, memory address or GUI selection as business identity.
 
 Use the following minimal internal state model:
 
@@ -287,7 +303,7 @@ Define a small, strongly typed, application-owned storage contract in IMO.Backen
 - PostgreSQL or other storage systems may follow if justified.
 - A mock/fault-injection implementation may be used for testing.
 
-A backend stores and retrieves the same typed public record values and provides the storage-level atomicity required by the contract. Each entity has a single Save operation that inserts when Id equals No_Id and otherwise updates an existing record. Core performs validation before dispatching Save. The backend does not decide business policy. Prefer typed operations over arbitrary table names, field names, SQL strings or untyped payloads. Use the independent public record and vector declarations directly in the contract; never depend on public editable handle internals, Core services or concrete backends. No circular package dependencies.
+A backend stores and retrieves the same typed Model record values and provides the storage-level atomicity required by the contract. Each entity has a single Save operation that inserts when Id equals No_Id and otherwise updates an existing record. Core performs validation before dispatching Save. The backend does not decide business policy. Prefer typed operations over arbitrary table names, field names, SQL strings or untyped payloads. Use the independent Model record and vector declarations directly in the contract; never depend on public editable handle internals, Core services or concrete backends. No circular package dependencies.
 
 Use four uniform storage operations per entity: `Save_<Entity>`, `Get_<Entity>`, `Delete_<Entity>` and `Get_<Entity>_List`. Each list operation returns an unfiltered snapshot. Core validates relationship-based filters and selects matching records from the full snapshot, for example Get_Wohnung_List_From_Haus_Id. No_Id is an unassigned identity, not a list-filter sentinel. Keep filtered storage queries out of the initial backend contract; only extend it if demonstrated performance requirements justify a design review.
 
@@ -314,6 +330,8 @@ IMO and WAWI should share conventions, not a dependency on each other.
 | IMO.Application | WAWI.Application |
 | IMO.Haeuser | WAWI.Artikel |
 | IMO.Mietvertraege | WAWI.Auftraege |
+| IMO.Model.Types | WAWI.Model.Types |
+| IMO.Model.Haeuser | WAWI.Model.Artikel |
 | IMO.Core | WAWI.Core |
 | IMO.Backend.Memory | WAWI.Backend.Memory |
 
@@ -329,7 +347,7 @@ Develop in small vertical increments: application foundation and Memory; houses 
 
 Before 1.0, refine the API deliberately. After 1.0, preserve documented source compatibility where practical. Update this document and tests when architectural decisions change.
 
-This design is the architecture baseline, not an inventory of implemented features. The minimal house and apartment implementation uses monotonic Memory identifiers, three-state editable objects, one shared data record per entity and standard Ada vectors. There are no custom cursors, iterator implementations, list revisions, or list sessions. Copied records and loaded lists remain readable after Shutdown and subsequent Initialize. The application session protects editable handles at storage and identity boundaries; local values remain independently accessible. The initial Core validates a nonblank house name on Save. Wohnung creation requires a saved Haus in the active context; Save revalidates the parent and requires a nonblank name and a positive decimal fixed-point area in square metres (Flaeche_Type, delta 0.01). A stored Wohnung cannot be reassigned to another Haus in this slice. Haus deletion is rejected while any saved Wohnung belongs to it; no implicit cascade is performed. Pending unsaved Wohnung objects do not block Haus deletion, but a later Save must reject their missing parent. Wohnung_List.Load accepts either a saved Haus_Type or a detached Haus_Record_Type whose identity is validated in the active store; without a filter it loads all Wohnungen. Other business schemas, transaction protocols, persistent storage and concurrent access remain to be designed. The house and apartment sources and test suites have not been compiled or run in the current development environment.
+This design is the architecture baseline, not an inventory of implemented features. The minimal house and apartment implementation uses monotonic Memory identifiers, three-state editable objects, one shared Model data record per entity and standard Ada vectors. There are no custom cursors, iterator implementations, list revisions, or list sessions. Copied records and loaded lists remain readable after Shutdown and subsequent Initialize. The application session protects editable handles at storage and identity boundaries; local values remain independently accessible. The initial Core validates a nonblank house name on Save. Wohnung creation requires a saved Haus in the active context; Save revalidates the parent and requires a nonblank name and a positive decimal fixed-point area in square metres (Flaeche_Type, delta 0.01). A stored Wohnung cannot be reassigned to another Haus in this slice. Haus deletion is rejected while any saved Wohnung belongs to it; no implicit cascade is performed. Pending unsaved Wohnung objects do not block Haus deletion, but a later Save must reject their missing parent. Wohnung_List.Load accepts either a saved Haus_Type or a detached Haus_Record_Type whose identity is validated in the active store; without a filter it loads all Wohnungen. Other business schemas, transaction protocols, persistent storage and concurrent access remain to be designed. The house and apartment sources and test suites have not been compiled or run in the current development environment.
 
 ## 10. Design review question
 

@@ -32,9 +32,9 @@ IMO is the application, not its GUI or database. The intended default configurat
 Illustrative example — not yet implemented:
 
 ```ada
-App.Create;
+IMO.Application.Initialize;
 
-Haus.Create (App);
+Haus.Create;
 Haus.Set_Name ("Musterhaus");
 Haus.Save;
 
@@ -42,7 +42,11 @@ Wohnung.Create (Haus);
 Wohnung.Set_Name ("Wohnung 1");
 Wohnung.Set_Flaeche (85.50);
 Wohnung.Save;
+
+IMO.Application.Shutdown;
 ```
+
+The application exposes an explicitly initialized default Memory context. Business objects are prepared with Create, loaded with Open, and stored explicitly with Save. Mandatory relationships are represented by typed Create parameters. Ada reference lifetime never implicitly saves or deletes a business entity.
 
 ## Planned capabilities
 

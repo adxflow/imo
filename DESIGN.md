@@ -90,15 +90,14 @@ with IMO.Mieter;
 with IMO.Mietvertraege;
 
 procedure Example is
-   App      : IMO.Application.Application_Type;
    Haus     : IMO.Haeuser.Haus_Type;
    Wohnung  : IMO.Wohnungen.Wohnung_Type;
    Mieter   : IMO.Mieter.Mieter_Type;
    Vertrag  : IMO.Mietvertraege.Mietvertrag_Type;
 begin
-   App.Create;
+   IMO.Application.Initialize;
 
-   Haus.Create (App);
+   Haus.Create;
    Haus.Set_Name ("Musterhaus");
    Haus.Save;
 
@@ -107,7 +106,7 @@ begin
    Wohnung.Set_Flaeche (85.50);
    Wohnung.Save;
 
-   Mieter.Create (App);
+   Mieter.Create;
    Mieter.Set_Name ("Max Mustermann");
    Mieter.Save;
 
@@ -115,26 +114,58 @@ begin
    Vertrag.Set_Kaltmiete (650.00);
    Vertrag.Set_Nebenkosten (150.00);
    Vertrag.Save;
+
+   IMO.Application.Shutdown;
 end Example;
 ```
 
-Prefer meaningful operations, distinct entity and identifier types, and prefixed notation. Use names such as Create, Open, Close, Save, Delete, Get_*, Set_*, Add_*, Remove_*, Is_* and Has_* where their semantics fit. Do not introduce a universal entity base class, dynamic property maps, generic CRUD managers or SQL-oriented APIs for ordinary clients.
+Prefer meaningful operations, distinct entity and identifier types, and prefixed notation. Use Initialize, Is_Initialized and Shutdown for the application context; Create, Open, Save, Delete, Get_*, Set_*, Add_*, Remove_*, Is_* and Has_* for business objects where appropriate. There is no public entity Close operation. Do not introduce a universal entity base class, dynamic property maps, generic CRUD managers or SQL-oriented APIs for ordinary clients.
 
 The public API may expose stable, typed business identifiers and immutable values needed by clients. It must not expose SQL statements, database handles, native GUI handles or internal containers.
 
 ## 5. Core — Correctness
 
-### Application instance and object identity
+### Application context
 
-An Application_Type represents one independent business application instance and its storage context. Multiple instances must not accidentally share mutable state. Avoid hidden global managers. Each entity has a typed identity, scoped to the appropriate application/store. An entity and its Ada reference are separate concepts.
+The Public API exposes one explicitly initialized default application context. A client does not need to declare or pass an Application_Type to each entity. The application context holds the selected backend and coordinates storage access, identity, configuration and transactions.
 
-Use tagged limited private types for stateful handles where identity, ownership and non-copyability are meaningful. Use ordinary value types for amounts, dates and addresses where appropriate. Use distinct identifier types to prevent confusing a Haus_Id with a Wohnung_Id. Do not use a physical database row position, memory address or GUI selection as business identity.
+```ada
+package IMO.Application is
+   procedure Initialize;
+   function Is_Initialized return Boolean;
+   procedure Shutdown;
+end IMO.Application;
+```
 
-A saved entity remains part of the application when an Ada handle is closed or finalized. Closing or finalizing a handle must not delete business data. Deletion is an explicit business operation with appropriate relationship and history checks. No implicit cascading deletion merely because Ada objects have parent-child references.
+This is the target API, not an implemented specification. Initialize selects Memory by default; Shutdown ends the session and releases application-owned resources. There is no implicit initialization during entity operations. Business operations requiring an application context must reject calls before initialization and after shutdown. Repeated initialization, shutdown with an active transaction and initialization failure must have explicitly defined behavior before implementation.
 
-The intended editing model is Create/Open, Set_*, Save, Close and explicit Delete. Create prepares a new object; Save validates and applies a complete change to the selected store. Close releases the reference without implicitly saving unsaved edits. Required attributes can be validated at Save rather than on every intermediate setter. A saved Memory entity survives handle closure, but Memory does not provide durability across application shutdown. Finalization must not silently commit pending changes.
+Initially support one active context per process. Keep context ownership and storage access encapsulated so a distinct internal Application_Type or multiple contexts can be introduced if justified; do not promise a multi-instance public API or add a general context manager prematurely. Concrete backend selection belongs at the composition boundary. The owner-task policy applies to the default context.
 
-Exact identity representation, handle invalidation, stale-reference handling, optimistic concurrency and application/backend lifetime protocols must be defined and tested before exposing them as stable API. Reject cross-application relationships. Closing an application must not leave live handles capable of dereferencing expired storage.
+### Business object identity and lifetime
+
+Each saved entity has a typed identity scoped to its relevant store. An entity and its Ada reference are separate concepts. Use tagged limited private types for stateful handles where identity, ownership and non-copyability are meaningful. Use ordinary value types for amounts, dates and addresses where appropriate. Use distinct identifier types to prevent confusing a Haus_Id with a Wohnung_Id. Do not use a physical database row position, memory address or GUI selection as business identity.
+
+Use the following minimal internal state model:
+
+```ada
+type State_Type is (Unbound, New_Object, Existing);
+```
+
+| Operation | Prior state | Resulting state |
+| --- | --- | --- |
+| Create | Unbound | New_Object |
+| Open | Unbound | Existing |
+| Save | New_Object | Existing |
+| Save | Existing | Existing |
+| Delete | Existing | Unbound |
+
+An ordinary newly declared object starts Unbound. Create prepares a new editable object with default values without inserting a record. Open loads an existing record by its typed identity. Setters edit the bound object; Get_* reads its values. Save validates and inserts a new object or updates an existing object. Delete explicitly removes an existing entity only when business rules permit it. The table describes successful operations; failures must not falsely advance the state. If an explicit transaction exists, these transitions must respect its commit and rollback semantics.
+
+Initially require Unbound for Create and Open; a fresh Ada object can be used to edit another entity. Do not add a Reset, Close or disposal API unless an actual use case requires it. Required attributes may be validated at Save rather than on every intermediate setter.
+
+A saved entity outlives its Ada reference. Leaving scope or finalizing the Ada object must never implicitly save edits or delete the entity. Finalize, if needed, is an internal Ada resource-management operation only. A saved Memory entity survives reference lifetime but does not provide durability across Shutdown; persistent backends provide durable storage according to their contract.
+
+Reject operations using stale references after Shutdown or a subsequent Initialize, and reject relationships across stores or application contexts. No implicit cascading deletion merely because Ada objects have parent-child references. Exact identifier representation, resource ownership, stale-reference detection and concurrency semantics must be defined and tested before exposing a stable implementation.
 
 ### Business relationships
 
@@ -152,7 +183,17 @@ Application
 └── Zaehler / Zaehlerstand / Abrechnung
 ```
 
-A Wohnung belongs to a Haus; a Mieter is independent of any specific Wohnung. A Mietvertrag connects parties and rented units and preserves their relevant history. Other relationships, including building-level meters and cost allocation, must be specified when implemented. Model business relationships with typed references, not forced inheritance or unconditional ownership cascades.
+A Wohnung belongs to a Haus; a Mieter is independent of any specific Wohnung. A Mietvertrag connects parties and rented units and preserves their relevant history. Express mandatory relationships through typed parameters on Create, not optional generic setters for foreign keys. For example, Wohnung.Create (Haus) is required; a parameterless Wohnung.Create is not part of the intended API.
+
+```ada
+procedure Create
+  (Item : in out Wohnung_Type;
+   Haus : IMO.Haeuser.Haus_Type);
+```
+
+The Ada type system enforces the presence and type of the parent argument; Core must additionally verify that the referenced entity is saved, valid and in the active context. Revalidate required relationships when saving. Store typed business identities internally, rather than retaining a dependency on the lifetime of the parent Ada object. A child's lifetime is not tied to the scope of its parent's reference.
+
+Examples include Mietvertrag.Create (Wohnung, Mieter), Miete.Create (Mietvertrag) and Zaehlerstand.Create (Zaehler). Other relationships, including building-level meters and cost allocation, must be specified when implemented. Model business relationships with typed references, not forced inheritance or unconditional ownership cascades.
 
 ### Business rules and calculations
 
@@ -177,7 +218,7 @@ Define a small, strongly typed, application-owned storage contract in IMO.Backen
 
 A backend stores and retrieves typed business data and provides the storage-level atomicity required by the contract. It does not decide business policy. Prefer typed operations over arbitrary table names, field names, SQL strings or untyped payloads. Keep contract data types free of dependencies on Public handle internals, Core services and concrete backends. No circular package dependencies.
 
-Only the application composition/configuration boundary and backend extensions may need to know a concrete implementation. Ordinary clients should be able to use App.Create with Memory or explicitly configure another backend without changing business operations. Runtime backend selection at application creation is the intended direction, unlike NAT's build-selected native driver. Changing backend on a live application is not promised.
+Only the application composition/configuration boundary and backend extensions may need to know a concrete implementation. Ordinary clients should be able to use IMO.Application.Initialize with Memory or explicitly configure another backend at initialization without changing business operations. Runtime backend selection at initialization is the intended direction, unlike NAT's build-selected native driver. Changing backend on a live application is not promised.
 
 Define ownership of backend resources, connection and transaction lifetimes, errors, identity and query semantics before implementing a persistent backend. Durable commits, migrations and recovery belong to persistent storage implementations. All conforming backends must preserve the same documented business semantics; backend-specific limitations must be explicit, not silently ignored.
 
@@ -203,13 +244,13 @@ IMO and WAWI should share conventions, not a dependency on each other.
 | IMO.Core | WAWI.Core |
 | IMO.Backend.Memory | WAWI.Backend.Memory |
 
-Both use the same logical source organization, typed API style, identity/lifetime conventions, storage contracts and optional frontends. Each defines its own business rules and storage contract. Extract shared utility libraries only after real duplication has been demonstrated. Do not build a speculative ERP framework or introduce a dependency on WAWI.
+Both use the same logical source organization, explicitly initialized default application context, typed Create/Open/Save/Delete API, identity/lifetime conventions, storage contracts and optional frontends. For example, WAWI.Application.Initialize; Kunde.Create; Kunde.Save; Auftrag.Create (Kunde); follows the same conventions as IMO, without sharing the implementation. Each defines its own business rules and storage contract. Extract shared utility libraries only after real duplication has been demonstrated. Do not build a speculative ERP framework or introduce a dependency on WAWI.
 
 ## 9. Language, verification and evolution
 
 Target Ada 2012 and GNAT/GPRbuild. Prefer standard Ada and keep foreign interfaces isolated. Use contracts to clarify meaningful invariants, but enforce essential integrity checks even when assertions are disabled. Keep lifecycle and resource ownership explicit; use controlled types where they solve a real ownership problem.
 
-Develop executable examples using the Public API and shared backend conformance tests. Verify independent application instances, identity and handle lifetimes, invalid relationships, save/delete semantics, exact calculations, transactions, rollback and error paths. Run relevant tests with assertions enabled and disabled. A build alone is not evidence of correctness.
+Develop executable examples using the Public API and shared backend conformance tests. Verify explicit initialization and shutdown, default Memory behavior, state transitions, identity and reference lifetimes, stale handles across application sessions, invalid relationships, save/delete semantics, exact calculations, transactions, rollback and error paths. Run relevant tests with assertions enabled and disabled. A build alone is not evidence of correctness.
 
 Develop in small vertical increments: application foundation and Memory; houses and apartments; tenants and leases; rent and payments; costs and invoices; meters and consumption; billing; persistent storage; optional frontends. Build the first useful business slice before generalizing the storage contract. Introduce each abstraction only when it has a concrete purpose.
 

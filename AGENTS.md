@@ -23,7 +23,7 @@ Use src/public, src/core, src/backend, and separate frontend directories as need
 
 - Target Ada 2012. Prefer standard Ada packages, strongly typed operations, limited interfaces and composition over unnecessary class hierarchies or custom runtime mechanisms.
 - Use direct child packages of IMO for public business concepts. Avoid redundant Domain/Public namespaces.
-- Use consistent German business vocabulary, ASCII source identifiers and English operation names (Create, Open, Close, Save, Delete, Get_*, Set_*, Add_*, Remove_*, Is_*, Has_*).
+- Use consistent German business vocabulary, ASCII source identifiers and English operation names (Initialize, Shutdown, Create, Open, Save, Delete, Get_*, Set_*, Add_*, Remove_*, Is_*, Has_*).
 - Use distinct types for distinct entity identifiers; prefer decimal fixed-point for money and explicit units/rounding for calculations.
 - Hide implementation details using private types and private/internal packages where appropriate.
 - Use tagged limited private types for stateful non-copyable references when justified; prefer plain values or records for value semantics.
@@ -33,10 +33,12 @@ Use src/public, src/core, src/backend, and separate frontend directories as need
 
 ## 4. Business data and lifecycle
 
-- Application instances own independent business contexts.
-- Distinguish entity identity from the lifetime of an Ada reference. Finalization and Close release handles; they never delete or implicitly save business data.
+- Use IMO.Application.Initialize, Is_Initialized and Shutdown for the explicitly managed default context. Do not require ordinary clients to declare or pass an Application_Type. Default to Memory. Keep context management encapsulated; do not implicitly initialize the application or introduce an unnecessary multi-instance framework.
+- Use the minimal internal state model: `type State_Type is (Unbound, New_Object, Existing);`. Create prepares a new object from Unbound; Open loads an existing entity from Unbound; Save validates and inserts or updates, transitioning to Existing; successful Delete transitions Existing to Unbound. Preserve valid state on errors and define rollback behavior.
+- Distinguish entity identity from the lifetime of an Ada reference. No public entity Close operation. Finalization, if needed, releases internal resources only; never delete or implicitly save business data when an Ada object leaves scope.
+- Express mandatory relationships through typed Create parameters (e.g. Wohnung.Create (Haus), Mietvertrag.Create (Wohnung, Mieter)). A required parent must not be optional. Validate saved identity and the active context at runtime and revalidate at Save. Use typed identities internally, not the lifetime of an Ada parent reference.
 - Use explicit Save for validated changes and explicit Delete for deliberate removal where business rules allow it. Never attach automatic deletion semantics to ordinary object nesting.
-- Reject invalid and cross-application references. Define handle invalidation and storage lifetime before implementation.
+- Reject operations outside an initialized context and invalid, stale or cross-application references. Define handle invalidation across Shutdown and subsequent Initialize, storage lifetime and initialization failure behavior before implementation.
 - Keep business rules in Core, and preserve relevant historical data. Do not derive financial identities or amounts from display strings.
 - Define and test exact transaction behavior before exposing it; multi-entity operations must be atomic and failures must not leave partial changes. A Save inside a transaction must not commit the outer transaction.
 - Do not claim concurrency, durability, financial correctness or backend conformance without appropriate contracts and verification.

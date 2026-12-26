@@ -161,7 +161,7 @@ Target: Ada 2012, GNAT and GPRbuild, with no external library required for the d
 
 ### Optional NAT desktop frontend
 
-The desktop frontend in `src/frontend/nat` uses only the public NAT and IMO APIs.
+The desktop frontend in `src/frontend/gui` uses only the public NAT and IMO APIs.
 It provides German-language tabs for Liegenschaften, Gebäude and Einheiten;
 tables, explicit create/edit/delete actions, double-click editing and modal
 editor forms. Creating a child requires selecting a saved parent; an existing
@@ -179,21 +179,21 @@ selectors, styles and custom dialogs.
 Build using GTK 3 (requires GNAT, GPRbuild, pkg-config and GTK 3 development libraries):
 
 ```sh
-./src/frontend/nat/build.sh
-./bin/imo_nat
+./src/frontend/gui/build.sh
+./bin/imo_gui
 ```
 
 For wxWidgets (requires wx-config and wxWidgets development libraries):
 
 ```sh
-./src/frontend/nat/build.sh wxwidgets
-./bin/imo_nat
+./src/frontend/gui/build.sh wxwidgets
+./bin/imo_gui
 ```
 
 The mock backend can be used to compile without native GUI libraries:
 
 ```sh
-./src/frontend/nat/build.sh mock
+./src/frontend/gui/build.sh mock
 ```
 
 Manual desktop smoke test: create a property, create a building using that

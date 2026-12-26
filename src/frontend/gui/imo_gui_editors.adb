@@ -13,7 +13,7 @@ with NAT.Layout;
 with NAT.Panels;
 with NAT.Selectors;
 
-package body IMO_NAT_Editors is
+package body IMO_GUI_Editors is
    use type IMO.Types.Id_Type;
    package D renames NAT.Dialogs;
    package P renames IMO.Properties;
@@ -348,4 +348,4 @@ package body IMO_NAT_Editors is
       Dialog.Destroy;
       return Saved;
    end Edit_Unit;
-end IMO_NAT_Editors;
+end IMO_GUI_Editors;

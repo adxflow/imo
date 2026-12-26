@@ -17,9 +17,9 @@ with NAT.Tables;
 with NAT.Tabs;
 with NAT.Dialogs;
 with NAT.Styles;
-with IMO_NAT_Editors;
+with IMO_GUI_Editors;
 
-procedure IMO_NAT is
+procedure IMO_GUI is
    package P renames IMO.Properties;
    package B renames IMO.Buildings;
    package U renames IMO.Units;
@@ -227,9 +227,9 @@ procedure IMO_NAT is
       else
          Changed :=
            (case Kind is
-               when Property_Page => IMO_NAT_Editors.Edit_Property (Window, Id),
-               when Building_Page => IMO_NAT_Editors.Edit_Building (Window, Id),
-               when Unit_Page     => IMO_NAT_Editors.Edit_Unit (Window, Id));
+               when Property_Page => IMO_GUI_Editors.Edit_Property (Window, Id),
+               when Building_Page => IMO_GUI_Editors.Edit_Building (Window, Id),
+               when Unit_Page     => IMO_GUI_Editors.Edit_Unit (Window, Id));
       end if;
 
       if Changed then
@@ -299,4 +299,4 @@ exception
    when others =>
       IMO.Application.Shutdown;
       raise;
-end IMO_NAT;
+end IMO_GUI;

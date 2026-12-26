@@ -38,7 +38,6 @@ package IMO.Units is
 
 private
    type Unit_Type is tagged limited record
-      State   : State_Type := Unbound;
       Session : Session_Type := No_Session;
       Data    : Unit_Record_Type;
    end record;

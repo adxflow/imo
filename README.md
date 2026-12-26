@@ -85,7 +85,7 @@ Unit.Save;
 IMO.Application.Shutdown;
 ```
 
-The application exposes an explicitly initialized default Memory context. Business objects are prepared with Create, loaded with Open, and stored explicitly with Save. Mandatory relationships are represented by typed Create parameters. Ada reference lifetime never implicitly saves or deletes a business entity.
+The application exposes an explicitly initialized default Memory context. Business objects are prepared with Create, loaded with Open, and stored explicitly with Save. Mandatory relationships are represented by typed Create parameters. Ada reference lifetime never implicitly saves or deletes a business entity. Editable objects store only a session identifier and their record; the lifecycle is derived from Session and Id, without a separate state field.
 
 ### List API
 

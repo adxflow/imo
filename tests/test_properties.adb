@@ -28,6 +28,12 @@ begin
    Estate.Create;
    Check (Estate.Get_Id = No_Id, "new Property identity");
    begin
+      Estate.Delete;
+      raise Program_Error with "unsaved Property deleted";
+   exception
+      when IMO.State_Error => null;
+   end;
+   begin
       First.Create (Estate);
       raise Program_Error with "unsaved Property accepted";
    exception
@@ -104,6 +110,12 @@ begin
    Second.Delete;
    Estate.Delete;
    Check (Estate.Get_Name = "", "deleted Property is cleared");
+   begin
+      Check (Estate.Get_Id = No_Id, "deleted Property identity");
+      raise Program_Error with "deleted Property is still bound";
+   exception
+      when IMO.State_Error => null;
+   end;
 
    begin
       Pending.Save;

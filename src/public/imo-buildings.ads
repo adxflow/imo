@@ -38,7 +38,6 @@ package IMO.Buildings is
 
 private
    type Building_Type is tagged limited record
-      State   : State_Type := Unbound;
       Session : Session_Type := No_Session;
       Data    : Building_Record_Type;
    end record;

@@ -5,7 +5,7 @@ package body IMO.Properties is
 
    procedure Require_Bound (Item : Property_Type) is
    begin
-      if Item.State = Unbound then
+      if Item.Session = No_Session then
          raise State_Error with "Property is unbound";
       end if;
       Core.Require_Session (Item.Session);
@@ -13,7 +13,7 @@ package body IMO.Properties is
 
    procedure Require_Unbound (Item : Property_Type) is
    begin
-      if Item.State /= Unbound then
+      if Item.Session /= No_Session then
          raise State_Error with "Property is already bound";
       end if;
    end Require_Unbound;
@@ -21,9 +21,12 @@ package body IMO.Properties is
    procedure Create (Item : in out Property_Type) is
    begin
       Require_Unbound (Item);
-      Item.Session := Core.Session;
-      Item.Data := (others => <>);
-      Item.State := New_Object;
+      declare
+         Session : constant Session_Type := Core.Session;
+      begin
+         Item.Data := (others => <>);
+         Item.Session := Session;
+      end;
    end Create;
 
    procedure Open (Item : in out Property_Type; Id : Id_Type) is
@@ -32,26 +35,23 @@ package body IMO.Properties is
       Require_Unbound (Item);
       Item.Data := Core.Properties.Get_Property (Id);
       Item.Session := Session;
-      Item.State := Existing;
    end Open;
 
    procedure Save (Item : in out Property_Type) is
    begin
       Require_Bound (Item);
       Core.Properties.Save_Property (Item.Data);
-      Item.State := Existing;
    end Save;
 
    procedure Delete (Item : in out Property_Type) is
    begin
       Require_Bound (Item);
-      if Item.State /= Existing then
+      if Item.Data.Id = No_Id then
          raise State_Error with "Only a saved Property can be deleted";
       end if;
       Core.Properties.Delete_Property (Item.Data.Id);
       Item.Data := (others => <>);
       Item.Session := No_Session;
-      Item.State := Unbound;
    end Delete;
 
    function Get_Id (Item : Property_Type) return Id_Type is

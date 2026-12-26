@@ -28,7 +28,6 @@ package IMO.Properties is
 
 private
    type Property_Type is tagged limited record
-      State   : State_Type := Unbound;
       Session : Session_Type := No_Session;
       Data    : Property_Record_Type;
    end record;

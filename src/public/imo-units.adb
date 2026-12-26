@@ -6,7 +6,7 @@ package body IMO.Units is
 
    procedure Require_Bound (Item : Unit_Type) is
    begin
-      if Item.State = Unbound then
+      if Item.Session = No_Session then
          raise State_Error with "Unit is unbound";
       end if;
       Core.Require_Session (Item.Session);
@@ -14,7 +14,7 @@ package body IMO.Units is
 
    procedure Require_Unbound (Item : Unit_Type) is
    begin
-      if Item.State /= Unbound then
+      if Item.Session /= No_Session then
          raise State_Error with "Unit is already bound";
       end if;
    end Require_Unbound;
@@ -30,7 +30,6 @@ package body IMO.Units is
          Item.Data := (Building_Id => Building_Id, others => <>);
       end;
       Item.Session := Session;
-      Item.State := New_Object;
    end Create;
 
    procedure Open (Item : in out Unit_Type; Id : Id_Type) is
@@ -39,26 +38,23 @@ package body IMO.Units is
       Require_Unbound (Item);
       Item.Data := Core.Units.Get_Unit (Id);
       Item.Session := Session;
-      Item.State := Existing;
    end Open;
 
    procedure Save (Item : in out Unit_Type) is
    begin
       Require_Bound (Item);
       Core.Units.Save_Unit (Item.Data);
-      Item.State := Existing;
    end Save;
 
    procedure Delete (Item : in out Unit_Type) is
    begin
       Require_Bound (Item);
-      if Item.State /= Existing then
+      if Item.Data.Id = No_Id then
          raise State_Error with "Only a saved Unit can be deleted";
       end if;
       Core.Units.Delete_Unit (Item.Data.Id);
       Item.Data := (others => <>);
       Item.Session := No_Session;
-      Item.State := Unbound;
    end Delete;
 
    function Get_Id (Item : Unit_Type) return Id_Type is

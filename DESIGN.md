@@ -233,11 +233,16 @@ Initially support one active context per process. Keep context ownership and sto
 
 Each saved entity has an identity scoped to its relevant entity type and store. An entity and its Ada reference are separate concepts. Use tagged limited private types for stateful handles where identity, ownership and non-copyability are meaningful. Use ordinary value types for amounts, dates and addresses where appropriate. Use the common identifier type IMO.Model.Types.Id_Type (publicly available as IMO.Types.Id_Type) for all business IDs, with a value of zero (No_Id) reserved for an unassigned identity. Use Id_Type directly in all Model records, Public signatures and storage operations, without entity-specific ID subtypes. Different entity IDs are assignment-compatible; typed business objects, entity-specific operations and Core validation enforce relationship correctness. Each entity Model package depends on the shared Model.Types, not on other entity Model packages. A universal ID type does not imply globally unique numeric IDs across entity types or stores. Do not use a physical database row position, memory address or GUI selection as business identity.
 
-Use the following minimal internal state model:
+Use only the session identifier and the local record identity to express object lifecycle. There is no separate stored state field or State_Type enumeration:
 
-```ada
-type State_Type is (Unbound, New_Object, Existing);
-```
+| Session | Data.Id | Derived state |
+| --- | --- | --- |
+| No_Session | No_Id | Unbound |
+| Current session | No_Id | New_Object |
+| Current session | Nonzero | Existing |
+| Previous session | Any | Stale |
+
+The application must be initialized and the session must belong to the calling context before identity or storage operations are accepted. A successful backend insertion assigns a nonzero identity to the supplied record; an update preserves its identity. A successful Open loads the requested nonzero identity. Thus Save requires no separate state transition assignment.
 
 | Operation | Prior state | Resulting state |
 | --- | --- | --- |
@@ -351,7 +356,7 @@ Develop in small vertical increments: application foundation and Memory; propert
 
 Before 1.0, refine the API deliberately. After 1.0, preserve documented source compatibility where practical. Update this document and tests when architectural decisions change.
 
-This design is the architecture baseline, not an inventory of implemented features. The initial Property, Building and Unit implementation uses monotonic Memory identifiers, three-state editable objects, one shared Model data record per entity and standard Ada vectors. Property contains a name; Building contains its Property_Id, name and address; Unit contains its Building_Id, name, positive decimal fixed-point area in square metres (Area_Type, delta 0.01) and an integer Floor (0 = ground floor, negative values = below ground). Core validates nonblank names, required parents and restricted deletion at both relationship levels. Filtered lists accept a saved editable parent or a detached parent record validated in the active store. Copies of records and lists remain readable between sessions; editable handles are session-checked. No external storage, transaction API, concurrent access or further business modules are implemented.
+This design is the architecture baseline, not an inventory of implemented features. The initial Property, Building and Unit implementation uses monotonic Memory identifiers, editable objects whose lifecycle is derived from session and record identity, one shared Model data record per entity and standard Ada vectors. Property contains a name; Building contains its Property_Id, name and address; Unit contains its Building_Id, name, positive decimal fixed-point area in square metres (Area_Type, delta 0.01) and an integer Floor (0 = ground floor, negative values = below ground). Core validates nonblank names, required parents and restricted deletion at both relationship levels. Filtered lists accept a saved editable parent or a detached parent record validated in the active store. Copies of records and lists remain readable between sessions; editable handles are session-checked. No external storage, transaction API, concurrent access or further business modules are implemented.
 
 The developer verified the previous two-entity baseline at commit `673b9fe` on Linux: all eight tests passed with assertions enabled and disabled, with no compiler warnings. The English three-level API deliberately replaces the initial German API before a stable release; there are no compatibility aliases. The new hierarchy requires fresh compilation and testing.
 

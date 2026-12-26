@@ -9,9 +9,9 @@ with IMO.Units; use IMO.Units;
 
 procedure Test_Application is
 
-   Root_Property, Fresh_Property : Property_Type;
-   Building, Fresh : Building_Type;
-   Unit : Unit_Type;
+   Root_Property, Fresh_Property, Draft_Property : Property_Type;
+   Building, Fresh, Draft_Building : Building_Type;
+   Unit, Draft_Unit : Unit_Type;
    Buildings : Building_List_Type;
    Units : Unit_List_Type;
    Building_Id : Id_Type;
@@ -54,6 +54,16 @@ begin
    Unit.Set_Name ("Unit A");
    Unit.Set_Area (40.00);
    Unit.Save;
+
+   Draft_Property.Create;
+   Draft_Property.Set_Name ("Draft Property");
+   Draft_Building.Create (Root_Property);
+   Draft_Building.Set_Name ("Draft Building");
+   Draft_Unit.Create (Building);
+   Draft_Unit.Set_Name ("Draft Unit");
+   Draft_Unit.Set_Area (12.50);
+   Check (Draft_Property.Get_Id = No_Id and Draft_Building.Get_Id = No_Id and
+          Draft_Unit.Get_Id = No_Id, "bound drafts have no assigned identity");
    Buildings.Load;
    Units.Load;
    IMO.Application.Shutdown;
@@ -90,6 +100,32 @@ begin
    Fresh.Set_Name ("Session B");
    Fresh.Save;
    Check (Fresh.Get_Id /= Building_Id, "Memory identity not reused across sessions");
+
+   -- A draft with No_Id must also be rejected after a session change.
+   begin
+      Draft_Property.Save;
+      raise Program_Error with "stale Property draft saved";
+   exception
+      when IMO.State_Error => null;
+   end;
+   begin
+      Draft_Building.Save;
+      raise Program_Error with "stale Building draft saved";
+   exception
+      when IMO.State_Error => null;
+   end;
+   begin
+      Draft_Unit.Save;
+      raise Program_Error with "stale Unit draft saved";
+   exception
+      when IMO.State_Error => null;
+   end;
+   begin
+      Draft_Property.Create;
+      raise Program_Error with "stale bound draft implicitly rebound";
+   exception
+      when IMO.State_Error => null;
+   end;
 
    begin
       Building.Save;

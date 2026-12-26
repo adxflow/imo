@@ -143,6 +143,12 @@ begin
 
    Unit.Delete;
    Check (Unit.Get_Name = "" and Unit.Get_Area = 0.0, "Delete clears local data");
+   begin
+      Check (Unit.Get_Id = No_Id, "deleted Unit identity");
+      raise Program_Error with "deleted Unit is still bound";
+   exception
+      when IMO.State_Error => null;
+   end;
    Unit.Create (Building);
    Check (Unit.Get_Id = No_Id, "deleted handle can be reused");
    Unit.Set_Name ("Unit B");
@@ -153,6 +159,12 @@ begin
 
    Building.Delete;
    Check (Building.Get_Name = "" and Building.Get_City = "", "Building Delete clears local data");
+   begin
+      Check (Building.Get_Id = No_Id, "deleted Building identity");
+      raise Program_Error with "deleted Building is still bound";
+   exception
+      when IMO.State_Error => null;
+   end;
    Building.Create (Root_Property);
    Check (Building.Get_Id = No_Id, "deleted Building handle can be reused");
    Building.Set_Name ("Building B");

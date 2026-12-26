@@ -121,13 +121,15 @@ Run all tests with assertions enabled and disabled:
 ./tests/run.sh
 ```
 
+The test runner includes the model, entity and Public API suites: application context, object lifecycle, validation and failed writes, list snapshots and relationship integrity. The five Public API suites require no direct Model, Core or Backend access.
+
 The build script uses the default Memory backend and forwards additional arguments to GPRbuild. For example, to build with assertions disabled:
 
 ```sh
 ./build.sh -XIMO_ASSERTIONS=disabled
 ```
 
-Baseline verification (2026-12-26, commit `e85982f`): the developer reported a successful GNAT/GPRbuild build on Linux, all three tests passing with assertions enabled and disabled, and both examples running successfully. Redundant context-clause warnings were identified in that run; the subsequent cleanup requires a fresh build.
+Baseline verification (2026-12-26, commit `e85982f`): the developer reported a successful GNAT/GPRbuild build on Linux, all three tests passing with assertions enabled and disabled, and both examples running successfully. The developer reported a subsequent warning-free build at commit `7522aaf`, with all three baseline tests passing again in both assertion modes. The additional Public API suites require a fresh run.
 
 Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
 

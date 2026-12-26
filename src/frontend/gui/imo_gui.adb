@@ -141,11 +141,12 @@ procedure IMO_GUI is
       Kind : Entity_Kind := Property_Page;
    end record;
    overriding procedure On_Select (Item : in out Entity_Table);
+   overriding procedure On_Activate (Item : in out Entity_Table);
+
    overriding procedure On_Select (Item : in out Entity_Table) is
    begin
       Load_Form (Item.Kind);
    end On_Select;
-   overriding procedure On_Activate (Item : in out Entity_Table);
    overriding procedure On_Activate (Item : in out Entity_Table) is
    begin
       Load_Form (Item.Kind);

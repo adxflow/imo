@@ -10,7 +10,7 @@ The initial implementation consists of the application foundation, typed Memory 
 
 ## 2. Mandatory dependency boundaries
 
-- **Public**: the typed application-facing API. Public bodies may use Core; public specifications must not expose internal representations or concrete storage/frontend dependencies.
+- **Public**: the typed application-facing API. Public bodies may use Core; public specifications must be independent of Core and concrete storage/frontend dependencies. Define each shared business record and its standard Ada vector in its public business package; Backend and Core use those same types.
 - **Core**: authoritative business rules, entity identity, validation, calculations, relationships and business transaction coordination. Depend on the abstract storage contract, never on a concrete persistent backend or a frontend.
 - **Backend**: application-defined typed storage interface and substitutable implementations. The default Memory implementation must require only standard Ada. Keep concrete backend configuration at the composition boundary; do not make Core depend on SQLite or other storage implementations.
 - **Frontend**: optional GUI, CLI or API. Use the Public API for all business operations. GUI integration uses NAT's public API only. Never access Core or storage directly to bypass business rules.
@@ -24,14 +24,14 @@ Use src/public, src/core, src/backend, and separate frontend directories as need
 - Target Ada 2012. Prefer standard Ada packages, strongly typed operations, limited interfaces and composition over unnecessary class hierarchies or custom runtime mechanisms.
 - Use direct child packages of IMO for public business concepts. Avoid redundant Domain/Public namespaces.
 - Use consistent German business vocabulary, ASCII source identifiers and English operation names (Initialize, Shutdown, Create, Open, Save, Delete, Get_*, Set_*, Add_*, Remove_*, Is_*, Has_*).
-- Standardize the Object API: Create, Open, Save, Delete, Get_* and Set_*; Save handles insertion and update. Define entity-specific object, read-only record and list types in the same public package where applicable (e.g. Haus_Type, Haus_Record_Type and Haus_List_Type in IMO.Haeuser).
+- Standardize the Object API: Create, Open, Save, Delete, Get_* and Set_*; Save handles insertion and update. Define one shared tagged record, a private editable object and a vector-derived list in the same public package where applicable (e.g. Haus_Type, Haus_Record_Type and Haus_List_Type in IMO.Haeuser).
 - Standardize the List API: Load, Clear, Count, Is_Empty and native Ada `for ... of` iteration. Load replaces the list with a current snapshot on success; a new list is empty; Clear never deletes business entities. Failed loads must not expose partial contents.
-- Expose read-only typed list elements as independent, copyable record snapshots with Get_* and Get_Id; record getters never require an initialized application. Edit through a separate object opened by identity. Support typed relation-based Load filters, including the relevant records or typed identities with Core validation; a detached record alone cannot prove identity validity in another store. Do not expose internal containers or force clients to use cursors, manual indices or SQL. Test iterator invalidation across reload, clear, shutdown and subsequent initialization separately from the continued readability of extracted record values. Do not add a generic public collection framework.
+- Implement lists using Ada.Containers.Vectors and a null record extension, inheriting Clear, Is_Empty and native iteration. Implement Load and Count. Standard vector operations and public record fields can modify local snapshots only. No own cursor, iterator, revision or list-session mechanisms. Lists and extracted records remain readable after Shutdown and subsequent Initialize; Load requires an active context. Use standard container tampering behavior, not a custom public collection framework. Edit persisted data through a separate object opened by identity. Support typed relation-based Load filters with Core validation of the current identity; a detached record alone cannot prove validity in another store.
 - Use IMO.Types.Id_Type for all business identifiers and No_Id (zero) for an unassigned identity. Expose descriptive entity-specific subtypes such as Haus_Id_Type where useful; do not create distinct derived numeric ID types per entity. Validate entity and store context in Core because subtypes are assignment-compatible. Prefer decimal fixed-point for money and explicit units/rounding for calculations.
 - Hide implementation details using private types and private/internal packages where appropriate.
 - Use tagged limited private types for stateful non-copyable references when justified; prefer plain values or records for value semantics.
 - Do not add universal entity classes, untyped property bags, generic CRUD frameworks, factories, global managers or code generation without a demonstrated requirement and a design review.
-- Keep public operations meaningful. Do not expose SQL, native handles, storage rows, internal containers or GUI selection indices as business API concepts.
+- Keep public operations meaningful. Do not expose SQL, native handles, backend storage or GUI selection indices as business API concepts; detached standard Ada vectors are permitted.
 - Keep user-facing text UTF-8, document relevant preconditions and ensure essential integrity checks do not depend on assertions being enabled.
 
 ## 4. Business data and lifecycle
@@ -41,7 +41,7 @@ Use src/public, src/core, src/backend, and separate frontend directories as need
 - Distinguish entity identity from the lifetime of an Ada reference. No public entity Close operation. Finalization, if needed, releases internal resources only; never delete or implicitly save business data when an Ada object leaves scope.
 - Express mandatory relationships through typed Create parameters (e.g. Wohnung.Create (Haus), Mietvertrag.Create (Wohnung, Mieter)). A required parent must not be optional. Validate saved identity and the active context at runtime and revalidate at Save. Use typed identities internally, not the lifetime of an Ada parent reference.
 - Use explicit Save for validated changes and explicit Delete for deliberate removal where business rules allow it. Never attach automatic deletion semantics to ordinary object nesting.
-- Reject operations outside an initialized context and invalid, stale or cross-application references. Define handle invalidation across Shutdown and subsequent Initialize, storage lifetime and initialization failure behavior before implementation.
+- Reject storage operations outside an initialized context and invalid, stale or cross-application references. Use the small session identifier only for editable objects at identity and storage boundaries. Local non-identity getters/setters, records and lists do not perform session checks.
 - Keep business rules in Core, and preserve relevant historical data. Do not derive financial identities or amounts from display strings.
 - Define and test exact transaction behavior before exposing it; multi-entity operations must be atomic and failures must not leave partial changes. A Save inside a transaction must not commit the outer transaction.
 - Do not claim concurrency, durability, financial correctness or backend conformance without appropriate contracts and verification.
@@ -51,7 +51,7 @@ Use src/public, src/core, src/backend, and separate frontend directories as need
 1. Understand the business use case and write the simplest prospective Public API example.
 2. Review dependencies, identities, lifetime and business invariants.
 3. Implement a minimal vertical slice using Memory; introduce only the backend operations actually needed.
-4. Add focused tests and a runnable example. For lists, cover empty, filtered, reloaded and cleared snapshots, read-only iteration, cursor invalidation and detached record readability. Test failure paths and assertions-enabled/disabled builds as applicable.
+4. Add focused tests and a runnable example. For lists, cover empty, filtered, reloaded and cleared snapshots, native iteration, independent vector edits, and detached list and record readability across application sessions. Test failure paths and assertions-enabled/disabled builds as applicable.
 5. Check documentation and report actual build/test results and limitations. Do not claim tests were run if they were not.
 6. Extend the design incrementally; preserve agreed behavior unless a deliberate change is documented.
 

@@ -141,6 +141,10 @@ begin
    Check (List.Count = 1, "failed Load leaves prior snapshot intact");
 
    IMO.Application.Shutdown;
+   Check (List.Count = 1, "detached list survives Shutdown");
+   for Wohnung of List loop
+      Check (Wohnung.Get_Name = "Wohnung B", "detached list content after Shutdown");
+   end loop;
    Check (Snapshot.Get_Name = "Wohnung A", "record survives Shutdown");
    IMO.Application.Initialize;
 

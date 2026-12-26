@@ -83,8 +83,14 @@ begin
    List.Clear;
    Check (List.Is_Empty and List.Count = 0, "Clear list");
    Check (Snapshot.Get_Name = "Haus A", "record survives Clear and Load");
+   List.Append (Snapshot);
+   Check (List.Count = 1, "standard vector operation");
+   List.Clear;
    List.Load;
-   Check (List.Count = 1, "Clear did not delete entity");
+   Check (List.Count = 1, "local list changes did not change storage");
+   for Haus of List loop
+      Check (Haus.Get_Name = "Haus B", "local append did not overwrite saved house");
+   end loop;
 
    Other.Delete;
    List.Load;
@@ -113,12 +119,10 @@ begin
       when IMO.State_Error => null;
    end;
 
-   begin
-      Check (List.Count = 1, "stale list count");
-      raise Program_Error with "Stale list accepted";
-   exception
-      when IMO.State_Error => null;
-   end;
+   Check (List.Count = 1, "detached list survives new session");
+   for Haus of List loop
+      Check (Haus.Get_Name = "Stale", "detached list content");
+   end loop;
 
    List.Load;
    Check (List.Is_Empty, "new Memory session");

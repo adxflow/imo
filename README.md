@@ -58,7 +58,7 @@ The application exposes an explicitly initialized default Memory context. Busine
 
 ### List API
 
-Load, Clear, Count, Is_Empty and native Ada element iteration. Each applicable business package provides an object, read-only record and list type, for example Haus_Type, Haus_Record_Type and Haus_List_Type.
+Load, Clear, Count, Is_Empty and native Ada element iteration. Each applicable business package provides an editable object, shared record and standard Ada vector-derived list type, for example Haus_Type, Haus_Record_Type and Haus_List_Type.
 
 ```ada
 with Ada.Text_IO; use Ada.Text_IO;
@@ -82,7 +82,7 @@ begin
 end Main;
 ```
 
-Lists yield independent read-only record snapshots, Load replaces their contents, and Clear never deletes business entities. An extracted Haus_Record_Type remains readable after Clear, Load and Application.Shutdown; it is not a live session-bound entity. Lists are implemented in IMO.Haeuser and IMO.Wohnungen. Wohnung_List.Load (Haus) filters by a saved house or a detached Haus_Record_Type; an unfiltered Load returns all apartments. A Wohnung requires a saved Haus, a nonblank name and a positive area in square metres. A Haus containing saved Wohnungen cannot be deleted.
+Lists contain independent record snapshots using standard Ada vectors. Load replaces their contents; Clear and inherited vector operations never alter saved entities. Lists and extracted records remain readable after Application.Shutdown. Public record fields can be edited locally, but only the explicit Object API Save persists business changes. No custom iterator, cursor, revision or list-session mechanism is needed. Lists are implemented in IMO.Haeuser and IMO.Wohnungen. Wohnung_List.Load (Haus) filters by a saved house or a detached Haus_Record_Type; an unfiltered Load returns all apartments. A Wohnung requires a saved Haus, a nonblank name and a positive area in square metres. A Haus containing saved Wohnungen cannot be deleted.
 
 ## Planned capabilities
 
@@ -96,7 +96,7 @@ Lists yield independent read-only record snapshots, Load replaces their contents
 
 ## Project status
 
-Initial Memory-backed house and apartment management slice. IMO.Application, IMO.Haeuser and IMO.Wohnungen provide explicit initialization, create/open/save/delete, typed getters/setters, and iterable list snapshots with house-based apartment filtering. No external database, GUI, transaction API or other business modules have been implemented.
+Minimal Memory-backed house and apartment management slice with one shared record per entity and native Ada vectors. IMO.Application, IMO.Haeuser and IMO.Wohnungen provide explicit initialization, create/open/save/delete, typed getters/setters, and iterable list snapshots with house-based apartment filtering. No external database, GUI, transaction API or other business modules have been implemented.
 
 ### Build and run
 
@@ -118,7 +118,7 @@ gprbuild -p -f -P imo.gpr -XIMO_ASSERTIONS=disabled
 ./bin/test_wohnungen
 ```
 
-The house and apartment implementation and test sources were reviewed but could not be compiled or executed in the development environment because GNAT and GPRbuild were unavailable.
+The minimal implementation and adapted test sources were reviewed but could not be compiled or executed in the development environment because GNAT and GPRbuild were unavailable.
 
 Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
 

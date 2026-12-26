@@ -171,10 +171,11 @@ and deletion requires confirmation. All business validation remains in IMO.
 The frontend uses the Memory backend: records are not persisted across
 application restarts. The default application and tests do not depend on NAT.
 
-Check out [NAT](https://github.com/adxflow/nat) next to the IMO repository
-(or set `NAT_DIR` to an absolute path to the checkout). The implementation
-uses the NAT public API at commit `e43bd34`, including tabs, tables,
-selectors, styles and custom dialogs.
+NAT is included as a full source snapshot under `vendor/nat` at upstream
+commit `e43bd34`. No separate checkout, submodule, `NAT_DIR` or external
+`GPR_PROJECT_PATH` is needed. See [vendor/README.md](vendor/README.md) for
+provenance and update policy. Native GTK or wxWidgets system libraries are
+still required for the corresponding real GUI backend.
 
 Build using GTK 3 (requires GNAT, GPRbuild, pkg-config and GTK 3 development libraries):
 
@@ -219,4 +220,4 @@ shut down. They require no NAT or web framework.
 - [DESIGN.md](DESIGN.md) — architecture, object model, dependency rules and evolution.
 - [AGENTS.md](AGENTS.md) — development and architectural conventions.
 
-Related project: NAT (Native Ada Application Toolkit), the intended optional desktop GUI toolkit.
+Related project: [NAT](https://github.com/adxflow/nat) (Native Ada Application Toolkit), the optional desktop GUI toolkit included under `vendor/nat`.

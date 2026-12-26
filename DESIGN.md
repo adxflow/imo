@@ -74,6 +74,8 @@ imo/
 │       ├── cli/
 │       ├── frontends.gpr
 │       └── build.sh
+├── vendor/
+│   └── nat/
 ├── examples/
 ├── tests/
 ├── imo.gpr
@@ -330,7 +332,7 @@ A frontend is a client of the application, not a dependency of it and not a stor
 - CLI: invoke the same business operations from a terminal.
 - Web/API: expose workflows through appropriate request/response interfaces.
 
-The optional NAT desktop client in src/frontend/gui is built separately through src/frontend/gui/imo_gui.gpr. It uses NAT's public tables, tabs, selectors, entries and custom dialogs and IMO's public Object and List APIs for Property, Building and Unit CRUD. It maps selected rows to typed identities through detached list snapshots; child creation selects a saved parent, and editing does not reassign the parent. Failed saves remain in the editor; deleting requires confirmation. The Web and CLI stubs live in src/frontend/web and src/frontend/cli and are built through src/frontend/frontends.gpr without NAT. All frontend dependencies remain outside the default IMO build.
+The optional NAT desktop client in src/frontend/gui is built separately through src/frontend/gui/imo_gui.gpr. It uses NAT's public tables, tabs, selectors, entries and custom dialogs and IMO's public Object and List APIs for Property, Building and Unit CRUD. It maps selected rows to typed identities through detached list snapshots; child creation selects a saved parent, and editing does not reassign the parent. Failed saves remain in the editor; deleting requires confirmation. The Web and CLI stubs live in src/frontend/web and src/frontend/cli and are built through src/frontend/frontends.gpr without NAT. NAT is included as a pinned source snapshot in vendor/nat; the GUI project imports that local project directly, without a separate checkout. The default IMO build remains independent of NAT and its native system libraries. All frontend dependencies remain outside the default IMO build.
 
 Keep business validation and calculations in Core. A frontend may perform presentation-level validation, format values and coordinate workflows, but it cannot bypass the Public API to write business data directly. An executable's composition root may configure backend and frontend together. No frontend or NAT imports from the independent application library.
 

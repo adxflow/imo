@@ -1,2 +1,4 @@
 /obj/
 /bin/
+/vendor/nat/obj/
+/vendor/nat/bin/

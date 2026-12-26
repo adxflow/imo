@@ -1,0 +1,126 @@
+{
+  "project": "NAT",
+  "schema_version": 1,
+  "layers": {
+    "public": {
+      "directory": "src/public",
+      "visibility": "public",
+      "packages": [
+        {
+          "name": "NAT",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Application",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Widgets",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Containers",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Windows",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Panels",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Buttons",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Labels",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Entries",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Checkboxes",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Selectors",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Tables",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Menus",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Tabs",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Dialogs",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Layout",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Styles",
+          "visibility": "public"
+        }
+      ]
+    },
+    "core": {
+      "directory": "src/core",
+      "root_package": "NAT.Core",
+      "root_visibility": "private",
+      "child_visibility": "public",
+      "packages": [
+        {
+          "name": "NAT.Core",
+          "visibility": "private"
+        },
+        {
+          "name": "NAT.Core.Lifetime",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Core.Session",
+          "visibility": "public"
+        }
+      ]
+    },
+    "backend": {
+      "directory": "src/backend",
+      "root_package": "NAT.Backend",
+      "root_visibility": "private",
+      "child_visibility": "public",
+      "packages": [
+        {
+          "name": "NAT.Backend",
+          "visibility": "private"
+        },
+        {
+          "name": "NAT.Backend.Selected",
+          "visibility": "public"
+        }
+      ]
+    }
+  },
+  "rules": {
+    "visibility_meaning": "public means an ordinary package declaration; private means a private child package declaration. Descendants of private roots remain internal to the NAT family.",
+    "private_children": "Use private child packages only when access is restricted to their parent family.",
+    "external_api": "Only the public layer is intended for application use.",
+    "container_references": "Copy values out of Ada containers before calling backend operations or application callbacks that may mutate the container. Never retain a cursor or indexed reference across an event loop.",
+    "foreign_callbacks": "Contain exceptions at the C ABI boundary and re-raise saved Ada exceptions after the native event loop returns.",
+    "native_runtime": "Native toolkit runtime lifetime is backend-owned and may span multiple application sessions; session destruction must release session resources without reinitializing process-global toolkits.",
+    "native_close": "A native window close hides the window without invalidating the Ada wrapper. The event loop ends when no windows are visible. Explicit Destroy and Finalize release resources; modal close cancels without destroying the dialog.",
+    "finalization_failure": "Automatic Finalize uses the same Destroy mechanism. Backend cleanup during finalization must succeed on the session owner task. Explicit Destroy failures leave retryable handles; failed cleanup at scope exit is an unsupported exceptional case and may leave an invalid wrapper address. No retired-object recovery mechanism."
+  }
+}

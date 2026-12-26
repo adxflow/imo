@@ -1,4 +1,4 @@
-with "nat.gpr";
+with "../../../vendor/nat/nat.gpr";
 
 project IMO_GUI extends "../../../imo.gpr" is
    type Backend_Mode is ("mock", "gtk", "wxwidgets");

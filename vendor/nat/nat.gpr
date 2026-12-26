@@ -1,0 +1,62 @@
+project NAT is
+   type Assertion_Mode is ("enabled", "disabled");
+   Assertions : Assertion_Mode := external ("NAT_ASSERTIONS", "enabled");
+   type Backend_Mode is ("mock", "wxwidgets", "gtk");
+   Backend : Backend_Mode := external ("NAT_BACKEND", "mock");
+   type Sanitizer_Mode is ("disabled", "address");
+   Sanitizer : Sanitizer_Mode := external ("NAT_SANITIZER", "disabled");
+   San_Flags := ();
+   case Sanitizer is
+      when "address" => San_Flags := ("-fsanitize=address", "-fno-omit-frame-pointer");
+      when "disabled" => null;
+   end case;
+   Wx_Cxxflags := external_as_list ("NAT_WX_CXXFLAGS", " ");
+   Gtk_Libs := external_as_list ("NAT_GTK_LIBS", " ");
+   Wx_Libs := external_as_list ("NAT_WX_LIBS", " ");
+   case Backend is
+      when "mock" =>
+         for Languages use ("Ada");
+         for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/mock", "examples", "tests");
+      when "gtk" =>
+         for Languages use ("Ada");
+         for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/gtk", "examples", "tests");
+      when "wxwidgets" =>
+         for Languages use ("Ada", "C++");
+         for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/wxwidgets", "examples", "tests");
+   end case;
+   case Backend is
+      when "mock" =>
+         for Excluded_Source_Files use ("test_native_events.adb", "test_native_queue.adb");
+      when "gtk" | "wxwidgets" =>
+         for Excluded_Source_Files use ("nat-test_faults.adb", "nat-test_events.adb", "nat-test_dialogs.adb");
+   end case;
+   for Object_Dir use "obj";
+   for Exec_Dir use "bin";
+   case Backend is
+      when "mock" =>
+   for Main use ("hello.adb", "layout.adb", "labels.adb", "entries.adb", "checkboxes.adb", "selectors.adb", "tables.adb", "menus.adb", "dialogs.adb", "tabs.adb", "styles.adb", "test_styles.adb", "test_dialogs.adb", "test_menus.adb", "test_table_cells.adb", "test_tables.adb", "test_selectors.adb", "test_checkboxes.adb", "test_entries.adb", "test_labels.adb", "test_lifetime.adb",
+                 "test_ownership.adb", "test_exceptions.adb",
+                 "test_finalization.adb", "test_stress.adb", "nat-test_faults.adb", "nat-test_events.adb", "nat-test_dialogs.adb", "test_conformance.adb", "test_layout.adb");
+      when "wxwidgets" | "gtk" =>
+         for Main use ("hello.adb", "layout.adb", "labels.adb", "entries.adb", "checkboxes.adb", "selectors.adb", "tables.adb", "menus.adb", "dialogs.adb", "tabs.adb", "styles.adb", "test_styles.adb", "test_dialogs.adb", "test_menus.adb", "test_table_cells.adb", "test_tables.adb", "test_selectors.adb", "test_checkboxes.adb", "test_entries.adb", "test_labels.adb", "test_native_events.adb", "test_native_queue.adb", "test_conformance.adb", "test_layout.adb");
+   end case;
+   package Compiler is
+      for Default_Switches ("C++") use ("-std=c++11", "-g") & Wx_Cxxflags & San_Flags;
+      case Assertions is
+         when "enabled" =>
+            for Default_Switches ("Ada") use ("-gnat2012", "-gnata", "-g", "-gnatwa") & San_Flags;
+         when "disabled" =>
+            for Default_Switches ("Ada") use ("-gnat2012", "-g", "-gnatwa") & San_Flags;
+      end case;
+   end Compiler;
+   package Linker is
+      case Backend is
+         when "wxwidgets" =>
+            for Default_Switches ("Ada") use Wx_Libs & ("-lstdc++") & San_Flags;
+         when "gtk" =>
+            for Default_Switches ("Ada") use Gtk_Libs & San_Flags;
+         when "mock" =>
+            for Default_Switches ("Ada") use San_Flags;
+      end case;
+   end Linker;
+end NAT;

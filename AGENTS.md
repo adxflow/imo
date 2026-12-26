@@ -24,6 +24,9 @@ Use src/public, src/core, src/backend, and separate frontend directories as need
 - Target Ada 2012. Prefer standard Ada packages, strongly typed operations, limited interfaces and composition over unnecessary class hierarchies or custom runtime mechanisms.
 - Use direct child packages of IMO for public business concepts. Avoid redundant Domain/Public namespaces.
 - Use consistent German business vocabulary, ASCII source identifiers and English operation names (Initialize, Shutdown, Create, Open, Save, Delete, Get_*, Set_*, Add_*, Remove_*, Is_*, Has_*).
+- Standardize the Object API: Create, Open, Save, Delete, Get_* and Set_*; Save handles insertion and update. Define an entity-specific object type and, where needed, a list type in the same public package (e.g. Haus_Type and Haus_List_Type in IMO.Haeuser).
+- Standardize the List API: Load, Clear, Count, Is_Empty and native Ada `for ... of` iteration. Load replaces the list with a current snapshot on success; a new list is empty; Clear never deletes business entities. Failed loads must not expose partial contents.
+- Expose read-only typed list elements with Get_* and Get_Id; edit through a separate object opened by identity. Support typed relation-based Load filters, including the relevant read-only views or typed identities. Do not expose internal containers or force clients to use cursors, manual indices or SQL. Define and test iterator and view validity across reload, clear, shutdown and subsequent initialization. Do not add a generic public collection framework.
 - Use distinct types for distinct entity identifiers; prefer decimal fixed-point for money and explicit units/rounding for calculations.
 - Hide implementation details using private types and private/internal packages where appropriate.
 - Use tagged limited private types for stateful non-copyable references when justified; prefer plain values or records for value semantics.
@@ -48,7 +51,7 @@ Use src/public, src/core, src/backend, and separate frontend directories as need
 1. Understand the business use case and write the simplest prospective Public API example.
 2. Review dependencies, identities, lifetime and business invariants.
 3. Implement a minimal vertical slice using Memory; introduce only the backend operations actually needed.
-4. Add focused tests and a runnable example. Test failure paths and assertions-enabled/disabled builds as applicable.
+4. Add focused tests and a runnable example. For lists, cover empty, filtered, reloaded and cleared snapshots, read-only iteration and invalidation. Test failure paths and assertions-enabled/disabled builds as applicable.
 5. Check documentation and report actual build/test results and limitations. Do not claim tests were run if they were not.
 6. Extend the design incrementally; preserve agreed behavior unless a deliberate change is documented.
 

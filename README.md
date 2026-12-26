@@ -29,6 +29,12 @@ IMO is the application, not its GUI or database. The intended default configurat
 
 ## Planned API
 
+Application: Initialize, Is_Initialized, Shutdown.
+
+### Object API
+
+Create, Open, Save, Delete, Get_* and Set_*.
+
 Illustrative example — not yet implemented:
 
 ```ada
@@ -47,6 +53,34 @@ IMO.Application.Shutdown;
 ```
 
 The application exposes an explicitly initialized default Memory context. Business objects are prepared with Create, loaded with Open, and stored explicitly with Save. Mandatory relationships are represented by typed Create parameters. Ada reference lifetime never implicitly saves or deletes a business entity.
+
+### List API
+
+Load, Clear, Count, Is_Empty and native Ada element iteration. Each applicable business package provides an object and a list type, for example Haus_Type and Haus_List_Type.
+
+```ada
+with Ada.Text_IO; use Ada.Text_IO;
+with IMO.Application;
+with IMO.Haeuser; use IMO.Haeuser;
+
+procedure Main is
+   Haus_List : Haus_List_Type;
+begin
+   IMO.Application.Initialize;
+
+   Haus_List.Load;
+
+   for Haus of Haus_List loop
+      Put_Line (Haus.Get_Name);
+      Put_Line (Haus.Get_Strasse);
+      Put_Line (Haus.Get_Ort);
+   end loop;
+
+   IMO.Application.Shutdown;
+end Main;
+```
+
+Lists contain read-only snapshots, Load replaces their contents, and Clear never deletes business entities. The API is a design target; iterator implementation is not yet available.
 
 ## Planned capabilities
 

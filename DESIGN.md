@@ -123,6 +123,76 @@ Prefer meaningful operations, distinct entity and identifier types, and prefixed
 
 The public API may expose stable, typed business identifiers and immutable values needed by clients. It must not expose SQL statements, database handles, native GUI handles or internal containers.
 
+### Object API
+
+The three common public concepts are Application, Object and List. Each applicable business package defines its own typed object and list, rather than inheriting from a universal entity or collection base class.
+
+Use the following standard Object API, with business-specific parameters and properties:
+
+| Operation | Meaning |
+| --- | --- |
+| Create | Prepare a new editable object without inserting a record |
+| Open | Load an existing entity by its typed identity |
+| Save | Validate and insert or update the entity |
+| Delete | Explicitly delete an existing entity if business rules permit |
+| Get_* | Read typed properties |
+| Set_* | Change editable properties |
+
+Express mandatory business relationships as typed parameters on Create. Use Save for both insertion and update; do not require a separate Update operation. State transitions and lifetime rules are defined in section 5.
+
+### List API
+
+Use a distinct object type for a collection of each relevant business entity, in the same public package:
+
+| Package | Object | List |
+| --- | --- | --- |
+| IMO.Haeuser | Haus_Type | Haus_List_Type |
+| IMO.Wohnungen | Wohnung_Type | Wohnung_List_Type |
+| IMO.Mieter | Mieter_Type | Mieter_List_Type |
+| WAWI.Artikel | Artikel_Type | Artikel_List_Type |
+| WAWI.Kunden | Kunde_Type | Kunde_List_Type |
+
+Standard list operations:
+
+| Operation | Meaning |
+| --- | --- |
+| Load | Load a current snapshot, replacing previous contents on success |
+| Clear | Empty the list only; never delete business entities |
+| Count | Return the number of elements |
+| Is_Empty | Return whether Count is zero |
+
+A newly declared list is empty. Load retrieves data through the application context and the typed backend contract. A failed Load must not expose a partially loaded list. Support typed filters where justified, for example Wohnung_List.Load (Haus) for the apartments belonging to a saved house, alongside an unfiltered Load for all apartments. The list is a snapshot, not a live synchronization mechanism.
+
+Support native Ada element iteration through `for ... of`. The reference usage is:
+
+```ada
+with Ada.Text_IO; use Ada.Text_IO;
+with IMO.Application;
+with IMO.Haeuser; use IMO.Haeuser;
+
+procedure Main is
+   Haus_List : Haus_List_Type;
+begin
+   IMO.Application.Initialize;
+
+   Haus_List.Load;
+
+   for Haus of Haus_List loop
+      Put_Line (Haus.Get_Name);
+      Put_Line (Haus.Get_Strasse);
+      Put_Line (Haus.Get_Ort);
+   end loop;
+
+   IMO.Application.Shutdown;
+end Main;
+```
+
+This is an illustrative target API, not compiled code. List elements expose read-only, typed business views with familiar Get_* operations and a stable typed identity (Get_Id). Use a separate editable object opened by identity to make and save changes. Required relationship-based queries must also accept the appropriate typed read-only view or identity, with Core validation. For example, when iterating over Haus_List, the client can load Wohnung_List for the current Haus without first constructing an editable house.
+
+Do not expose an internal vector, cursor manipulation, manual index loop or storage query as a required part of ordinary client code. Use standard Ada iterator facilities, choosing the appropriate iterator and element-view representation after checking Ada 2012 compatibility. Do not assume a vector of limited, stateful business handles is legal or desirable. A private implementation may use typed snapshots or identities and resolve them safely.
+
+Lists do not own business entities. Clear, reloading or finalizing a list never deletes or implicitly saves them. Define the scope and validity of read-only views and iterators, including invalidation by Clear, Load, application Shutdown and subsequent Initialize, before implementation. Do not permit structural list changes to invalidate active iteration silently. No requirement for editable list elements, lazy queries, pagination or a generic public collection framework is introduced by this design.
+
 ## 5. Core — Correctness
 
 ### Application context
@@ -244,13 +314,13 @@ IMO and WAWI should share conventions, not a dependency on each other.
 | IMO.Core | WAWI.Core |
 | IMO.Backend.Memory | WAWI.Backend.Memory |
 
-Both use the same logical source organization, explicitly initialized default application context, typed Create/Open/Save/Delete API, identity/lifetime conventions, storage contracts and optional frontends. For example, WAWI.Application.Initialize; Kunde.Create; Kunde.Save; Auftrag.Create (Kunde); follows the same conventions as IMO, without sharing the implementation. Each defines its own business rules and storage contract. Extract shared utility libraries only after real duplication has been demonstrated. Do not build a speculative ERP framework or introduce a dependency on WAWI.
+Both use the same logical source organization, explicitly initialized default application context, typed Object API (Create/Open/Save/Delete/Get_*/Set_*), List API (Load/Clear/Count/Is_Empty with native Ada element iteration), identity/lifetime conventions, storage contracts and optional frontends. For example, WAWI.Application.Initialize; Kunde.Create; Kunde.Save; Auftrag.Create (Kunde); follows the same conventions as IMO, without sharing the implementation. Each defines its own business rules and storage contract. Extract shared utility libraries only after real duplication has been demonstrated. Do not build a speculative ERP framework or introduce a dependency on WAWI.
 
 ## 9. Language, verification and evolution
 
 Target Ada 2012 and GNAT/GPRbuild. Prefer standard Ada and keep foreign interfaces isolated. Use contracts to clarify meaningful invariants, but enforce essential integrity checks even when assertions are disabled. Keep lifecycle and resource ownership explicit; use controlled types where they solve a real ownership problem.
 
-Develop executable examples using the Public API and shared backend conformance tests. Verify explicit initialization and shutdown, default Memory behavior, state transitions, identity and reference lifetimes, stale handles across application sessions, invalid relationships, save/delete semantics, exact calculations, transactions, rollback and error paths. Run relevant tests with assertions enabled and disabled. A build alone is not evidence of correctness.
+Develop executable examples using the Public API and shared backend conformance tests. Verify explicit initialization and shutdown, default Memory behavior, state transitions, identity and reference lifetimes, stale handles across application sessions, invalid relationships, save/delete semantics, empty and filtered lists, reload/clear behavior, read-only view and iterator validity, native element iteration, exact calculations, transactions, rollback and error paths. Run relevant tests with assertions enabled and disabled. A build alone is not evidence of correctness.
 
 Develop in small vertical increments: application foundation and Memory; houses and apartments; tenants and leases; rent and payments; costs and invoices; meters and consumption; billing; persistent storage; optional frontends. Build the first useful business slice before generalizing the storage contract. Introduce each abstraction only when it has a concrete purpose.
 

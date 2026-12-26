@@ -1,0 +1,42 @@
+with IMO.Core.Buildings;
+
+package body IMO.Core.Units is
+
+   procedure Save_Unit (Item : in out Unit_Record_Type) is
+   begin
+      Buildings.Require_Building (Item.Building_Id);
+      Validate_Name (Item.Name);
+      if Item.Area <= 0.0 then
+         raise Data_Error with "Unit area must be positive";
+      end if;
+      if Item.Id /= No_Id and then Get_Unit (Item.Id).Building_Id /= Item.Building_Id then
+         raise Data_Error with "Unit cannot be moved to another Building";
+      end if;
+      Driver.all.Save_Unit (Item);
+   end Save_Unit;
+
+   function Get_Unit (Id : Id_Type) return Unit_Record_Type is
+     (Driver.all.Get_Unit (Id));
+
+   procedure Delete_Unit (Id : Id_Type) is
+   begin
+      Driver.all.Delete_Unit (Id);
+   end Delete_Unit;
+
+   function Get_Unit_List return Unit_Vectors.Vector is
+     (Driver.all.Get_Unit_List);
+
+   function Get_Unit_List_From_Building_Id
+     (Building_Id : Id_Type) return Unit_Vectors.Vector
+   is
+      Result : Unit_Vectors.Vector;
+   begin
+      Buildings.Require_Building (Building_Id);
+      for Unit of Get_Unit_List loop
+         if Unit.Building_Id = Building_Id then
+            Result.Append (Unit);
+         end if;
+      end loop;
+      return Result;
+   end Get_Unit_List_From_Building_Id;
+end IMO.Core.Units;

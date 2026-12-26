@@ -18,7 +18,7 @@ The initial implementation consists of the application foundation, typed Memory 
 - Keep dependencies acyclic. The application must build and function without an external database, NAT or a frontend.
 - Keep IMO and WAWI independent. Reuse conventions before extracting code; do not introduce a speculative shared framework.
 
-Use src/public, src/model, src/core, src/backend, and separate frontend directories as needed. Do not add empty or unused packages just to mirror the planned directory tree.
+Use src/public, src/model, src/core, src/backend, and separate frontend directories as needed. Keep the root IMO.Core limited to application context, private backend access and genuinely shared validation. Put entity-specific business rules in its matching child (IMO.Core.Properties, IMO.Core.Buildings, IMO.Core.Units); add further children only for implemented entities or use cases. Child-to-parent business validation is preferred; parent deletion checks inspect the typed backend snapshot to avoid circular Core dependencies. Do not add empty or unused packages just to mirror the planned directory tree.
 
 ## 3. Ada and API conventions
 

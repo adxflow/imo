@@ -34,6 +34,15 @@ Model defines the shared data structures in IMO.Model.Types, IMO.Model.Propertie
 
 IMO is the application, not its GUI or database. The intended default configuration uses Memory storage and standard Ada only. SQLite and a NAT-based GUI can be added independently.
 
+### Core organization
+
+- `IMO.Core` — application context, private backend access and shared validation.
+- `IMO.Core.Properties` — Property rules and storage operations.
+- `IMO.Core.Buildings` — Building rules and Property relationships.
+- `IMO.Core.Units` — Unit rules and Building relationships.
+
+The public application interface is independent of this internal organization.
+
 ## Business hierarchy
 
 ```text

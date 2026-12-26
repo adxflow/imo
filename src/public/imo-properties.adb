@@ -1,5 +1,5 @@
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
-with IMO.Core;
+with IMO.Core.Properties;
 
 package body IMO.Properties is
 
@@ -30,7 +30,7 @@ package body IMO.Properties is
       Session : constant Session_Type := Core.Session;
    begin
       Require_Unbound (Item);
-      Item.Data := Core.Get_Property (Id);
+      Item.Data := Core.Properties.Get_Property (Id);
       Item.Session := Session;
       Item.State := Existing;
    end Open;
@@ -38,7 +38,7 @@ package body IMO.Properties is
    procedure Save (Item : in out Property_Type) is
    begin
       Require_Bound (Item);
-      Core.Save_Property (Item.Data);
+      Core.Properties.Save_Property (Item.Data);
       Item.State := Existing;
    end Save;
 
@@ -48,7 +48,7 @@ package body IMO.Properties is
       if Item.State /= Existing then
          raise State_Error with "Only a saved Property can be deleted";
       end if;
-      Core.Delete_Property (Item.Data.Id);
+      Core.Properties.Delete_Property (Item.Data.Id);
       Item.Data := (others => <>);
       Item.Session := No_Session;
       Item.State := Unbound;
@@ -68,7 +68,7 @@ package body IMO.Properties is
    end Set_Name;
 
    procedure Load (Item : in out Property_List_Type) is
-      Data : Property_Vectors.Vector := Core.Get_Property_List;
+      Data : Property_Vectors.Vector := Core.Properties.Get_Property_List;
    begin
       Property_Vectors.Move (Property_Vectors.Vector (Item), Data);
    end Load;

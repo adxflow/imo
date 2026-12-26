@@ -1,5 +1,6 @@
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
-with IMO.Core;
+with IMO.Core.Units;
+with IMO.Core.Buildings;
 
 package body IMO.Units is
 
@@ -25,7 +26,7 @@ package body IMO.Units is
       declare
          Building_Id : constant Buildings.Building_Id_Type := Building.Get_Id;
       begin
-         Core.Require_Building (Building_Id);
+         Core.Buildings.Require_Building (Building_Id);
          Item.Data := (Building_Id => Building_Id, others => <>);
       end;
       Item.Session := Session;
@@ -36,7 +37,7 @@ package body IMO.Units is
       Session : constant Session_Type := Core.Session;
    begin
       Require_Unbound (Item);
-      Item.Data := Core.Get_Unit (Id);
+      Item.Data := Core.Units.Get_Unit (Id);
       Item.Session := Session;
       Item.State := Existing;
    end Open;
@@ -44,7 +45,7 @@ package body IMO.Units is
    procedure Save (Item : in out Unit_Type) is
    begin
       Require_Bound (Item);
-      Core.Save_Unit (Item.Data);
+      Core.Units.Save_Unit (Item.Data);
       Item.State := Existing;
    end Save;
 
@@ -54,7 +55,7 @@ package body IMO.Units is
       if Item.State /= Existing then
          raise State_Error with "Only a saved Unit can be deleted";
       end if;
-      Core.Delete_Unit (Item.Data.Id);
+      Core.Units.Delete_Unit (Item.Data.Id);
       Item.Data := (others => <>);
       Item.Session := No_Session;
       Item.State := Unbound;
@@ -88,7 +89,7 @@ package body IMO.Units is
    end Set_Floor;
 
    procedure Load (Item : in out Unit_List_Type) is
-      Data : Unit_Vectors.Vector := Core.Get_Unit_List;
+      Data : Unit_Vectors.Vector := Core.Units.Get_Unit_List;
    begin
       Unit_Vectors.Move (Unit_Vectors.Vector (Item), Data);
    end Load;
@@ -96,7 +97,7 @@ package body IMO.Units is
    procedure Load_For_Building
      (Item : in out Unit_List_Type; Building_Id : Buildings.Building_Id_Type)
    is
-      Data : Unit_Vectors.Vector := Core.Get_Unit_List_From_Building_Id (Building_Id);
+      Data : Unit_Vectors.Vector := Core.Units.Get_Unit_List_From_Building_Id (Building_Id);
    begin
       Unit_Vectors.Move (Unit_Vectors.Vector (Item), Data);
    end Load_For_Building;

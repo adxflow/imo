@@ -1,5 +1,6 @@
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
-with IMO.Core;
+with IMO.Core.Buildings;
+with IMO.Core.Properties;
 
 package body IMO.Buildings is
 
@@ -25,7 +26,7 @@ package body IMO.Buildings is
       declare
          Property_Id : constant Properties.Property_Id_Type := Property.Get_Id;
       begin
-         Core.Require_Property (Property_Id);
+         Core.Properties.Require_Property (Property_Id);
          Item.Data := (Property_Id => Property_Id, others => <>);
       end;
       Item.Session := Session;
@@ -36,7 +37,7 @@ package body IMO.Buildings is
       Session : constant Session_Type := Core.Session;
    begin
       Require_Unbound (Item);
-      Item.Data := Core.Get_Building (Id);
+      Item.Data := Core.Buildings.Get_Building (Id);
       Item.Session := Session;
       Item.State := Existing;
    end Open;
@@ -44,7 +45,7 @@ package body IMO.Buildings is
    procedure Save (Item : in out Building_Type) is
    begin
       Require_Bound (Item);
-      Core.Save_Building (Item.Data);
+      Core.Buildings.Save_Building (Item.Data);
       Item.State := Existing;
    end Save;
 
@@ -54,7 +55,7 @@ package body IMO.Buildings is
       if Item.State /= Existing then
          raise State_Error with "Only a saved Building can be deleted";
       end if;
-      Core.Delete_Building (Item.Data.Id);
+      Core.Buildings.Delete_Building (Item.Data.Id);
       Item.Data := (others => <>);
       Item.Session := No_Session;
       Item.State := Unbound;
@@ -94,7 +95,7 @@ package body IMO.Buildings is
    end Set_City;
 
    procedure Load (Item : in out Building_List_Type) is
-      Data : Building_Vectors.Vector := Core.Get_Building_List;
+      Data : Building_Vectors.Vector := Core.Buildings.Get_Building_List;
    begin
       Building_Vectors.Move (Building_Vectors.Vector (Item), Data);
    end Load;
@@ -102,7 +103,7 @@ package body IMO.Buildings is
    procedure Load_For_Property
      (Item : in out Building_List_Type; Property_Id : Properties.Property_Id_Type)
    is
-      Data : Building_Vectors.Vector := Core.Get_Building_List_From_Property_Id (Property_Id);
+      Data : Building_Vectors.Vector := Core.Buildings.Get_Building_List_From_Property_Id (Property_Id);
    begin
       Building_Vectors.Move (Building_Vectors.Vector (Item), Data);
    end Load_For_Property;

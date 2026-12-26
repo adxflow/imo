@@ -60,7 +60,10 @@ imo/
 │   │   ├── imo-model-buildings.ads
 │   │   └── imo-model-units.ads
 │   ├── core/
-│   │   └── imo-core.ads
+│   │   ├── imo-core.ads / adb
+│   │   ├── imo-core-properties.ads / adb
+│   │   ├── imo-core-buildings.ads / adb
+│   │   └── imo-core-units.ads / adb
 │   └── backend/
 │       ├── imo-backend.ads
 │       ├── imo-backend-memory.ads
@@ -206,6 +209,8 @@ Instantiate Ada.Containers.Vectors once per record type in Model. Derive the cor
 Lists do not own business entities. Clear, Load, local vector edits and finalization never delete or implicitly save them. Lists and extracted records can be read after Shutdown and subsequent Initialize; only Load and operations involving current business storage require an initialized application. Use standard Ada container cursor validity and tampering rules. Load first obtains a complete temporary snapshot, then moves it into the target vector.
 
 ## 5. Core — Correctness
+
+The root IMO.Core owns the application context, private Driver access and shared validation such as Validate_Name. Entity-specific business operations belong to matching private descendants of IMO.Core: Properties, Buildings and Units. Public bodies call these typed packages; public specifications and the backend contract remain unchanged. Child business rules validate their saved parents through the parent entity package. Parent deletion guards inspect the typed backend snapshot directly in Core, so the business package dependency direction stays acyclic (Units → Buildings → Properties). No additional service or repository abstraction is introduced.
 
 ### Application context
 

@@ -8,6 +8,7 @@ with IMO.Buildings; use IMO.Buildings;
 with IMO.Units; use IMO.Units;
 
 procedure Test_Object_API is
+   use type IMO.State_Type;
 
    Root_Property : Property_Type;
    Building, Reader : Building_Type;
@@ -60,6 +61,7 @@ begin
    Building.Set_Street ("Testweg 1");
    Building.Set_Postal_Code ("79098");
    Building.Set_City ("Freiburg");
+   Check (Building.Get_State = IMO.New_Object, "Building Create state");
 
    begin
       Building.Delete;
@@ -76,11 +78,13 @@ begin
 
    Building.Save;
    Building_Id := Building.Get_Id;
+   Check (Building.Get_State = IMO.Existing, "Building Save state");
    Building.Save;
    Check (Building.Get_Id = Building_Id and Building_Id /= No_Id, "repeated Save retains ID");
    Buildings.Load;
    Check (Buildings.Count = 1, "repeated Save does not insert");
    Reader.Open (Building_Id);
+   Check (Reader.Get_State = IMO.Existing, "Building Open state");
    Check (Reader.Get_Name = "Building A" and Reader.Get_Street = "Testweg 1",
           "all Building properties persisted");
    Check (Reader.Get_Postal_Code = "79098" and Reader.Get_City = "Freiburg",
@@ -96,6 +100,7 @@ begin
    Unit.Create (Building);
    Unit.Set_Name ("Unit A");
    Unit.Set_Area (63.25);
+   Check (Unit.Get_State = IMO.New_Object, "Unit Create state");
    begin
       Unit.Delete;
       raise Program_Error with "unsaved Unit deleted";
@@ -104,11 +109,13 @@ begin
    end;
    Unit.Save;
    Unit_Id := Unit.Get_Id;
+   Check (Unit.Get_State = IMO.Existing, "Unit Save state");
    Unit.Save;
    Units.Load;
    Check (Unit.Get_Id = Unit_Id and Units.Count = 1,
           "Unit Save updates without inserting");
    W_Reader.Open (Unit_Id);
+   Check (W_Reader.Get_State = IMO.Existing, "Unit Open state");
    Check (W_Reader.Get_Name = "Unit A" and W_Reader.Get_Area = 63.25,
           "Unit properties persisted");
    Check (W_Reader.Get_Building_Id = Building_Id, "Unit parent persisted");
@@ -142,6 +149,7 @@ begin
    Check (To_String (Units.First_Element.Name) = "Unit A", "scope exit does not save");
 
    Unit.Delete;
+   Check (Unit.Get_State = IMO.Unbound, "Unit Delete state");
    Check (Unit.Get_Name = "" and Unit.Get_Area = 0.0, "Delete clears local data");
    begin
       Check (Unit.Get_Id = No_Id, "deleted Unit identity");
@@ -150,7 +158,8 @@ begin
       when IMO.State_Error => null;
    end;
    Unit.Create (Building);
-   Check (Unit.Get_Id = No_Id, "deleted handle can be reused");
+   Check (Unit.Get_Id = No_Id and Unit.Get_State = IMO.New_Object,
+          "deleted handle can be reused");
    Unit.Set_Name ("Unit B");
    Unit.Set_Area (25.00);
    Unit.Save;
@@ -158,6 +167,7 @@ begin
    Unit.Delete;
 
    Building.Delete;
+   Check (Building.Get_State = IMO.Unbound, "Building Delete state");
    Check (Building.Get_Name = "" and Building.Get_City = "", "Building Delete clears local data");
    begin
       Check (Building.Get_Id = No_Id, "deleted Building identity");
@@ -166,7 +176,8 @@ begin
       when IMO.State_Error => null;
    end;
    Building.Create (Root_Property);
-   Check (Building.Get_Id = No_Id, "deleted Building handle can be reused");
+   Check (Building.Get_Id = No_Id and Building.Get_State = IMO.New_Object,
+          "deleted Building handle can be reused");
    Building.Set_Name ("Building B");
    Building.Save;
    Check (Building.Get_Id /= Building_Id, "new Building receives new ID");

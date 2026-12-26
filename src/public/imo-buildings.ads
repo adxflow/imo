@@ -15,6 +15,8 @@ package IMO.Buildings is
    procedure Save   (Item : in out Building_Type);
    procedure Delete (Item : in out Building_Type);
 
+   function Get_State (Item : Building_Type) return State_Type;
+
    function Get_Id          (Item : Building_Type) return Id_Type;
    function Get_Property_Id (Item : Building_Type) return Id_Type;
    function Get_Name        (Item : Building_Type) return String;

@@ -7,6 +7,7 @@ with IMO.Properties; use IMO.Properties;
 with IMO.Buildings; use IMO.Buildings;
 
 procedure Test_Properties is
+   use type IMO.State_Type;
    Estate, Other, Reader : Property_Type;
    First, Second, Pending : Building_Type;
    Properties : Property_List_Type;
@@ -26,6 +27,7 @@ begin
    IMO.Application.Initialize;
 
    Estate.Create;
+   Check (Estate.Get_State = IMO.New_Object, "Property Create state");
    Check (Estate.Get_Id = No_Id, "new Property identity");
    begin
       Estate.Delete;
@@ -48,10 +50,12 @@ begin
    end;
    Properties.Load;
    Check (Properties.Is_Empty, "invalid draft not inserted");
+   Check (Estate.Get_State = IMO.New_Object, "failed Save preserves draft state");
 
    Estate.Set_Name ("Property A");
    Estate.Save;
    Id := Estate.Get_Id;
+   Check (Estate.Get_State = IMO.Existing, "Property Save state");
    Estate.Save;
    Properties.Load;
    Check (Properties.Count = 1 and Estate.Get_Id = Id, "Save updates same Property");
@@ -62,6 +66,7 @@ begin
    Check (not (Copy = Snapshot) and Copy.Id = Id, "record equality differs from identity");
 
    Reader.Open (Id);
+   Check (Reader.Get_State = IMO.Existing, "Property Open state");
    Check (Reader.Get_Name = "Property A", "Property Open");
    Reader.Set_Name ("Updated Property");
    Reader.Save;
@@ -100,6 +105,7 @@ begin
    exception
       when IMO.Data_Error => null;
    end;
+   Check (Estate.Get_State = IMO.Existing, "failed Delete preserves state");
    First.Delete;
    begin
       Estate.Delete;
@@ -109,6 +115,7 @@ begin
    end;
    Second.Delete;
    Estate.Delete;
+   Check (Estate.Get_State = IMO.Unbound, "Property Delete state");
    Check (Estate.Get_Name = "", "deleted Property is cleared");
    begin
       Check (Estate.Get_Id = No_Id, "deleted Property identity");

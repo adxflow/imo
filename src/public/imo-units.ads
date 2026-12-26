@@ -17,6 +17,8 @@ package IMO.Units is
    procedure Save   (Item : in out Unit_Type);
    procedure Delete (Item : in out Unit_Type);
 
+   function Get_State (Item : Unit_Type) return State_Type;
+
    function Get_Id          (Item : Unit_Type) return Id_Type;
    function Get_Building_Id (Item : Unit_Type) return Id_Type;
    function Get_Name        (Item : Unit_Type) return String;

@@ -149,6 +149,7 @@ Use the following standard Object API, with business-specific parameters and pro
 | Open | Load an existing entity by its typed identity |
 | Save | Validate and insert or update the entity |
 | Delete | Explicitly delete an existing entity if business rules permit |
+| Get_State | Read the derived editable object lifecycle state |
 | Get_* | Read typed properties |
 | Set_* | Change editable properties |
 
@@ -233,16 +234,16 @@ Initially support one active context per process. Keep context ownership and sto
 
 Each saved entity has an identity scoped to its relevant entity type and store. An entity and its Ada reference are separate concepts. Use tagged limited private types for stateful handles where identity, ownership and non-copyability are meaningful. Use ordinary value types for amounts, dates and addresses where appropriate. Use the common identifier type IMO.Model.Types.Id_Type (publicly available as IMO.Types.Id_Type) for all business IDs, with a value of zero (No_Id) reserved for an unassigned identity. Use Id_Type directly in all Model records, Public signatures and storage operations, without entity-specific ID subtypes. Different entity IDs are assignment-compatible; typed business objects, entity-specific operations and Core validation enforce relationship correctness. Each entity Model package depends on the shared Model.Types, not on other entity Model packages. A universal ID type does not imply globally unique numeric IDs across entity types or stores. Do not use a physical database row position, memory address or GUI selection as business identity.
 
-Use only the session identifier and the local record identity to express object lifecycle. There is no separate stored state field or State_Type enumeration:
+Use only the session identifier and the local record identity to express object lifecycle. There is no separate stored state field. The public IMO.State_Type enumeration (Unbound, New_Object, Existing) is returned by Get_State on each editable object:
 
 | Session | Data.Id | Derived state |
 | --- | --- | --- |
 | No_Session | No_Id | Unbound |
 | Current session | No_Id | New_Object |
 | Current session | Nonzero | Existing |
-| Previous session | Any | Stale |
+| Inactive or inaccessible session, or previous session | Any | State_Error |
 
-The application must be initialized and the session must belong to the calling context before identity or storage operations are accepted. A successful backend insertion assigns a nonzero identity to the supplied record; an update preserves its identity. A successful Open loads the requested nonzero identity. Thus Save requires no separate state transition assignment.
+The application must be initialized and the session must belong to the calling context before identity or storage operations are accepted. A successful backend insertion assigns a nonzero identity to the supplied record; an update preserves its identity. A successful Open loads the requested nonzero identity. Thus Save requires no separate state transition assignment. Get_State returns Unbound even without an initialized application; for a bound object it validates the session before deriving New_Object or Existing from the identity. It makes no backend query, does not verify that another handle has not deleted the entity, and does not indicate whether local edits have been made.
 
 | Operation | Prior state | Resulting state |
 | --- | --- | --- |

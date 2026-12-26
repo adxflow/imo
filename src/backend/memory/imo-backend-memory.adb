@@ -2,7 +2,7 @@ with IMO.Types; use IMO.Types;
 
 package body IMO.Backend.Memory is
 
-   function Find (Store : Memory_Type; Id : Haus_Id_Type) return Positive is
+   function Find (Store : Memory_Type; Id : Id_Type) return Positive is
    begin
       for I in Store.Haeuser.First_Index .. Store.Haeuser.Last_Index loop
          if Store.Haeuser.Element (I).Id = Id then
@@ -36,13 +36,13 @@ package body IMO.Backend.Memory is
    end Update_Haus;
 
    overriding function Get_Haus
-     (Store : Memory_Type; Id : Haus_Id_Type) return Haus_Data_Type is
+     (Store : Memory_Type; Id : Id_Type) return Haus_Data_Type is
    begin
       return Store.Haeuser.Element (Find (Store, Id));
    end Get_Haus;
 
    overriding procedure Delete_Haus
-     (Store : in out Memory_Type; Id : Haus_Id_Type) is
+     (Store : in out Memory_Type; Id : Id_Type) is
    begin
       Store.Haeuser.Delete (Find (Store, Id));
    end Delete_Haus;

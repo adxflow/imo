@@ -119,7 +119,7 @@ begin
 end Example;
 ```
 
-Prefer meaningful operations, distinct entity and identifier types, and prefixed notation. Use Initialize, Is_Initialized and Shutdown for the application context; Create, Open, Save, Delete, Get_*, Set_*, Add_*, Remove_*, Is_* and Has_* for business objects where appropriate. There is no public entity Close operation. Do not introduce a universal entity base class, dynamic property maps, generic CRUD managers or SQL-oriented APIs for ordinary clients.
+Prefer meaningful operations, distinct entity types and a common identifier type, and prefixed notation. Use Initialize, Is_Initialized and Shutdown for the application context; Create, Open, Save, Delete, Get_*, Set_*, Add_*, Remove_*, Is_* and Has_* for business objects where appropriate. There is no public entity Close operation. Do not introduce a universal entity base class, dynamic property maps, generic CRUD managers or SQL-oriented APIs for ordinary clients.
 
 The public API may expose stable, typed business identifiers and immutable values needed by clients. It must not expose SQL statements, database handles, native GUI handles or internal containers.
 
@@ -213,7 +213,7 @@ Initially support one active context per process. Keep context ownership and sto
 
 ### Business object identity and lifetime
 
-Each saved entity has a typed identity scoped to its relevant store. An entity and its Ada reference are separate concepts. Use tagged limited private types for stateful handles where identity, ownership and non-copyability are meaningful. Use ordinary value types for amounts, dates and addresses where appropriate. Use distinct identifier types to prevent confusing a Haus_Id with a Wohnung_Id. Do not use a physical database row position, memory address or GUI selection as business identity.
+Each saved entity has an identity scoped to its relevant entity type and store. An entity and its Ada reference are separate concepts. Use tagged limited private types for stateful handles where identity, ownership and non-copyability are meaningful. Use ordinary value types for amounts, dates and addresses where appropriate. Use the common identifier type IMO.Types.Id_Type for all business IDs, with a value of zero (No_Id) reserved for an unassigned identity. Each business package may expose a descriptive subtype, for example subtype Haus_Id_Type is Types.Id_Type. These subtypes share the same Ada type and do not provide compile-time separation between different entity IDs; typed business objects, entity-specific operations and Core validation enforce relationship correctness. A universal ID type does not imply globally unique numeric IDs across entity types or stores. Do not use a physical database row position, memory address or GUI selection as business identity.
 
 Use the following minimal internal state model:
 

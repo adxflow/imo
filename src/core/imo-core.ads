@@ -18,7 +18,7 @@ private package IMO.Core is
 
    procedure Insert_Haus (Item : in out Haus_Data_Type);
    procedure Update_Haus (Item : Haus_Data_Type);
-   function Get_Haus (Id : Types.Haus_Id_Type) return Haus_Data_Type;
-   procedure Delete_Haus (Id : Types.Haus_Id_Type);
+   function Get_Haus (Id : Types.Id_Type) return Haus_Data_Type;
+   procedure Delete_Haus (Id : Types.Id_Type);
    function Get_Haeuser return Haus_Vectors.Vector;
 end IMO.Core;

@@ -70,7 +70,7 @@ package body IMO.Core is
    begin
       Require_Session (Current);
       Validate (Item);
-      if Item.Id /= No_Haus then
+      if Item.Id /= No_Id then
          raise State_Error with "New Haus already has an identity";
       end if;
       Storage.all.Insert_Haus (Item);
@@ -80,19 +80,19 @@ package body IMO.Core is
    begin
       Require_Session (Current);
       Validate (Item);
-      if Item.Id = No_Haus then
+      if Item.Id = No_Id then
          raise State_Error with "Haus has no identity";
       end if;
       Storage.all.Update_Haus (Item);
    end Update_Haus;
 
-   function Get_Haus (Id : Haus_Id_Type) return Haus_Data_Type is
+   function Get_Haus (Id : Id_Type) return Haus_Data_Type is
    begin
       Require_Session (Current);
       return Storage.all.Get_Haus (Id);
    end Get_Haus;
 
-   procedure Delete_Haus (Id : Haus_Id_Type) is
+   procedure Delete_Haus (Id : Id_Type) is
    begin
       Require_Session (Current);
       Storage.all.Delete_Haus (Id);

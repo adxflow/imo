@@ -1,6 +1,7 @@
 with Ada.Text_IO; use Ada.Text_IO;
 with IMO;
 with IMO.Application;
+with IMO.Types;
 with IMO.Haeuser; use IMO.Haeuser;
 
 procedure Test_Haeuser is
@@ -8,7 +9,7 @@ procedure Test_Haeuser is
    Item, Other, Stale : Haus_Type;
    List : Haus_List_Type;
    Snapshot : Haus_Record_Type;
-   Id : Haus_Id_Type;
+   Id : IMO.Types.Id_Type;
    N : Natural := 0;
 
    procedure Check (Condition : Boolean; Message : String) is
@@ -39,6 +40,7 @@ begin
    end;
 
    Item.Create;
+   Check (Item.Get_Id = IMO.Types.No_Id, "new object has no identity");
    List.Load;
    Check (List.Is_Empty, "Create must not insert");
 
@@ -53,7 +55,7 @@ begin
    Item.Set_Strasse ("Testweg 1");
    Item.Save;
    Id := Item.Get_Id;
-   Check (Id /= 0, "identity assigned");
+   Check (Id /= IMO.Types.No_Id, "identity assigned");
 
    List.Load;
    Check (List.Count = 1, "one saved Haus");

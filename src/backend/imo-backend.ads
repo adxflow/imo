@@ -7,7 +7,7 @@ private package IMO.Backend is
    use Ada.Strings.Unbounded;
 
    type Haus_Data_Type is record
-      Id      : Haus_Id_Type := No_Haus;
+      Id      : Id_Type := No_Id;
       Name    : Unbounded_String;
       Strasse : Unbounded_String;
       PLZ     : Unbounded_String;
@@ -26,8 +26,8 @@ private package IMO.Backend is
    procedure Update_Haus
      (Store : in out Backend_Type; Item : Haus_Data_Type) is abstract;
    function Get_Haus
-     (Store : Backend_Type; Id : Haus_Id_Type) return Haus_Data_Type is abstract;
+     (Store : Backend_Type; Id : Id_Type) return Haus_Data_Type is abstract;
    procedure Delete_Haus
-     (Store : in out Backend_Type; Id : Haus_Id_Type) is abstract;
+     (Store : in out Backend_Type; Id : Id_Type) is abstract;
    function Get_Haeuser (Store : Backend_Type) return Haus_Vectors.Vector is abstract;
 end IMO.Backend;

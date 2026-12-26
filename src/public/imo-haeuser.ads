@@ -3,7 +3,7 @@ with IMO.Types;
 private with IMO.Core;
 
 package IMO.Haeuser is
-   subtype Haus_Id_Type is Types.Haus_Id_Type;
+   subtype Haus_Id_Type is Types.Id_Type;
 
    type Haus_Type is tagged limited private;
 

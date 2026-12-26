@@ -31,6 +31,8 @@ IMO is the application, not its GUI or database. The intended default configurat
 
 Application: Initialize, Is_Initialized, Shutdown.
 
+All business identifiers use IMO.Types.Id_Type, with descriptive entity-specific subtypes such as Haus_Id_Type and a common No_Id sentinel.
+
 ### Object API
 
 Create, Open, Save, Delete, Get_* and Set_*.

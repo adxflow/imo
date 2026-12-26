@@ -6,7 +6,7 @@ Read [DESIGN.md](DESIGN.md) before changing architecture or public interfaces. I
 
 IMO is an independent Ada application library for property management. Follow the design philosophy of NAT and the common ADX application architecture intended for IMO, WAWI and future applications.
 
-The initial repository contains documentation only. Do not introduce source code, a database, GUI, build files or a code generator until implementation work is explicitly requested.
+The initial implementation consists of the application foundation, typed Memory backend, houses, list iteration, a GPR project, an example and focused tests. Do not introduce additional business modules, a database, GUI or code generator until requested.
 
 ## 2. Mandatory dependency boundaries
 
@@ -61,4 +61,4 @@ If requirements conflict with DESIGN.md or require an architectural deviation, e
 
 ## 6. Initial baseline
 
-The current task is documentation only. DESIGN.md contains target designs and illustrative API sketches, not existing code or guarantees of implementation. The next implementation step should establish the minimal application foundation and its first useful Memory-backed business slice, after the API and lifetime contract are reviewed.
+The first Memory-backed house slice is implemented in source and has an example and test suite. Its build and runtime behavior are not yet verified; run the documented GPRbuild commands on an Ada-capable environment before treating it as working. Other business modules remain design targets.

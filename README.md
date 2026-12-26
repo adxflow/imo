@@ -2,7 +2,7 @@
 
 > Simple by design. Safe by construction. Built to last.
 
-IMO is an independent property management application written in Ada (planned). The project follows the architecture philosophy of NAT and establishes a consistent approach for future ADX business applications, including WAWI (Warenwirtschaft).
+IMO is an independent property management application written in Ada. The project follows the architecture philosophy of NAT and establishes a consistent approach for future ADX business applications, including WAWI (Warenwirtschaft).
 
 ## Architecture
 
@@ -27,7 +27,7 @@ Frontend (optional)
 
 IMO is the application, not its GUI or database. The intended default configuration uses Memory storage and standard Ada only. SQLite and a NAT-based GUI can be added independently.
 
-## Planned API
+## Public API
 
 Application: Initialize, Is_Initialized, Shutdown.
 
@@ -35,7 +35,7 @@ Application: Initialize, Is_Initialized, Shutdown.
 
 Create, Open, Save, Delete, Get_* and Set_*.
 
-Illustrative example — not yet implemented:
+Target API example (houses implemented; apartments planned):
 
 ```ada
 IMO.Application.Initialize;
@@ -80,7 +80,7 @@ begin
 end Main;
 ```
 
-Lists contain read-only snapshots, Load replaces their contents, and Clear never deletes business entities. The API is a design target; iterator implementation is not yet available.
+Lists contain read-only snapshots, Load replaces their contents, and Clear never deletes business entities. The first list implementation is included in IMO.Haeuser; other business packages remain planned.
 
 ## Planned capabilities
 
@@ -94,7 +94,26 @@ Lists contain read-only snapshots, Load replaces their contents, and Clear never
 
 ## Project status
 
-Architecture and documentation phase. No source code, build project, database or executable is available yet. API snippets and the planned modules are design proposals, not implemented features.
+Initial Memory-backed house management slice. IMO.Application and IMO.Haeuser provide explicit initialization, create/open/save/delete, typed getters/setters, and iterable list snapshots. No external database, GUI, transaction API or other business modules have been implemented.
+
+### Build and run
+
+Requires GNAT and GPRbuild:
+
+```sh
+gprbuild -p -P imo.gpr
+./bin/haus
+./bin/test_haeuser
+```
+
+To run the tests again with assertions disabled:
+
+```sh
+gprbuild -p -f -P imo.gpr -XIMO_ASSERTIONS=disabled
+./bin/test_haeuser
+```
+
+The first implementation and test sources were reviewed but could not be compiled or executed in the development environment because GNAT and GPRbuild were unavailable.
 
 Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
 

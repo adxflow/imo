@@ -1,0 +1,124 @@
+with Ada.Text_IO; use Ada.Text_IO;
+with IMO;
+with IMO.Application;
+with IMO.Haeuser; use IMO.Haeuser;
+
+procedure Test_Haeuser is
+   use type Haus_Id_Type;
+   Item, Other, Stale : Haus_Type;
+   List : Haus_List_Type;
+   Id : Haus_Id_Type;
+   N : Natural := 0;
+
+   procedure Check (Condition : Boolean; Message : String) is
+   begin
+      if not Condition then
+         raise Program_Error with Message;
+      end if;
+   end Check;
+
+begin
+   Check (not IMO.Application.Is_Initialized, "initial state");
+   Check (List.Is_Empty, "empty list");
+
+   begin
+      Item.Create;
+      raise Program_Error with "Create before Initialize accepted";
+   exception
+      when IMO.State_Error => null;
+   end;
+
+   IMO.Application.Initialize;
+
+   begin
+      IMO.Application.Initialize;
+      raise Program_Error with "Duplicate Initialize accepted";
+   exception
+      when IMO.State_Error => null;
+   end;
+
+   Item.Create;
+   List.Load;
+   Check (List.Is_Empty, "Create must not insert");
+
+   begin
+      Item.Save;
+      raise Program_Error with "Empty name accepted";
+   exception
+      when IMO.Data_Error => null;
+   end;
+
+   Item.Set_Name ("Haus A");
+   Item.Set_Strasse ("Testweg 1");
+   Item.Save;
+   Id := Item.Get_Id;
+   Check (Id /= 0, "identity assigned");
+
+   List.Load;
+   Check (List.Count = 1, "one saved Haus");
+   for Haus of List loop
+      N := N + 1;
+      Check (Haus.Get_Id = Id, "list identity");
+      Check (Haus.Get_Name = "Haus A", "list name");
+   end loop;
+   Check (N = 1, "iteration count");
+
+   Other.Open (Id);
+   Other.Set_Name ("Haus B");
+   Other.Save;
+
+   for Haus of List loop
+      Check (Haus.Get_Name = "Haus A", "snapshot unchanged");
+   end loop;
+
+   List.Load;
+   for Haus of List loop
+      Check (Haus.Get_Name = "Haus B", "updated snapshot");
+   end loop;
+
+   List.Clear;
+   Check (List.Is_Empty and List.Count = 0, "Clear list");
+   List.Load;
+   Check (List.Count = 1, "Clear did not delete entity");
+
+   Other.Delete;
+   List.Load;
+   Check (List.Is_Empty, "explicit Delete");
+   begin
+      Other.Open (Id);
+      raise Program_Error with "Deleted entity still available";
+   exception
+      when IMO.Not_Found => null;
+   end;
+
+   Stale.Create;
+   Stale.Set_Name ("Stale");
+   Stale.Save;
+   List.Load;
+   IMO.Application.Shutdown;
+   IMO.Application.Initialize;
+
+   begin
+      Stale.Save;
+      raise Program_Error with "Stale entity accepted";
+   exception
+      when IMO.State_Error => null;
+   end;
+
+   begin
+      Check (List.Count = 1, "stale list count");
+      raise Program_Error with "Stale list accepted";
+   exception
+      when IMO.State_Error => null;
+   end;
+
+   List.Load;
+   Check (List.Is_Empty, "new Memory session");
+   IMO.Application.Shutdown;
+   IMO.Application.Shutdown;
+   Put_Line ("PASS: test_haeuser");
+exception
+   when others =>
+      IMO.Application.Shutdown;
+      raise;
+end Test_Haeuser;

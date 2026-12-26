@@ -187,7 +187,7 @@ begin
 end Main;
 ```
 
-This is an illustrative target API, not compiled code. List elements expose read-only, typed business views with familiar Get_* operations and a stable typed identity (Get_Id). Use a separate editable object opened by identity to make and save changes. Required relationship-based queries must also accept the appropriate typed read-only view or identity, with Core validation. For example, when iterating over Haus_List, the client can load Wohnung_List for the current Haus without first constructing an editable house.
+This is the reference list API used in the initial house implementation. List elements expose read-only, typed business views with familiar Get_* operations and a stable typed identity (Get_Id). Use a separate editable object opened by identity to make and save changes. Required relationship-based queries must also accept the appropriate typed read-only view or identity, with Core validation. For example, when iterating over Haus_List, the client can load Wohnung_List for the current Haus without first constructing an editable house.
 
 Do not expose an internal vector, cursor manipulation, manual index loop or storage query as a required part of ordinary client code. Use standard Ada iterator facilities, choosing the appropriate iterator and element-view representation after checking Ada 2012 compatibility. Do not assume a vector of limited, stateful business handles is legal or desirable. A private implementation may use typed snapshots or identities and resolve them safely.
 
@@ -207,7 +207,7 @@ package IMO.Application is
 end IMO.Application;
 ```
 
-This is the target API, not an implemented specification. Initialize selects Memory by default; Shutdown ends the session and releases application-owned resources. There is no implicit initialization during entity operations. Business operations requiring an application context must reject calls before initialization and after shutdown. Repeated initialization, shutdown with an active transaction and initialization failure must have explicitly defined behavior before implementation.
+The initial house implementation provides this API. Initialize selects Memory by default; Shutdown ends the session and releases application-owned resources. There is no implicit initialization during entity operations. Business operations requiring an application context must reject calls before initialization and after shutdown. The initial implementation rejects repeated initialization, makes Shutdown idempotent and invalidates earlier entity references and loaded lists across sessions. It checks the owning task on storage operations; concurrent calls are not supported. Explicit transactions remain future work.
 
 Initially support one active context per process. Keep context ownership and storage access encapsulated so a distinct internal Application_Type or multiple contexts can be introduced if justified; do not promise a multi-instance public API or add a general context manager prematurely. Concrete backend selection belongs at the composition boundary. The owner-task policy applies to the default context.
 
@@ -326,7 +326,7 @@ Develop in small vertical increments: application foundation and Memory; houses 
 
 Before 1.0, refine the API deliberately. After 1.0, preserve documented source compatibility where practical. Update this document and tests when architectural decisions change.
 
-This is the initial design baseline, not an inventory of implemented features. API sketches are illustrative and have not been compiled. Detailed business schemas, identifier representation, resource ownership and transaction protocols remain to be designed and verified. No implementation is included in this initial documentation revision.
+This design is the architecture baseline, not an inventory of implemented features. The initial house slice uses monotonic typed Memory identifiers, the three-state object lifecycle, and read-only list value snapshots with revision-tagged cursors. Reload or Clear invalidates earlier cursors; copied view values remain readable within their original application session and are independent of later list changes. Session checks reject stale handles and view access after Shutdown or subsequent Initialize. The initial Core validates a nonblank house name on Save. Other business schemas, transaction protocols, persistent storage and concurrent access remain to be designed. The source and test suite for this slice have not been compiled or run in the current development environment.
 
 ## 10. Design review question
 

@@ -1,0 +1,21 @@
+project IMO is
+   type Assertion_Mode is ("enabled", "disabled");
+   Assertions : Assertion_Mode := external ("IMO_ASSERTIONS", "enabled");
+
+   for Languages use ("Ada");
+   for Source_Dirs use
+     ("src/public", "src/core", "src/backend", "src/backend/memory",
+      "examples", "tests");
+   for Object_Dir use "obj";
+   for Exec_Dir use "bin";
+   for Main use ("haus.adb", "test_haeuser.adb");
+
+   package Compiler is
+      case Assertions is
+         when "enabled" =>
+            for Default_Switches ("Ada") use ("-gnat2012", "-gnata", "-g", "-gnatwa");
+         when "disabled" =>
+            for Default_Switches ("Ada") use ("-gnat2012", "-g", "-gnatwa");
+      end case;
+   end Compiler;
+end IMO;

@@ -22,10 +22,12 @@ package IMO.Units is
    function Get_Name        (Item : Unit_Type) return String;
    function Get_Area        (Item : Unit_Type) return Area_Type;
    function Get_Floor       (Item : Unit_Type) return Integer;
+   function Get_Info        (Item : Unit_Type) return String;
 
    procedure Set_Name        (Item : in out Unit_Type; Value : String);
    procedure Set_Area        (Item : in out Unit_Type; Value : Area_Type);
    procedure Set_Floor       (Item : in out Unit_Type; Value : Integer);
+   procedure Set_Info        (Item : in out Unit_Type; Value : String);
 
    package Unit_Vectors renames Model.Units.Unit_Vectors;
 

@@ -52,6 +52,7 @@ begin
    Item.Create (Building_A);
    Check (Item.Get_Id = No_Id, "new Unit");
    Check (Item.Get_Floor = 0, "default ground floor");
+   Check (Item.Get_Info = "", "default empty info");
    Check (Item.Get_Building_Id = Building_A.Get_Id, "parent association");
 
    List.Load;
@@ -66,6 +67,7 @@ begin
    end;
    Item.Set_Area (85.50);
    Item.Set_Floor (2);
+   Item.Set_Info ("Test info");
    Check (Item.Get_Floor = 2, "editable Floor getter");
    Item.Save;
    Id := Item.Get_Id;
@@ -104,6 +106,7 @@ begin
       Check (Unit.Building_Id = Building_A.Get_Id, "parent identity");
       Check (Unit.Area = 85.50, "exact area");
       Check (Unit.Floor = 2, "saved floor in list");
+      Check (To_String (Unit.Info) = "Test info", "saved info in list");
       Snapshot := Unit;
    end loop;
    Check (N = 1, "native iteration");
@@ -165,6 +168,8 @@ begin
    begin
       Edited.Open (Id);
       Check (Edited.Get_Floor = 2, "floor loaded by Open");
+      Check (Edited.Get_Info = "Test info", "info loaded by Open");
+      Edited.Set_Info ("Updated info");
       Edited.Set_Area (90.25);
       Edited.Set_Floor (3);
       Edited.Save;
@@ -174,6 +179,7 @@ begin
    for Unit of List loop
       Check (Unit.Area = 90.25, "update saved");
       Check (Unit.Floor = 3, "updated floor saved");
+      Check (To_String (Unit.Info) = "Updated info", "updated info saved");
       Check (Unit.Id = Snapshot.Id, "updated Unit retains identity");
       Check (not W."=" (Unit, Snapshot), "updated Unit differs from old snapshot");
    end loop;
@@ -199,6 +205,7 @@ begin
 
    Item.Delete;
    Check (Item.Get_Floor = 0, "Delete resets floor");
+   Check (Item.Get_Info = "", "Delete resets info");
    Building_A.Delete;
 
    begin

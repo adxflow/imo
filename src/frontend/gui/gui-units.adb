@@ -35,7 +35,7 @@ package body GUI.Units is
       return IMO.Units.Area_Type'Value (S);
    end Parse_Area;
 
-   type Field_Kind is (Name_Field, Area_Field, Floor_Field);
+   type Field_Kind is (Name_Field, Area_Field, Floor_Field, Info_Field);
 
    Items : IMO.Units.Unit_List_Type;
    Parents : IMO.Buildings.Building_List_Type;
@@ -107,6 +107,7 @@ package body GUI.Units is
          Inputs (Name_Field).Set_Text (To_String (Item.Name));
          Inputs (Area_Field).Set_Text (Area_Image (Item.Area));
          Inputs (Floor_Field).Set_Text (Image (Item.Floor));
+         Inputs (Info_Field).Set_Text (To_String (Item.Info));
          Parent_Selector.Set_Selected (0);
          for I in 1 .. Parents.Count loop
             if Parents.Element (Positive (I)).Id = Item.Building_Id then
@@ -168,6 +169,7 @@ package body GUI.Units is
          Item.Set_Name (Inputs (Name_Field).Get_Text);
          Item.Set_Area (Area);
          Item.Set_Floor (Floor);
+         Item.Set_Info (Inputs (Info_Field).Get_Text);
          Item.Save;
       end;
    end Save_Entity;
@@ -223,6 +225,8 @@ package body GUI.Units is
                  Inputs (Area_Field), "Fläche (m²)");
       Add_Field (Editor.Fields, Field_Panels (Floor_Field), Field_Labels (Floor_Field),
                  Inputs (Floor_Field), "Geschoss");
+      Add_Field (Editor.Fields, Field_Panels (Info_Field), Field_Labels (Info_Field),
+                 Inputs (Info_Field), "Info");
       Refresh;
    end Build;
 end GUI.Units;

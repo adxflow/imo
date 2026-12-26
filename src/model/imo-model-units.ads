@@ -11,6 +11,7 @@ package IMO.Model.Units is
       Name        : Unbounded_String;
       Area        : Area_Type := 0.0;
       Floor       : Integer := 0;
+      Info        : Unbounded_String;
    end record;
 
    package Unit_Vectors is new Ada.Containers.Vectors

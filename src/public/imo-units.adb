@@ -68,6 +68,7 @@ package body IMO.Units is
    function Get_Name (Item : Unit_Type) return String is (To_String (Item.Data.Name));
    function Get_Area (Item : Unit_Type) return Area_Type is (Item.Data.Area);
    function Get_Floor (Item : Unit_Type) return Integer is (Item.Data.Floor);
+   function Get_Info (Item : Unit_Type) return String is (To_String (Item.Data.Info));
 
    procedure Set_Name (Item : in out Unit_Type; Value : String) is
    begin
@@ -83,6 +84,11 @@ package body IMO.Units is
    begin
       Item.Data.Floor := Value;
    end Set_Floor;
+
+   procedure Set_Info (Item : in out Unit_Type; Value : String) is
+   begin
+      Item.Data.Info := To_Unbounded_String (Value);
+   end Set_Info;
 
    procedure Load (Item : in out Unit_List_Type) is
       Data : Unit_Vectors.Vector := Core.Units.Get_Unit_List;

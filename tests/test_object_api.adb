@@ -1,4 +1,5 @@
 with Ada.Text_IO; use Ada.Text_IO;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO;
 with IMO.Application;
 with IMO.Types; use IMO.Types;
@@ -138,7 +139,7 @@ begin
    Buildings.Load;
    Units.Load;
    Check (Buildings.Count = 1 and Units.Count = 1, "scope exit does not insert");
-   Check (Units.First_Element.Get_Name = "Unit A", "scope exit does not save");
+   Check (To_String (Units.First_Element.Name) = "Unit A", "scope exit does not save");
 
    Unit.Delete;
    Check (Unit.Get_Name = "" and Unit.Get_Area = 0.0, "Delete clears local data");

@@ -107,7 +107,7 @@ begin
       when IMO.Not_Found => null;
    end;
    Check (Units.Count = 1 and then
-          Units.First_Element.Get_Building_Id = Empty_Building.Get_Id,
+          Units.First_Element.Building_Id = Empty_Building.Get_Id,
           "failed relationship filter preserves prior snapshot");
    IMO.Application.Shutdown;
    Put_Line ("PASS: test_relationships");

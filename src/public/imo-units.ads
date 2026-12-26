@@ -7,17 +7,6 @@ package IMO.Units is
 
    subtype Unit_Record_Type is Model.Units.Unit_Record_Type;
 
-   function Get_Id          (Item : Unit_Record_Type) return Id_Type
-     renames Model.Units.Get_Id;
-   function Get_Building_Id (Item : Unit_Record_Type) return Id_Type
-     renames Model.Units.Get_Building_Id;
-   function Get_Name        (Item : Unit_Record_Type) return String
-     renames Model.Units.Get_Name;
-   function Get_Area        (Item : Unit_Record_Type) return Area_Type
-     renames Model.Units.Get_Area;
-   function Get_Floor       (Item : Unit_Record_Type) return Integer
-     renames Model.Units.Get_Floor;
-
    function "=" (Left, Right : Unit_Record_Type) return Boolean
      renames Model.Units."=";
 

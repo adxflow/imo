@@ -1,4 +1,5 @@
 with Ada.Text_IO; use Ada.Text_IO;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Application;
 with IMO.Properties; use IMO.Properties;
 with IMO.Buildings; use IMO.Buildings;
@@ -40,9 +41,9 @@ begin
    Building_List.Load;
 
    for Building of Building_List loop
-      Put_Line (Building.Get_Name);
-      Put_Line (Building.Get_Street);
-      Put_Line (Building.Get_Postal_Code & " " & Building.Get_City);
+      Put_Line (To_String (Building.Name));
+      Put_Line (To_String (Building.Street));
+      Put_Line (To_String (Building.Postal_Code) & " " & To_String (Building.City));
       New_Line;
    end loop;
 

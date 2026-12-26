@@ -1,4 +1,5 @@
 with Ada.Text_IO; use Ada.Text_IO;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO;
 with IMO.Application;
 with IMO.Types; use IMO.Types;
@@ -84,7 +85,7 @@ begin
    Unit_Id := Unit.Get_Id;
    Units.Load;
    Saved_Unit := Units.First_Element;
-   Check (Saved_Unit.Get_Area = 0.01, "small positive area accepted");
+   Check (Saved_Unit.Area = 0.01, "small positive area accepted");
 
    Unit.Set_Name ("Local edit");
    Unit.Set_Area (0.0);
@@ -103,8 +104,8 @@ begin
    Unit.Save;
    Units.Load;
    Check (Unit.Get_Id = Unit_Id and Units.Count = 1, "corrected update");
-   Check (Units.First_Element.Get_Name = "Local edit" and
-          Units.First_Element.Get_Area = 20.50, "corrected data persisted");
+   Check (To_String (Units.First_Element.Name) = "Local edit" and
+          Units.First_Element.Area = 20.50, "corrected data persisted");
    IMO.Application.Shutdown;
    Put_Line ("PASS: test_validation");
 exception

@@ -5,19 +5,6 @@ with IMO.Properties; use IMO.Properties;
 package IMO.Buildings is
    subtype Building_Record_Type is Model.Buildings.Building_Record_Type;
 
-   function Get_Id          (Item : Building_Record_Type) return Id_Type
-     renames Model.Buildings.Get_Id;
-   function Get_Property_Id (Item : Building_Record_Type) return Id_Type
-     renames Model.Buildings.Get_Property_Id;
-   function Get_Name        (Item : Building_Record_Type) return String
-     renames Model.Buildings.Get_Name;
-   function Get_Street      (Item : Building_Record_Type) return String
-     renames Model.Buildings.Get_Street;
-   function Get_Postal_Code (Item : Building_Record_Type) return String
-     renames Model.Buildings.Get_Postal_Code;
-   function Get_City        (Item : Building_Record_Type) return String
-     renames Model.Buildings.Get_City;
-
    function "=" (Left, Right : Building_Record_Type) return Boolean
      renames Model.Buildings."=";
 

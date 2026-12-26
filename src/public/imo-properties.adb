@@ -60,7 +60,7 @@ package body IMO.Properties is
       return Item.Data.Id;
    end Get_Id;
 
-   function Get_Name (Item : Property_Type) return String is (Item.Data.Get_Name);
+   function Get_Name (Item : Property_Type) return String is (To_String (Item.Data.Name));
 
    procedure Set_Name (Item : in out Property_Type; Value : String) is
    begin

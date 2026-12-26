@@ -4,11 +4,6 @@ with IMO.Model.Properties; use IMO.Model.Properties;
 package IMO.Properties is
    subtype Property_Record_Type is Model.Properties.Property_Record_Type;
 
-   function Get_Id   (Item : Property_Record_Type) return Id_Type
-     renames Model.Properties.Get_Id;
-   function Get_Name (Item : Property_Record_Type) return String
-     renames Model.Properties.Get_Name;
-
    function "=" (Left, Right : Property_Record_Type) return Boolean
      renames Model.Properties."=";
 

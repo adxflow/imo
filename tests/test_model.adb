@@ -22,17 +22,17 @@ procedure Test_Model is
 
 begin
    -- The model needs neither Application.Initialize nor any storage.
-   Check (Building.Get_Id = No_Id, "default Building identity");
-   Check (Unit.Get_Id = No_Id, "default Unit identity");
-   Check (Unit.Get_Floor = 0, "default Unit floor");
-   Check (Property.Get_Id = No_Id, "default Property identity");
+   Check (Building.Id = No_Id, "default Building identity");
+   Check (Unit.Id = No_Id, "default Unit identity");
+   Check (Unit.Floor = 0, "default Unit floor");
+   Check (Property.Id = No_Id, "default Property identity");
    Property.Id := 1;
    Property.Name := To_Unbounded_String ("Property A");
    Building.Id := 2;
-   Building.Property_Id := Property.Get_Id;
+   Building.Property_Id := Property.Id;
    Building.Name := To_Unbounded_String ("Building A");
    Unit.Id := 3;
-   Unit.Building_Id := Building.Get_Id;
+   Unit.Building_Id := Building.Id;
    Unit.Name := To_Unbounded_String ("Unit A");
    Unit.Area := 85.50;
    Unit.Floor := 2;
@@ -41,17 +41,17 @@ begin
    Units.Append (Unit);
 
    for P of Properties loop
-      Check (P.Get_Name = "Property A", "model Property getter");
+      Check (To_String (P.Name) = "Property A", "model Property name");
    end loop;
    for H of Buildings loop
-      Check (H.Get_Property_Id = Property.Get_Id, "model Building relation");
-      Check (H.Get_Name = "Building A", "model Building getter");
+      Check (H.Property_Id = Property.Id, "model Building relation");
+      Check (To_String (H.Name) = "Building A", "model Building name");
    end loop;
    for W of Units loop
-      Check (W.Get_Building_Id = Building.Get_Id, "model relation");
-      Check (W.Get_Name = "Unit A", "model Unit getter");
-      Check (W.Get_Area = 85.50, "model area");
-      Check (W.Get_Floor = 2, "model floor");
+      Check (W.Building_Id = Building.Id, "model relation");
+      Check (To_String (W.Name) = "Unit A", "model Unit name");
+      Check (W.Area = 85.50, "model area");
+      Check (W.Floor = 2, "model floor");
    end loop;
    Put_Line ("PASS: test_model");
 end Test_Model;

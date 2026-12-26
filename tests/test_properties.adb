@@ -53,15 +53,15 @@ begin
    Copy := Snapshot;
    Check (Copy = Snapshot, "Property record equality");
    Copy.Name := To_Unbounded_String ("Local edit");
-   Check (not (Copy = Snapshot) and Copy.Get_Id = Id, "record equality differs from identity");
+   Check (not (Copy = Snapshot) and Copy.Id = Id, "record equality differs from identity");
 
    Reader.Open (Id);
    Check (Reader.Get_Name = "Property A", "Property Open");
    Reader.Set_Name ("Updated Property");
    Reader.Save;
    Properties.Load;
-   Check (Properties.First_Element.Get_Name = "Updated Property", "Property update saved");
-   Check (Snapshot.Get_Name = "Property A", "detached snapshot retained");
+   Check (To_String (Properties.First_Element.Name) = "Updated Property", "Property update saved");
+   Check (To_String (Snapshot.Name) = "Property A", "detached snapshot retained");
 
    Other.Create;
    Other.Set_Name ("Property B");
@@ -85,7 +85,7 @@ begin
    Buildings.Load (Snapshot);
    Check (Buildings.Count = 2, "filtered by Property record");
    for Building of Buildings loop
-      Check (Building.Get_Property_Id = Id, "record parent identity");
+      Check (Building.Property_Id = Id, "record parent identity");
    end loop;
 
    begin
@@ -125,7 +125,7 @@ begin
       when IMO.Not_Found => null;
    end;
    Check (Buildings.Count = 1 and then
-          Buildings.First_Element.Get_Property_Id = Other.Get_Id,
+          Buildings.First_Element.Property_Id = Other.Get_Id,
           "failed filter preserves snapshot");
 
    First.Delete;

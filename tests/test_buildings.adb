@@ -70,8 +70,8 @@ begin
    Check (List.Count = 1, "one saved Building");
    for Building of List loop
       N := N + 1;
-      Check (Building.Get_Id = Id, "list identity");
-      Check (Building.Get_Name = "Building A", "list name");
+      Check (Building.Id = Id, "list identity");
+      Check (To_String (Building.Name) = "Building A", "list name");
       Snapshot := Building;
    end loop;
    Check (N = 1, "iteration count");
@@ -83,10 +83,10 @@ begin
       Model_List : constant IMO.Model.Buildings.Building_Vectors.Vector :=
         Building_Vectors.Vector (List);
    begin
-      Check (Model_Record.Get_Id = Model_Id, "shared identity type");
-      Check (Get_Name (Public_Record) = "Building A", "public record getter");
+      Check (Model_Record.Id = Model_Id, "shared identity type");
+      Check (To_String (Public_Record.Name) = "Building A", "public record name");
       Check (Public_Record = Snapshot, "public record equality");
-      Check (Model_List.First_Element.Get_Id = Id, "shared vector type");
+      Check (Model_List.First_Element.Id = Id, "shared vector type");
    end;
 
    declare
@@ -95,7 +95,7 @@ begin
       Check (Copy = Snapshot, "identical Building records");
 
       Copy.Name := To_Unbounded_String ("Other name");
-      Check (Copy.Get_Id = Snapshot.Get_Id, "same Building identity");
+      Check (Copy.Id = Snapshot.Id, "same Building identity");
       Check (not (Copy = Snapshot), "different Building name");
 
       Copy := Snapshot;
@@ -127,26 +127,26 @@ begin
    Other.Save;
 
    for Building of List loop
-      Check (Building.Get_Name = "Building A", "snapshot unchanged");
+      Check (To_String (Building.Name) = "Building A", "snapshot unchanged");
    end loop;
 
    List.Load;
    for Building of List loop
-      Check (Building.Get_Name = "Building B", "updated snapshot");
-      Check (Building.Get_Id = Snapshot.Get_Id, "updated Building retains identity");
+      Check (To_String (Building.Name) = "Building B", "updated snapshot");
+      Check (Building.Id = Snapshot.Id, "updated Building retains identity");
       Check (not (Building = Snapshot), "updated Building differs from old snapshot");
    end loop;
 
    List.Clear;
    Check (List.Is_Empty and List.Count = 0, "Clear list");
-   Check (Snapshot.Get_Name = "Building A", "record survives Clear and Load");
+   Check (To_String (Snapshot.Name) = "Building A", "record survives Clear and Load");
    List.Append (Snapshot);
    Check (List.Count = 1, "standard vector operation");
    List.Clear;
    List.Load;
    Check (List.Count = 1, "local list changes did not change storage");
    for Building of List loop
-      Check (Building.Get_Name = "Building B", "local append did not overwrite saved house");
+      Check (To_String (Building.Name) = "Building B", "local append did not overwrite saved house");
    end loop;
 
    Other.Delete;
@@ -164,10 +164,10 @@ begin
    Stale.Save;
    List.Load;
    IMO.Application.Shutdown;
-   Check (Snapshot.Get_Id = Id and Snapshot.Get_Name = "Building A",
+   Check (Snapshot.Id = Id and To_String (Snapshot.Name) = "Building A",
           "record survives Shutdown");
    IMO.Application.Initialize;
-   Check (Snapshot.Get_Street = "Testweg 1", "record survives new session");
+   Check (To_String (Snapshot.Street) = "Testweg 1", "record survives new session");
 
    begin
       Stale.Save;
@@ -178,7 +178,7 @@ begin
 
    Check (List.Count = 1, "detached list survives new session");
    for Building of List loop
-      Check (Building.Get_Name = "Stale", "detached list content");
+      Check (To_String (Building.Name) = "Stale", "detached list content");
    end loop;
 
    List.Load;

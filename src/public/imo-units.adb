@@ -68,10 +68,10 @@ package body IMO.Units is
    end Get_Id;
 
    function Get_Building_Id (Item : Unit_Type) return Id_Type is
-     (Item.Data.Get_Building_Id);
-   function Get_Name (Item : Unit_Type) return String is (Item.Data.Get_Name);
-   function Get_Area (Item : Unit_Type) return Area_Type is (Item.Data.Get_Area);
-   function Get_Floor (Item : Unit_Type) return Integer is (Item.Data.Get_Floor);
+     (Item.Data.Building_Id);
+   function Get_Name (Item : Unit_Type) return String is (To_String (Item.Data.Name));
+   function Get_Area (Item : Unit_Type) return Area_Type is (Item.Data.Area);
+   function Get_Floor (Item : Unit_Type) return Integer is (Item.Data.Floor);
 
    procedure Set_Name (Item : in out Unit_Type; Value : String) is
    begin
@@ -109,7 +109,7 @@ package body IMO.Units is
 
    procedure Load (Item : in out Unit_List_Type; Building : Buildings.Building_Record_Type) is
    begin
-      Load_For_Building (Item, Building.Get_Id);
+      Load_For_Building (Item, Building.Id);
    end Load;
 
    function Count (Item : Unit_List_Type) return Natural is (Natural (Item.Length));

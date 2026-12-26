@@ -68,11 +68,11 @@ package body IMO.Buildings is
    end Get_Id;
 
    function Get_Property_Id (Item : Building_Type) return Id_Type is
-     (Item.Data.Get_Property_Id);
-   function Get_Name (Item : Building_Type) return String is (Item.Data.Get_Name);
-   function Get_Street (Item : Building_Type) return String is (Item.Data.Get_Street);
-   function Get_Postal_Code (Item : Building_Type) return String is (Item.Data.Get_Postal_Code);
-   function Get_City (Item : Building_Type) return String is (Item.Data.Get_City);
+     (Item.Data.Property_Id);
+   function Get_Name (Item : Building_Type) return String is (To_String (Item.Data.Name));
+   function Get_Street (Item : Building_Type) return String is (To_String (Item.Data.Street));
+   function Get_Postal_Code (Item : Building_Type) return String is (To_String (Item.Data.Postal_Code));
+   function Get_City (Item : Building_Type) return String is (To_String (Item.Data.City));
 
    procedure Set_Name (Item : in out Building_Type; Value : String) is
    begin
@@ -115,7 +115,7 @@ package body IMO.Buildings is
 
    procedure Load (Item : in out Building_List_Type; Property : Properties.Property_Record_Type) is
    begin
-      Load_For_Property (Item, Property.Get_Id);
+      Load_For_Property (Item, Property.Id);
    end Load;
 
    function Count (Item : Building_List_Type) return Natural is (Natural (Item.Length));

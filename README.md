@@ -93,6 +93,7 @@ Load, Clear, Count, Is_Empty and native Ada element iteration. Each applicable p
 
 ```ada
 with Ada.Text_IO; use Ada.Text_IO;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Application;
 with IMO.Buildings; use IMO.Buildings;
 
@@ -104,16 +105,16 @@ begin
    Building_List.Load;
 
    for Building of Building_List loop
-      Put_Line (Building.Get_Name);
-      Put_Line (Building.Get_Street);
-      Put_Line (Building.Get_City);
+      Put_Line (To_String (Building.Name));
+      Put_Line (To_String (Building.Street));
+      Put_Line (To_String (Building.City));
    end loop;
 
    IMO.Application.Shutdown;
 end Main;
 ```
 
-Lists contain independent record snapshots using standard Ada vectors. Load replaces their contents; Clear and inherited vector operations never alter saved entities. Lists and extracted records remain readable after Application.Shutdown. Public record fields can be edited locally, but only the explicit Object API Save persists business changes. No custom iterator, cursor, revision or list-session mechanism is needed. Property_List.Load, Building_List.Load and Unit_List.Load return all corresponding entities. Building_List.Load (Property) and Unit_List.Load (Building) filter by a saved editable parent or a detached parent record. Core validates and filters the backend's complete lists. All entities require a nonblank name; Units require a positive area in square metres. Buildings and Units require saved parents. Parent deletion is rejected while saved children exist; parent reassignment is not supported.
+Lists contain independent plain record snapshots using standard Ada vectors. Read their fields directly; Get_* and Set_* are methods of the separate editable objects only. Load replaces their contents; Clear and inherited vector operations never alter saved entities. Lists and extracted records remain readable after Application.Shutdown. Public record fields can be edited locally, but only the explicit Object API Save persists business changes. No custom iterator, cursor, revision or list-session mechanism is needed. Property_List.Load, Building_List.Load and Unit_List.Load return all corresponding entities. Building_List.Load (Property) and Unit_List.Load (Building) filter by a saved editable parent or a detached parent record. Core validates and filters the backend's complete lists. All entities require a nonblank name; Units require a positive area in square metres. Buildings and Units require saved parents. Parent deletion is rejected while saved children exist; parent reassignment is not supported.
 
 ## Planned capabilities
 

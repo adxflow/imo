@@ -64,7 +64,7 @@ begin
    Building_Snapshot := Buildings.First_Element;
    Building_Snapshot.Name := To_Unbounded_String ("Local Building");
    Buildings.Replace_Element (Buildings.First_Index, Building_Snapshot);
-   Check (Building_Copy.First_Element.Get_Name /= "Local Building", "independent Building list copy");
+   Check (To_String (Building_Copy.First_Element.Name) /= "Local Building", "independent Building list copy");
    Buildings.Clear;
    Check (Building_Copy.Count = 2 and Buildings.Is_Empty, "local Building Clear");
    Buildings.Load;
@@ -79,8 +79,8 @@ begin
           "filtered reload replaces contents without changing copy");
 
    for Unit of Units loop
-      Check (Unit.Get_Building_Id = Building.Get_Id, "filtered parent");
-      Area_Sum := Area_Sum + Unit.Get_Area;
+      Check (Unit.Building_Id = Building.Get_Id, "filtered parent");
+      Area_Sum := Area_Sum + Unit.Area;
       N := N + 1;
    end loop;
    Check (N = 2 and Area_Sum = 91.50, "native iteration and area sum");
@@ -92,12 +92,12 @@ begin
    Units.Load (Building);
    Check (Units.Count = 2, "local append not persisted");
    for Unit of Units loop
-      Check (Unit.Get_Area /= 99.00, "local area edit not persisted");
+      Check (Unit.Area /= 99.00, "local area edit not persisted");
    end loop;
 
    Units.Load (Other);
    Check (Units.Count = 1, "filter switch replaces prior subset");
-   Check (Units.First_Element.Get_Building_Id = Other.Get_Id, "second parent");
+   Check (Units.First_Element.Building_Id = Other.Get_Id, "second parent");
    Units.Load;
    Check (Units.Count = 3, "unfiltered reload restores full list");
    Units.Clear;

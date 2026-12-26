@@ -99,11 +99,11 @@ begin
 
    for Unit of List loop
       N := N + 1;
-      Check (Unit.Get_Id = Id, "filtered identity");
-      Check (Unit.Get_Name = "Unit A", "filtered name");
-      Check (Unit.Get_Building_Id = Building_A.Get_Id, "parent identity");
-      Check (Unit.Get_Area = 85.50, "exact area");
-      Check (Unit.Get_Floor = 2, "saved floor in list");
+      Check (Unit.Id = Id, "filtered identity");
+      Check (To_String (Unit.Name) = "Unit A", "filtered name");
+      Check (Unit.Building_Id = Building_A.Get_Id, "parent identity");
+      Check (Unit.Area = 85.50, "exact area");
+      Check (Unit.Floor = 2, "saved floor in list");
       Snapshot := Unit;
    end loop;
    Check (N = 1, "native iteration");
@@ -114,10 +114,10 @@ begin
       Model_List : constant IMO.Model.Units.Unit_Vectors.Vector :=
         W.Unit_Vectors.Vector (List);
    begin
-      Check (W.Get_Name (Public_Record) = "Unit A", "public record getter");
-      Check (W.Get_Floor (Public_Record) = 2, "public record floor getter");
+      Check (To_String (Public_Record.Name) = "Unit A", "public record name");
+      Check (Public_Record.Floor = 2, "public record floor");
       Check (W."=" (Public_Record, Snapshot), "public record equality");
-      Check (Model_List.First_Element.Get_Building_Id = Building_A.Get_Id,
+      Check (Model_List.First_Element.Building_Id = Building_A.Get_Id,
              "shared Unit vector type");
    end;
 
@@ -128,7 +128,7 @@ begin
       Check (Copy = Snapshot, "identical Unit records");
 
       Copy.Name := To_Unbounded_String ("Other name");
-      Check (Copy.Get_Id = Snapshot.Get_Id, "same Unit identity");
+      Check (Copy.Id = Snapshot.Id, "same Unit identity");
       Check (not (Copy = Snapshot), "different Unit name");
 
       Copy := Snapshot;
@@ -156,7 +156,7 @@ begin
       List.Load (Building);
       Check (List.Count = 1, "filter via detached Building record");
       for Unit of List loop
-         Check (Unit.Get_Building_Id = Building.Get_Id, "record filter identity");
+         Check (Unit.Building_Id = Building.Id, "record filter identity");
       end loop;
    end loop;
 
@@ -172,13 +172,13 @@ begin
 
    List.Load (Building_A);
    for Unit of List loop
-      Check (Unit.Get_Area = 90.25, "update saved");
-      Check (Unit.Get_Floor = 3, "updated floor saved");
-      Check (Unit.Get_Id = Snapshot.Get_Id, "updated Unit retains identity");
+      Check (Unit.Area = 90.25, "update saved");
+      Check (Unit.Floor = 3, "updated floor saved");
+      Check (Unit.Id = Snapshot.Id, "updated Unit retains identity");
       Check (not W."=" (Unit, Snapshot), "updated Unit differs from old snapshot");
    end loop;
-   Check (Snapshot.Get_Area = 85.50, "detached snapshot unchanged");
-   Check (Snapshot.Get_Floor = 2, "old floor snapshot unchanged");
+   Check (Snapshot.Area = 85.50, "detached snapshot unchanged");
+   Check (Snapshot.Floor = 2, "old floor snapshot unchanged");
 
    List.Clear;
    Check (List.Is_Empty, "clear list");
@@ -222,10 +222,10 @@ begin
    IMO.Application.Shutdown;
    Check (List.Count = 1, "detached list survives Shutdown");
    for Unit of List loop
-      Check (Unit.Get_Name = "Unit B", "detached list content after Shutdown");
-      Check (Unit.Get_Floor = -1, "negative floor retained after Shutdown");
+      Check (To_String (Unit.Name) = "Unit B", "detached list content after Shutdown");
+      Check (Unit.Floor = -1, "negative floor retained after Shutdown");
    end loop;
-   Check (Snapshot.Get_Name = "Unit A", "record survives Shutdown");
+   Check (To_String (Snapshot.Name) = "Unit A", "record survives Shutdown");
    IMO.Application.Initialize;
 
    begin

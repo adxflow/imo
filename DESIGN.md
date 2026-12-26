@@ -15,7 +15,7 @@ The architecture follows the same principles as NAT (Native Ada Application Tool
 | Area | Design goal | Responsibility |
 | --- | --- | --- |
 | Public | Simplicity | Typed application API and business objects |
-| Model | Independence | Shared value types, records, record getters and vector instances |
+| Model | Independence | Shared value types, plain records and vector instances |
 | Core | Correctness | Business rules, identity, relationships, validation and transaction coordination |
 | Backend | Replaceability | Typed storage contract and concrete data storage implementations |
 | Frontend | Usability | Optional interaction with users or external systems |
@@ -84,9 +84,9 @@ The Public API uses direct child packages of IMO, not an additional Domain or Pu
 
 ### Model — Independence
 
-IMO.Model is the application-owned data model. IMO.Model.Types defines common value types; each business child package defines a single tagged record, its pure value getters and a standard Ada vector instance. It has no application session, object handles, validation of persisted entities, backend selection, storage operations or frontend dependencies. The Model can be used without initializing IMO.Application.
+IMO.Model is the application-owned data model. IMO.Model.Types defines common value types; each business child package defines a single plain untagged record and a standard Ada vector instance. It has no application session, object handles, validation of persisted entities, backend selection, storage operations or frontend dependencies. The Model can be used without initializing IMO.Application.
 
-Public business packages expose the same record and identifier types through Ada subtype declarations, and the same vector packages and record getters through renamings. IMO.Types is a library package renaming of IMO.Model.Types, preserving the original public API and numeric operators. No copies, conversions between duplicate record types or new vector instantiations are needed. The tagged record's primitive Get_* operations are defined where the record is declared, so prefixed notation remains usable on list elements. Editable object and list operations remain in Public; business rules remain in Core.
+Public business packages expose the same record type through an Ada subtype declaration and the same vector package and record equality operator through renamings. IMO.Types is a library package renaming of IMO.Model.Types. No copies, conversions between duplicate record types or new vector instantiations are needed. Model records have no business methods; ordinary fields are read directly. Only the editable public objects expose Get_* and Set_* methods; list elements are plain records. Business rules remain in Core.
 
 ### Planned public packages
 
@@ -139,7 +139,7 @@ The public API may expose stable business identifiers and detached record values
 
 ### Object API
 
-The three common public concepts are Application, Object and List. Each public business package exposes the shared tagged Model record, a private editable object that contains this record, and a list derived from the Model's standard Ada vector of the same record. Do not duplicate storage and public data record types. Public specifications depend only on standard Ada, Model and relevant public business package specifications; public bodies depend on Core. Backend contract specifications depend directly on Model rather than public business packages. There is no universal entity base class or custom collection framework.
+The three common public concepts are Application, Object and List. Each public business package exposes the shared plain Model record, a private editable object that contains this record, and a list derived from the Model's standard Ada vector of the same record. Do not duplicate storage and public data record types. Public specifications depend only on standard Ada, Model and relevant public business package specifications; public bodies depend on Core. Backend contract specifications depend directly on Model rather than public business packages. There is no universal entity base class or custom collection framework.
 
 Use the following standard Object API, with business-specific parameters and properties:
 
@@ -182,6 +182,7 @@ Support native Ada element iteration through `for ... of`. The reference usage i
 
 ```ada
 with Ada.Text_IO; use Ada.Text_IO;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Application;
 with IMO.Buildings; use IMO.Buildings;
 
@@ -193,16 +194,16 @@ begin
    Building_List.Load;
 
    for Building of Building_List loop
-      Put_Line (Building.Get_Name);
-      Put_Line (Building.Get_Street);
-      Put_Line (Building.Get_City);
+      Put_Line (To_String (Building.Name));
+      Put_Line (To_String (Building.Street));
+      Put_Line (To_String (Building.City));
    end loop;
 
    IMO.Application.Shutdown;
 end Main;
 ```
 
-List elements are independent, copyable record values (e.g. Building_Record_Type) with familiar Get_* operations and an identity (Get_Id). Record fields are public; changing a detached record or a list element changes that local snapshot only and never writes to the application. A record owns its snapshot data, has no session or active storage reference, and its getters require no initialized application. A record is not a live entity handle. Use a separate editable object opened by identity to make and save changes. Required relationship-based queries must accept the appropriate typed identity or record, with Core validation of the current target entity and store. A detached record alone does not establish that its identity is valid in a different store. For example, when iterating over Property_List or Building_List, the client can load the child list using the current detached parent record without first constructing an editable parent.
+List elements are independent, copyable record values (e.g. Building_Record_Type) with public fields such as Id and Name, rather than object methods. Record fields are public; changing a detached record or a list element changes that local snapshot only and never writes to the application. A record owns its snapshot data, has no session or active storage reference, and reading its fields requires no initialized application. A record is not a live entity handle. Use a separate editable object opened by identity to make and save changes. Required relationship-based queries must accept the appropriate typed identity or record, with Core validation of the current target entity and store. A detached record alone does not establish that its identity is valid in a different store. For example, when iterating over Property_List or Building_List, the client can load the child list using the current detached parent record without first constructing an editable parent.
 
 Instantiate Ada.Containers.Vectors once per record type in Model. Derive the corresponding list type directly from its vector type, using a null record extension. Inherit Clear, Is_Empty and native Ada iteration; implement Load and Count only (plus typed filter overloads where needed). The inherited vector operations are intentionally available, but operate only on detached record snapshots. Do not require manual indices or cursor manipulation for ordinary use. Do not implement custom cursors, list revisions, iterators or a generic public collection framework.
 

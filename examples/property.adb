@@ -1,4 +1,5 @@
 with Ada.Text_IO; use Ada.Text_IO;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Application;
 with IMO.Properties; use IMO.Properties;
 with IMO.Buildings; use IMO.Buildings;
@@ -32,13 +33,13 @@ begin
 
    Property_List.Load;
    for P of Property_List loop
-      Put_Line (P.Get_Name);
+      Put_Line (To_String (P.Name));
       Building_List.Load (P);
       for B of Building_List loop
-         Put_Line ("  " & B.Get_Name);
+         Put_Line ("  " & To_String (B.Name));
          Unit_List.Load (B);
          for U of Unit_List loop
-            Put_Line ("    " & U.Get_Name & " " & Area_Type'Image (U.Get_Area) & " m2");
+            Put_Line ("    " & To_String (U.Name) & " " & Area_Type'Image (U.Area) & " m2");
          end loop;
       end loop;
    end loop;

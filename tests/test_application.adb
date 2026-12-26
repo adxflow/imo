@@ -1,4 +1,5 @@
 with Ada.Text_IO; use Ada.Text_IO;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO;
 with IMO.Application;
 with IMO.Types; use IMO.Types;
@@ -63,8 +64,8 @@ begin
    Unit.Set_Area (42.00);
    Check (Building.Get_Name = "Local edit", "local Building getter after shutdown");
    Check (Unit.Get_Area = 42.00, "local Unit getter after shutdown");
-   Check (Buildings.First_Element.Get_Name = "Session A", "Building snapshot retained");
-   Check (Units.First_Element.Get_Area = 40.00, "Unit snapshot retained");
+   Check (To_String (Buildings.First_Element.Name) = "Session A", "Building snapshot retained");
+   Check (Units.First_Element.Area = 40.00, "Unit snapshot retained");
 
    begin
       Buildings.Load;
@@ -122,7 +123,7 @@ begin
    Buildings.Load;
    Units.Load;
    Check (Buildings.Count = 1 and Units.Is_Empty, "fresh Memory session");
-   Check (Buildings.First_Element.Get_Name = "Session B", "fresh entity intact");
+   Check (To_String (Buildings.First_Element.Name) = "Session B", "fresh entity intact");
    IMO.Application.Shutdown;
    Put_Line ("PASS: test_application");
 exception

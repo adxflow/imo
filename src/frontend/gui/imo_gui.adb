@@ -501,7 +501,9 @@ procedure IMO_GUI is
    begin
       Item.Set_Background (White);
       Item.Set_Foreground (Navy);
-      Item.Set_Native_Style ("border: none; background-image: none;");
+      Item.Set_Native_Style
+        ("* { border: none; background-image: none; } "
+         & "*:selected { background-color: #b9d7ee; color: #223448; }");
    end Style_Table;
 
    procedure Create_Metric (Kind : Metric_Kind; Row : Positive) is

@@ -66,6 +66,12 @@ begin
    Check (A.Selected_Row = 0 and B.Selected_Row = 0, "append selected a row");
    Check (A.Get_Cell (2, 1) = "Paris" and B.Get_Cell (1, 1) = "Other", "cell values");
    A.Select_Row (2);
+   A.Set_Background ((255, 255, 255));
+   A.Set_Foreground ((34, 52, 72));
+   A.Set_Native_Style
+     ("* { background-image: none; } "
+      & "*:selected { background-color: #b9d7ee; color: #223448; }");
+   Check (A.Selected_Row = 2, "styling preserved selection");
    B.Select_Row (1);
    A.Add_Row ((5 => U ("Tokyo"), 6 => U ("")));
    Check (A.Selected_Row = 2 and A.Get_Cell (3, 2) = "", "append preserved selection");

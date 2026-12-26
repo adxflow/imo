@@ -7,6 +7,7 @@ with Interfaces.C;
 with System;
 with NAT.Core.Lifetime;
 with Ada.Strings.Unbounded;
+with Ada.Strings.Fixed;
 
 package body NAT.Backend.Selected is
    package C renames Interfaces.C;
@@ -790,9 +791,16 @@ package body NAT.Backend.Selected is
       Provider : Pointer := New_Css_Provider;
       Attached : Boolean := False;
       Was_Updating : constant Boolean := Updating_Text;
+      -- A table's normal colors must not mask its selected-row state.
+      Selector : constant String :=
+        (if N.Kind = Table and then Property in Background | Foreground
+         then "*:not(:selected)" else "*");
+      CSS : constant String :=
+        (if Property = Native_Style and then Ada.Strings.Fixed.Index (Rule, "{") /= 0
+         then Rule else Selector & " { " & Rule & " }");
    begin
       if Provider = Null_Pointer then raise GUI_Error with "GTK CSS provider failed"; end if;
-      if Load_Css (Provider, C.To_C ("* { " & Rule & " }"), -1, Null_Pointer) = 0 then
+      if Load_Css (Provider, C.To_C (CSS), -1, Null_Pointer) = 0 then
          raise GUI_Error with "GTK style failed";
       end if;
       Updating_Text := True;

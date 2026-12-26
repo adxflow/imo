@@ -11,17 +11,6 @@ with GUI.Utils; use GUI.Utils;
 with GUI.Dialogs;
 
 package body GUI.Properties is
-   function Property_Name (List : IMO.Properties.Property_List_Type;
-                           Id : Id_Type) return String is
-   begin
-      for Item of List loop
-         if Item.Id = Id then
-            return To_String (Item.Name) & " (#" & Image (Id) & ")";
-         end if;
-      end loop;
-      return "#" & Image (Id);
-   end Property_Name;
-
    type Field_Kind is (Name_Field);
 
    Items : IMO.Properties.Property_List_Type;

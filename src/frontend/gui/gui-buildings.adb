@@ -11,7 +11,6 @@ with NAT.Tables;
 with GUI.Style; use GUI.Style;
 with GUI.Utils; use GUI.Utils;
 with GUI.Dialogs;
-with GUI.Properties;
 
 package body GUI.Buildings is
    function Building_Name (List : IMO.Buildings.Building_List_Type;
@@ -109,6 +108,15 @@ package body GUI.Buildings is
    end Load_Form;
 
    procedure Refresh is
+      function Property_Name (Id : Id_Type) return String is
+      begin
+         for Item of Parents loop
+            if Item.Id = Id then
+               return To_String (Item.Name) & " (#" & Image (Id) & ")";
+            end if;
+         end loop;
+         return "#" & Image (Id);
+      end Property_Name;
    begin
       Items.Load;
       Parents.Load;
@@ -119,7 +127,7 @@ package body GUI.Buildings is
       Table.Clear;
       for Item of Items loop
          Table.Add_Row ((Text (Image (Item.Id)), Item.Name,
-              Text (GUI.Properties.Property_Name (Parents, Item.Property_Id)), Item.Street,
+              Text (Property_Name (Item.Property_Id)), Item.Street,
               Item.Postal_Code, Item.City));
       end loop;
       Reset_Form;

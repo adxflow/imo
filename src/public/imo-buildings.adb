@@ -57,19 +57,6 @@ package body IMO.Buildings is
       Item.Session := No_Session;
    end Delete;
 
-   function Get_State (Item : Building_Type) return State_Type is
-   begin
-      if Item.Session = No_Session then
-         return Unbound;
-      end if;
-      Core.Require_Session (Item.Session);
-      if Item.Data.Id = No_Id then
-         return New_Object;
-      else
-         return Existing;
-      end if;
-   end Get_State;
-
    function Get_Id (Item : Building_Type) return Id_Type is
    begin
       Require_Bound (Item);

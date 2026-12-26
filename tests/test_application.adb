@@ -8,7 +8,6 @@ with IMO.Buildings; use IMO.Buildings;
 with IMO.Units; use IMO.Units;
 
 procedure Test_Application is
-   use type IMO.State_Type;
 
    Root_Property, Fresh_Property, Draft_Property : Property_Type;
    Building, Fresh, Draft_Building : Building_Type;
@@ -24,50 +23,7 @@ procedure Test_Application is
       end if;
    end Check;
 
-   procedure Check_Stale_States is
-   begin
-      begin
-         Check (Root_Property.Get_State = IMO.Unbound, "unexpected Root_Property state");
-         raise Program_Error with "stale Root_Property state returned";
-      exception
-         when IMO.State_Error => null;
-      end;
-      begin
-         Check (Building.Get_State = IMO.Unbound, "unexpected Building state");
-         raise Program_Error with "stale Building state returned";
-      exception
-         when IMO.State_Error => null;
-      end;
-      begin
-         Check (Unit.Get_State = IMO.Unbound, "unexpected Unit state");
-         raise Program_Error with "stale Unit state returned";
-      exception
-         when IMO.State_Error => null;
-      end;
-      begin
-         Check (Draft_Property.Get_State = IMO.Unbound, "unexpected Draft_Property state");
-         raise Program_Error with "stale Draft_Property state returned";
-      exception
-         when IMO.State_Error => null;
-      end;
-      begin
-         Check (Draft_Building.Get_State = IMO.Unbound, "unexpected Draft_Building state");
-         raise Program_Error with "stale Draft_Building state returned";
-      exception
-         when IMO.State_Error => null;
-      end;
-      begin
-         Check (Draft_Unit.Get_State = IMO.Unbound, "unexpected Draft_Unit state");
-         raise Program_Error with "stale Draft_Unit state returned";
-      exception
-         when IMO.State_Error => null;
-      end;
-   end Check_Stale_States;
-
 begin
-   Check (Root_Property.Get_State = IMO.Unbound and
-          Building.Get_State = IMO.Unbound and Unit.Get_State = IMO.Unbound,
-          "unbound state without initialized application");
    Check (not IMO.Application.Is_Initialized, "initial application state");
    IMO.Application.Shutdown;
    Check (not IMO.Application.Is_Initialized, "Shutdown is idempotent");
@@ -108,20 +64,10 @@ begin
    Draft_Unit.Set_Area (12.50);
    Check (Draft_Property.Get_Id = No_Id and Draft_Building.Get_Id = No_Id and
           Draft_Unit.Get_Id = No_Id, "bound drafts have no assigned identity");
-   Check (Root_Property.Get_State = IMO.Existing and
-          Building.Get_State = IMO.Existing and Unit.Get_State = IMO.Existing,
-          "saved objects have Existing state");
-   Check (Draft_Property.Get_State = IMO.New_Object and
-          Draft_Building.Get_State = IMO.New_Object and
-          Draft_Unit.Get_State = IMO.New_Object,
-          "drafts have New_Object state");
    Buildings.Load;
    Units.Load;
    IMO.Application.Shutdown;
    Check (not IMO.Application.Is_Initialized, "shutdown state");
-   Check_Stale_States;
-   Check (Fresh_Property.Get_State = IMO.Unbound and Fresh.Get_State = IMO.Unbound,
-          "unbound objects remain queryable after shutdown");
 
    -- Local values and list snapshots are independent of the context.
    Building.Set_Name ("Local edit");
@@ -154,8 +100,6 @@ begin
    Fresh.Set_Name ("Session B");
    Fresh.Save;
    Check (Fresh.Get_Id /= Building_Id, "Memory identity not reused across sessions");
-
-   Check_Stale_States;
 
    -- A draft with No_Id must also be rejected after a session change.
    begin

@@ -85,7 +85,7 @@ Unit.Save;
 IMO.Application.Shutdown;
 ```
 
-The application exposes an explicitly initialized default Memory context. Business objects are prepared with Create, loaded with Open, and stored explicitly with Save. Mandatory relationships are represented by typed Create parameters. Ada reference lifetime never implicitly saves or deletes a business entity. Editable objects store only a session identifier and their record; the lifecycle is derived from Session and Id, without a separate state field. Get_State returns IMO.State_Type (Unbound, New_Object, Existing). Unbound can be queried without initialization; a bound object with an inactive, stale or inaccessible session raises State_Error. Get_State does not query storage or track unsaved changes.
+The application exposes an explicitly initialized default Memory context. Business objects are prepared with Create, loaded with Open, and stored explicitly with Save. Mandatory relationships are represented by typed Create parameters. Ada reference lifetime never implicitly saves or deletes a business entity. Editable objects store only a session identifier and their record; the lifecycle is derived from Session and Id, without a separate state field.
 
 ### List API
 

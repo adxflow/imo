@@ -14,8 +14,6 @@ package IMO.Properties is
    procedure Save   (Item : in out Property_Type);
    procedure Delete (Item : in out Property_Type);
 
-   function Get_State (Item : Property_Type) return State_Type;
-
    function Get_Id   (Item : Property_Type) return Id_Type;
    function Get_Name (Item : Property_Type) return String;
 

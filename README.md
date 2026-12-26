@@ -127,7 +127,7 @@ The build script uses the default Memory backend and forwards additional argumen
 ./build.sh -XIMO_ASSERTIONS=disabled
 ```
 
-The minimal implementation and adapted test sources were reviewed but could not be compiled or executed in the development environment because GNAT and GPRbuild were unavailable.
+Baseline verification (2026-12-26, commit `e85982f`): the developer reported a successful GNAT/GPRbuild build on Linux, all three tests passing with assertions enabled and disabled, and both examples running successfully. Redundant context-clause warnings were identified in that run; the subsequent cleanup requires a fresh build.
 
 Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
 

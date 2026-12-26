@@ -1,5 +1,4 @@
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
-with IMO.Haeuser;
 with IMO.Core;
 
 package body IMO.Wohnungen is

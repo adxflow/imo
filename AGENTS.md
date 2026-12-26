@@ -63,4 +63,4 @@ If requirements conflict with DESIGN.md or require an architectural deviation, e
 
 ## 6. Initial baseline
 
-The first Memory-backed house and apartment slices are implemented in source and have examples and test suites. Its build and runtime behavior are not yet verified; run the documented GPRbuild commands on an Ada-capable environment before treating it as working. Other business modules remain design targets.
+The first Memory-backed house and apartment slices are implemented in source and have examples and test suites. The developer reported a successful Linux build, both examples running and all three tests passing in both assertion modes at commit `e85982f`. Rebuild and rerun tests after every relevant change. Other business modules remain design targets.

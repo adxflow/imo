@@ -63,70 +63,117 @@ package body IMO.Core is
       end if;
    end Validate_Name;
 
-   procedure Save_Haus (Item : in out Haus_Record_Type) is
+   procedure Save_Property (Item : in out Property_Record_Type) is
    begin
       Validate_Name (Item.Name);
-      Driver.all.Save_Haus (Item);
-   end Save_Haus;
+      Driver.all.Save_Property (Item);
+   end Save_Property;
 
-   function Get_Haus (Id : Id_Type) return Haus_Record_Type is
-     (Driver.all.Get_Haus (Id));
+   function Get_Property (Id : Id_Type) return Property_Record_Type is
+     (Driver.all.Get_Property (Id));
 
-   procedure Require_Haus (Id : Id_Type) is
+   procedure Require_Property (Id : Id_Type) is
    begin
       if Id = No_Id then
-         raise Data_Error with "Haus must be saved first";
+         raise Data_Error with "Property must be saved first";
       end if;
-      if Get_Haus (Id).Id /= Id then
-         raise Data_Error with "Invalid Haus identity";
+      if Get_Property (Id).Id /= Id then
+         raise Data_Error with "Invalid Property identity";
       end if;
-   end Require_Haus;
+   end Require_Property;
 
-   procedure Delete_Haus (Id : Id_Type) is
+   procedure Delete_Property (Id : Id_Type) is
    begin
-      if not Wohnung_Vectors.Is_Empty (Get_Wohnung_List_From_Haus_Id (Id)) then
-         raise Data_Error with "Haus still contains Wohnungen";
+      if not Building_Vectors.Is_Empty (Get_Building_List_From_Property_Id (Id)) then
+         raise Data_Error with "Property still contains Buildings";
       end if;
-      Driver.all.Delete_Haus (Id);
-   end Delete_Haus;
+      Driver.all.Delete_Property (Id);
+   end Delete_Property;
 
-   function Get_Haus_List return Haus_Vectors.Vector is (Driver.all.Get_Haus_List);
+   function Get_Property_List return Property_Vectors.Vector is (Driver.all.Get_Property_List);
 
-   procedure Save_Wohnung (Item : in out Wohnung_Record_Type) is
+   procedure Save_Building (Item : in out Building_Record_Type) is
    begin
-      Require_Haus (Item.Haus_Id);
+      Require_Property (Item.Property_Id);
       Validate_Name (Item.Name);
-      if Item.Flaeche <= 0.0 then
-         raise Data_Error with "Wohnung area must be positive";
+      if Item.Id /= No_Id and then Get_Building (Item.Id).Property_Id /= Item.Property_Id then
+         raise Data_Error with "Building cannot be moved to another Property";
       end if;
-      if Item.Id /= No_Id and then Get_Wohnung (Item.Id).Haus_Id /= Item.Haus_Id then
-         raise Data_Error with "Wohnung cannot be moved to another Haus";
-      end if;
-      Driver.all.Save_Wohnung (Item);
-   end Save_Wohnung;
+      Driver.all.Save_Building (Item);
+   end Save_Building;
 
-   function Get_Wohnung (Id : Id_Type) return Wohnung_Record_Type is
-     (Driver.all.Get_Wohnung (Id));
+   function Get_Building (Id : Id_Type) return Building_Record_Type is
+     (Driver.all.Get_Building (Id));
 
-   procedure Delete_Wohnung (Id : Id_Type) is
+   procedure Require_Building (Id : Id_Type) is
    begin
-      Driver.all.Delete_Wohnung (Id);
-   end Delete_Wohnung;
+      if Id = No_Id then
+         raise Data_Error with "Building must be saved first";
+      end if;
+      if Get_Building (Id).Id /= Id then
+         raise Data_Error with "Invalid Building identity";
+      end if;
+   end Require_Building;
 
-   function Get_Wohnung_List return Wohnung_Vectors.Vector is
-     (Driver.all.Get_Wohnung_List);
+   procedure Delete_Building (Id : Id_Type) is
+   begin
+      if not Unit_Vectors.Is_Empty (Get_Unit_List_From_Building_Id (Id)) then
+         raise Data_Error with "Building still contains Units";
+      end if;
+      Driver.all.Delete_Building (Id);
+   end Delete_Building;
 
-   function Get_Wohnung_List_From_Haus_Id
-     (Haus_Id : Id_Type) return Wohnung_Vectors.Vector
+   function Get_Building_List return Building_Vectors.Vector is (Driver.all.Get_Building_List);
+
+   procedure Save_Unit (Item : in out Unit_Record_Type) is
+   begin
+      Require_Building (Item.Building_Id);
+      Validate_Name (Item.Name);
+      if Item.Area <= 0.0 then
+         raise Data_Error with "Unit area must be positive";
+      end if;
+      if Item.Id /= No_Id and then Get_Unit (Item.Id).Building_Id /= Item.Building_Id then
+         raise Data_Error with "Unit cannot be moved to another Building";
+      end if;
+      Driver.all.Save_Unit (Item);
+   end Save_Unit;
+
+   function Get_Unit (Id : Id_Type) return Unit_Record_Type is
+     (Driver.all.Get_Unit (Id));
+
+   procedure Delete_Unit (Id : Id_Type) is
+   begin
+      Driver.all.Delete_Unit (Id);
+   end Delete_Unit;
+
+   function Get_Unit_List return Unit_Vectors.Vector is
+     (Driver.all.Get_Unit_List);
+
+   function Get_Building_List_From_Property_Id
+     (Property_Id : Id_Type) return Building_Vectors.Vector
    is
-      Result : Wohnung_Vectors.Vector;
+      Result : Building_Vectors.Vector;
    begin
-      Require_Haus (Haus_Id);
-      for Wohnung of Get_Wohnung_List loop
-         if Wohnung.Haus_Id = Haus_Id then
-            Result.Append (Wohnung);
+      Require_Property (Property_Id);
+      for Building of Get_Building_List loop
+         if Building.Property_Id = Property_Id then
+            Result.Append (Building);
          end if;
       end loop;
       return Result;
-   end Get_Wohnung_List_From_Haus_Id;
+   end Get_Building_List_From_Property_Id;
+
+   function Get_Unit_List_From_Building_Id
+     (Building_Id : Id_Type) return Unit_Vectors.Vector
+   is
+      Result : Unit_Vectors.Vector;
+   begin
+      Require_Building (Building_Id);
+      for Unit of Get_Unit_List loop
+         if Unit.Building_Id = Building_Id then
+            Result.Append (Unit);
+         end if;
+      end loop;
+      return Result;
+   end Get_Unit_List_From_Building_Id;
 end IMO.Core;

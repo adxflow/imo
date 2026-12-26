@@ -2,15 +2,18 @@ with Ada.Text_IO; use Ada.Text_IO;
 with IMO;
 with IMO.Application;
 with IMO.Types; use IMO.Types;
-with IMO.Haeuser; use IMO.Haeuser;
-with IMO.Wohnungen; use IMO.Wohnungen;
+with IMO.Properties; use IMO.Properties;
+with IMO.Buildings; use IMO.Buildings;
+with IMO.Units; use IMO.Units;
 
 procedure Test_Object_API is
-   Haus, Reader : Haus_Type;
-   Wohnung, W_Reader : Wohnung_Type;
-   Haeuser : Haus_List_Type;
-   Wohnungen : Wohnung_List_Type;
-   Haus_Id, Wohnung_Id : Id_Type;
+
+   Root_Property : Property_Type;
+   Building, Reader : Building_Type;
+   Unit, W_Reader : Unit_Type;
+   Buildings : Building_List_Type;
+   Units : Unit_List_Type;
+   Building_Id, Unit_Id : Id_Type;
 
    procedure Check (Condition : Boolean; Message : String) is
    begin
@@ -21,140 +24,143 @@ procedure Test_Object_API is
 
 begin
    IMO.Application.Initialize;
+   Root_Property.Create;
+   Root_Property.Set_Name ("Property A");
+   Root_Property.Save;
 
    begin
-      Haus.Save;
-      raise Program_Error with "unbound Haus saved";
+      Building.Save;
+      raise Program_Error with "unbound Building saved";
    exception
       when IMO.State_Error => null;
    end;
    begin
-      Wohnung.Delete;
-      raise Program_Error with "unbound Wohnung deleted";
+      Unit.Delete;
+      raise Program_Error with "unbound Unit deleted";
    exception
       when IMO.State_Error => null;
    end;
 
    begin
       Reader.Open (No_Id);
-      raise Program_Error with "No_Id opened as Haus";
+      raise Program_Error with "No_Id opened as Building";
    exception
       when IMO.Not_Found => null;
    end;
    begin
       W_Reader.Open (No_Id);
-      raise Program_Error with "No_Id opened as Wohnung";
+      raise Program_Error with "No_Id opened as Unit";
    exception
       when IMO.Not_Found => null;
    end;
 
-   Haus.Create;
-   Haus.Set_Name ("Haus A");
-   Haus.Set_Strasse ("Testweg 1");
-   Haus.Set_PLZ ("79098");
-   Haus.Set_Ort ("Freiburg");
+   Building.Create (Root_Property);
+   Building.Set_Name ("Building A");
+   Building.Set_Street ("Testweg 1");
+   Building.Set_Postal_Code ("79098");
+   Building.Set_City ("Freiburg");
 
    begin
-      Haus.Delete;
-      raise Program_Error with "unsaved Haus deleted";
+      Building.Delete;
+      raise Program_Error with "unsaved Building deleted";
    exception
       when IMO.State_Error => null;
    end;
    begin
-      Haus.Create;
-      raise Program_Error with "bound Haus created again";
+      Building.Create (Root_Property);
+      raise Program_Error with "bound Building created again";
    exception
       when IMO.State_Error => null;
    end;
 
-   Haus.Save;
-   Haus_Id := Haus.Get_Id;
-   Haus.Save;
-   Check (Haus.Get_Id = Haus_Id and Haus_Id /= No_Id, "repeated Save retains ID");
-   Haeuser.Load;
-   Check (Haeuser.Count = 1, "repeated Save does not insert");
-   Reader.Open (Haus_Id);
-   Check (Reader.Get_Name = "Haus A" and Reader.Get_Strasse = "Testweg 1",
-          "all Haus properties persisted");
-   Check (Reader.Get_PLZ = "79098" and Reader.Get_Ort = "Freiburg",
+   Building.Save;
+   Building_Id := Building.Get_Id;
+   Building.Save;
+   Check (Building.Get_Id = Building_Id and Building_Id /= No_Id, "repeated Save retains ID");
+   Buildings.Load;
+   Check (Buildings.Count = 1, "repeated Save does not insert");
+   Reader.Open (Building_Id);
+   Check (Reader.Get_Name = "Building A" and Reader.Get_Street = "Testweg 1",
+          "all Building properties persisted");
+   Check (Reader.Get_Postal_Code = "79098" and Reader.Get_City = "Freiburg",
           "postal data persisted");
 
    begin
-      Haus.Open (Haus_Id);
-      raise Program_Error with "bound Haus opened again";
+      Building.Open (Building_Id);
+      raise Program_Error with "bound Building opened again";
    exception
       when IMO.State_Error => null;
    end;
 
-   Wohnung.Create (Haus);
-   Wohnung.Set_Name ("Wohnung A");
-   Wohnung.Set_Flaeche (63.25);
+   Unit.Create (Building);
+   Unit.Set_Name ("Unit A");
+   Unit.Set_Area (63.25);
    begin
-      Wohnung.Delete;
-      raise Program_Error with "unsaved Wohnung deleted";
+      Unit.Delete;
+      raise Program_Error with "unsaved Unit deleted";
    exception
       when IMO.State_Error => null;
    end;
-   Wohnung.Save;
-   Wohnung_Id := Wohnung.Get_Id;
-   Wohnung.Save;
-   Wohnungen.Load;
-   Check (Wohnung.Get_Id = Wohnung_Id and Wohnungen.Count = 1,
-          "Wohnung Save updates without inserting");
-   W_Reader.Open (Wohnung_Id);
-   Check (W_Reader.Get_Name = "Wohnung A" and W_Reader.Get_Flaeche = 63.25,
-          "Wohnung properties persisted");
-   Check (W_Reader.Get_Haus_Id = Haus_Id, "Wohnung parent persisted");
+   Unit.Save;
+   Unit_Id := Unit.Get_Id;
+   Unit.Save;
+   Units.Load;
+   Check (Unit.Get_Id = Unit_Id and Units.Count = 1,
+          "Unit Save updates without inserting");
+   W_Reader.Open (Unit_Id);
+   Check (W_Reader.Get_Name = "Unit A" and W_Reader.Get_Area = 63.25,
+          "Unit properties persisted");
+   Check (W_Reader.Get_Building_Id = Building_Id, "Unit parent persisted");
 
    begin
-      Wohnung.Create (Haus);
-      raise Program_Error with "bound Wohnung created again";
+      Unit.Create (Building);
+      raise Program_Error with "bound Unit created again";
    exception
       when IMO.State_Error => null;
    end;
    begin
-      Wohnung.Open (Wohnung_Id);
-      raise Program_Error with "bound Wohnung opened again";
+      Unit.Open (Unit_Id);
+      raise Program_Error with "bound Unit opened again";
    exception
       when IMO.State_Error => null;
    end;
 
    -- Scope exit must neither insert a draft nor persist local edits.
    declare
-      Draft : Haus_Type;
-      Edit : Wohnung_Type;
+      Draft : Building_Type;
+      Edit : Unit_Type;
    begin
-      Draft.Create;
+      Draft.Create (Root_Property);
       Draft.Set_Name ("Not saved");
-      Edit.Open (Wohnung_Id);
+      Edit.Open (Unit_Id);
       Edit.Set_Name ("Not saved");
    end;
-   Haeuser.Load;
-   Wohnungen.Load;
-   Check (Haeuser.Count = 1 and Wohnungen.Count = 1, "scope exit does not insert");
-   Check (Wohnungen.First_Element.Get_Name = "Wohnung A", "scope exit does not save");
+   Buildings.Load;
+   Units.Load;
+   Check (Buildings.Count = 1 and Units.Count = 1, "scope exit does not insert");
+   Check (Units.First_Element.Get_Name = "Unit A", "scope exit does not save");
 
-   Wohnung.Delete;
-   Check (Wohnung.Get_Name = "" and Wohnung.Get_Flaeche = 0.0, "Delete clears local data");
-   Wohnung.Create (Haus);
-   Check (Wohnung.Get_Id = No_Id, "deleted handle can be reused");
-   Wohnung.Set_Name ("Wohnung B");
-   Wohnung.Set_Flaeche (25.00);
-   Wohnung.Save;
-   Check (Wohnung.Get_Id /= Wohnung_Id, "new Wohnung receives new ID");
-   Wohnung.Delete;
+   Unit.Delete;
+   Check (Unit.Get_Name = "" and Unit.Get_Area = 0.0, "Delete clears local data");
+   Unit.Create (Building);
+   Check (Unit.Get_Id = No_Id, "deleted handle can be reused");
+   Unit.Set_Name ("Unit B");
+   Unit.Set_Area (25.00);
+   Unit.Save;
+   Check (Unit.Get_Id /= Unit_Id, "new Unit receives new ID");
+   Unit.Delete;
 
-   Haus.Delete;
-   Check (Haus.Get_Name = "" and Haus.Get_Ort = "", "Haus Delete clears local data");
-   Haus.Create;
-   Check (Haus.Get_Id = No_Id, "deleted Haus handle can be reused");
-   Haus.Set_Name ("Haus B");
-   Haus.Save;
-   Check (Haus.Get_Id /= Haus_Id, "new Haus receives new ID");
-   Haus.Delete;
-   Haeuser.Load;
-   Wohnungen.Load;
-   Check (Haeuser.Is_Empty and Wohnungen.Is_Empty, "explicit deletions complete");
+   Building.Delete;
+   Check (Building.Get_Name = "" and Building.Get_City = "", "Building Delete clears local data");
+   Building.Create (Root_Property);
+   Check (Building.Get_Id = No_Id, "deleted Building handle can be reused");
+   Building.Set_Name ("Building B");
+   Building.Save;
+   Check (Building.Get_Id /= Building_Id, "new Building receives new ID");
+   Building.Delete;
+   Buildings.Load;
+   Units.Load;
+   Check (Buildings.Is_Empty and Units.Is_Empty, "explicit deletions complete");
    IMO.Application.Shutdown;
    Put_Line ("PASS: test_object_api");
 exception

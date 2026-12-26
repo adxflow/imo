@@ -1,14 +1,17 @@
 with Ada.Text_IO; use Ada.Text_IO;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Model.Types; use IMO.Model.Types;
-with IMO.Model.Haeuser; use IMO.Model.Haeuser;
-with IMO.Model.Wohnungen; use IMO.Model.Wohnungen;
+with IMO.Model.Properties; use IMO.Model.Properties;
+with IMO.Model.Buildings; use IMO.Model.Buildings;
+with IMO.Model.Units; use IMO.Model.Units;
 
 procedure Test_Model is
-   Haus : Haus_Record_Type;
-   Wohnung : Wohnung_Record_Type;
-   Haeuser : Haus_Vectors.Vector;
-   Wohnungen : Wohnung_Vectors.Vector;
+   Property : Property_Record_Type;
+   Building : Building_Record_Type;
+   Unit : Unit_Record_Type;
+   Properties : Property_Vectors.Vector;
+   Buildings : Building_Vectors.Vector;
+   Units : Unit_Vectors.Vector;
 
    procedure Check (Condition : Boolean; Message : String) is
    begin
@@ -19,24 +22,33 @@ procedure Test_Model is
 
 begin
    -- The model needs neither Application.Initialize nor any storage.
-   Check (Haus.Get_Id = No_Id, "default Haus identity");
-   Check (Wohnung.Get_Id = No_Id, "default Wohnung identity");
-   Haus.Id := 1;
-   Haus.Name := To_Unbounded_String ("Haus A");
-   Wohnung.Id := 2;
-   Wohnung.Haus_Id := Haus.Get_Id;
-   Wohnung.Name := To_Unbounded_String ("Wohnung A");
-   Wohnung.Flaeche := 85.50;
-   Haeuser.Append (Haus);
-   Wohnungen.Append (Wohnung);
+   Check (Building.Get_Id = No_Id, "default Building identity");
+   Check (Unit.Get_Id = No_Id, "default Unit identity");
+   Check (Property.Get_Id = No_Id, "default Property identity");
+   Property.Id := 1;
+   Property.Name := To_Unbounded_String ("Property A");
+   Building.Id := 2;
+   Building.Property_Id := Property.Get_Id;
+   Building.Name := To_Unbounded_String ("Building A");
+   Unit.Id := 3;
+   Unit.Building_Id := Building.Get_Id;
+   Unit.Name := To_Unbounded_String ("Unit A");
+   Unit.Area := 85.50;
+   Properties.Append (Property);
+   Buildings.Append (Building);
+   Units.Append (Unit);
 
-   for H of Haeuser loop
-      Check (H.Get_Name = "Haus A", "model Haus getter");
+   for P of Properties loop
+      Check (P.Get_Name = "Property A", "model Property getter");
    end loop;
-   for W of Wohnungen loop
-      Check (W.Get_Haus_Id = Haus.Get_Id, "model relation");
-      Check (W.Get_Name = "Wohnung A", "model Wohnung getter");
-      Check (W.Get_Flaeche = 85.50, "model area");
+   for H of Buildings loop
+      Check (H.Get_Property_Id = Property.Get_Id, "model Building relation");
+      Check (H.Get_Name = "Building A", "model Building getter");
+   end loop;
+   for W of Units loop
+      Check (W.Get_Building_Id = Building.Get_Id, "model relation");
+      Check (W.Get_Name = "Unit A", "model Unit getter");
+      Check (W.Get_Area = 85.50, "model area");
    end loop;
    Put_Line ("PASS: test_model");
 end Test_Model;

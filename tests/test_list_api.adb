@@ -3,18 +3,21 @@ with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO;
 with IMO.Application;
 with IMO.Types; use IMO.Types;
-with IMO.Haeuser; use IMO.Haeuser;
-with IMO.Wohnungen; use IMO.Wohnungen;
+with IMO.Properties; use IMO.Properties;
+with IMO.Buildings; use IMO.Buildings;
+with IMO.Units; use IMO.Units;
 
 procedure Test_List_API is
-   Haus, Other : Haus_Type;
-   Haeuser, Haus_Copy : Haus_List_Type;
-   Wohnungen, Wohnung_Copy : Wohnung_List_Type;
-   Haus_Snapshot : Haus_Record_Type;
-   Wohnung_Snapshot : Wohnung_Record_Type;
-   Areas : constant array (1 .. 3) of IMO.Types.Flaeche_Type :=
+
+   Root_Property : Property_Type;
+   Building, Other : Building_Type;
+   Buildings, Building_Copy : Building_List_Type;
+   Units, Unit_Copy : Unit_List_Type;
+   Building_Snapshot : Building_Record_Type;
+   Unit_Snapshot : Unit_Record_Type;
+   Areas : constant array (1 .. 3) of IMO.Types.Area_Type :=
      (30.50, 61.00, 91.50);
-   Area_Sum : IMO.Types.Flaeche_Type := 0.0;
+   Area_Sum : IMO.Types.Area_Type := 0.0;
    N : Natural := 0;
 
    procedure Check (Condition : Boolean; Message : String) is
@@ -25,79 +28,82 @@ procedure Test_List_API is
    end Check;
 
 begin
-   Check (Haeuser.Count = 0 and Haeuser.Is_Empty, "new Haus list");
-   Check (Wohnungen.Count = 0 and Wohnungen.Is_Empty, "new Wohnung list");
+   Check (Buildings.Count = 0 and Buildings.Is_Empty, "new Building list");
+   Check (Units.Count = 0 and Units.Is_Empty, "new Unit list");
    IMO.Application.Initialize;
+   Root_Property.Create;
+   Root_Property.Set_Name ("Property A");
+   Root_Property.Save;
 
-   Haus.Create;
-   Haus.Set_Name ("Haus A");
-   Haus.Save;
-   Other.Create;
-   Other.Set_Name ("Haus B");
+   Building.Create (Root_Property);
+   Building.Set_Name ("Building A");
+   Building.Save;
+   Other.Create (Root_Property);
+   Other.Set_Name ("Building B");
    Other.Save;
 
    for I in Areas'Range loop
       declare
-         Wohnung : Wohnung_Type;
+         Unit : Unit_Type;
       begin
          if I <= 2 then
-            Wohnung.Create (Haus);
+            Unit.Create (Building);
          else
-            Wohnung.Create (Other);
+            Unit.Create (Other);
          end if;
-         Wohnung.Set_Name ("Wohnung" & Integer'Image (I));
-         Wohnung.Set_Flaeche (Areas (I));
-         Wohnung.Save;
+         Unit.Set_Name ("Unit" & Integer'Image (I));
+         Unit.Set_Area (Areas (I));
+         Unit.Save;
       end;
    end loop;
 
-   Haeuser.Load;
-   Haeuser.Load;
-   Check (Haeuser.Count = 2, "Haus reload replaces rather than appends");
-   Haus_Copy := Haeuser;
-   Haus_Snapshot := Haeuser.First_Element;
-   Haus_Snapshot.Name := To_Unbounded_String ("Local Haus");
-   Haeuser.Replace_Element (Haeuser.First_Index, Haus_Snapshot);
-   Check (Haus_Copy.First_Element.Get_Name /= "Local Haus", "independent Haus list copy");
-   Haeuser.Clear;
-   Check (Haus_Copy.Count = 2 and Haeuser.Is_Empty, "local Haus Clear");
-   Haeuser.Load;
-   Check (Haeuser.Count = 2, "local edits do not delete stored houses");
+   Buildings.Load;
+   Buildings.Load;
+   Check (Buildings.Count = 2, "Building reload replaces rather than appends");
+   Building_Copy := Buildings;
+   Building_Snapshot := Buildings.First_Element;
+   Building_Snapshot.Name := To_Unbounded_String ("Local Building");
+   Buildings.Replace_Element (Buildings.First_Index, Building_Snapshot);
+   Check (Building_Copy.First_Element.Get_Name /= "Local Building", "independent Building list copy");
+   Buildings.Clear;
+   Check (Building_Copy.Count = 2 and Buildings.Is_Empty, "local Building Clear");
+   Buildings.Load;
+   Check (Buildings.Count = 2, "local edits do not delete stored houses");
 
-   Wohnungen.Load;
-   Check (Wohnungen.Count = 3, "all Wohnungen");
-   Wohnung_Copy := Wohnungen;
-   Wohnungen.Load (Haus);
-   Wohnungen.Load (Haus);
-   Check (Wohnungen.Count = 2 and Wohnung_Copy.Count = 3,
+   Units.Load;
+   Check (Units.Count = 3, "all Units");
+   Unit_Copy := Units;
+   Units.Load (Building);
+   Units.Load (Building);
+   Check (Units.Count = 2 and Unit_Copy.Count = 3,
           "filtered reload replaces contents without changing copy");
 
-   for Wohnung of Wohnungen loop
-      Check (Wohnung.Get_Haus_Id = Haus.Get_Id, "filtered parent");
-      Area_Sum := Area_Sum + Wohnung.Get_Flaeche;
+   for Unit of Units loop
+      Check (Unit.Get_Building_Id = Building.Get_Id, "filtered parent");
+      Area_Sum := Area_Sum + Unit.Get_Area;
       N := N + 1;
    end loop;
    Check (N = 2 and Area_Sum = 91.50, "native iteration and area sum");
-   Wohnung_Snapshot := Wohnungen.First_Element;
-   Wohnung_Snapshot.Flaeche := 99.00;
-   Wohnungen.Replace_Element (Wohnungen.First_Index, Wohnung_Snapshot);
-   Wohnungen.Append (Wohnung_Snapshot);
-   Check (Wohnungen.Count = 3 and Wohnung_Copy.Count = 3, "local vector append");
-   Wohnungen.Load (Haus);
-   Check (Wohnungen.Count = 2, "local append not persisted");
-   for Wohnung of Wohnungen loop
-      Check (Wohnung.Get_Flaeche /= 99.00, "local area edit not persisted");
+   Unit_Snapshot := Units.First_Element;
+   Unit_Snapshot.Area := 99.00;
+   Units.Replace_Element (Units.First_Index, Unit_Snapshot);
+   Units.Append (Unit_Snapshot);
+   Check (Units.Count = 3 and Unit_Copy.Count = 3, "local vector append");
+   Units.Load (Building);
+   Check (Units.Count = 2, "local append not persisted");
+   for Unit of Units loop
+      Check (Unit.Get_Area /= 99.00, "local area edit not persisted");
    end loop;
 
-   Wohnungen.Load (Other);
-   Check (Wohnungen.Count = 1, "filter switch replaces prior subset");
-   Check (Wohnungen.First_Element.Get_Haus_Id = Other.Get_Id, "second parent");
-   Wohnungen.Load;
-   Check (Wohnungen.Count = 3, "unfiltered reload restores full list");
-   Wohnungen.Clear;
-   Check (Wohnung_Copy.Count = 3 and Wohnungen.Is_Empty, "local Wohnung Clear");
-   Wohnungen.Load;
-   Check (Wohnungen.Count = 3, "Clear does not delete Wohnungen");
+   Units.Load (Other);
+   Check (Units.Count = 1, "filter switch replaces prior subset");
+   Check (Units.First_Element.Get_Building_Id = Other.Get_Id, "second parent");
+   Units.Load;
+   Check (Units.Count = 3, "unfiltered reload restores full list");
+   Units.Clear;
+   Check (Unit_Copy.Count = 3 and Units.Is_Empty, "local Unit Clear");
+   Units.Load;
+   Check (Units.Count = 3, "Clear does not delete Units");
    IMO.Application.Shutdown;
    Put_Line ("PASS: test_list_api");
 exception

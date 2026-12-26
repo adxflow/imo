@@ -2,16 +2,19 @@ with Ada.Text_IO; use Ada.Text_IO;
 with IMO;
 with IMO.Application;
 with IMO.Types; use IMO.Types;
-with IMO.Haeuser; use IMO.Haeuser;
-with IMO.Wohnungen; use IMO.Wohnungen;
+with IMO.Properties; use IMO.Properties;
+with IMO.Buildings; use IMO.Buildings;
+with IMO.Units; use IMO.Units;
 
 procedure Test_Relationships is
-   Haus, Empty_Haus : Haus_Type;
-   Haeuser : Haus_List_Type;
-   Wohnungen : Wohnung_List_Type;
-   First, Second, Pending : Wohnung_Type;
-   Haus_Id : Id_Type;
-   Detached : Haus_Record_Type;
+
+   Root_Property : Property_Type;
+   Building, Empty_Building : Building_Type;
+   Buildings : Building_List_Type;
+   Units : Unit_List_Type;
+   First, Second, Pending : Unit_Type;
+   Building_Id : Id_Type;
+   Detached : Building_Record_Type;
 
    procedure Check (Condition : Boolean; Message : String) is
    begin
@@ -22,58 +25,61 @@ procedure Test_Relationships is
 
 begin
    IMO.Application.Initialize;
+   Root_Property.Create;
+   Root_Property.Set_Name ("Property A");
+   Root_Property.Save;
 
    -- The saved parent outlives the Ada object that created it.
    declare
-      Parent : Haus_Type;
+      Parent : Building_Type;
    begin
-      Parent.Create;
+      Parent.Create (Root_Property);
       Parent.Set_Name ("Parent");
       Parent.Save;
-      Haus_Id := Parent.Get_Id;
+      Building_Id := Parent.Get_Id;
       First.Create (Parent);
       First.Set_Name ("First");
-      First.Set_Flaeche (35.00);
+      First.Set_Area (35.00);
    end;
    First.Save;
-   Haus.Open (Haus_Id);
-   Second.Create (Haus);
+   Building.Open (Building_Id);
+   Second.Create (Building);
    Second.Set_Name ("Second");
-   Second.Set_Flaeche (45.00);
+   Second.Set_Area (45.00);
    Second.Save;
-   Pending.Create (Haus);
+   Pending.Create (Building);
    Pending.Set_Name ("Pending");
-   Pending.Set_Flaeche (20.00);
+   Pending.Set_Area (20.00);
 
-   Haeuser.Load;
-   Detached := Haeuser.First_Element;
-   Wohnungen.Load (Detached);
-   Check (Wohnungen.Count = 2, "saved children via detached parent record");
-   Empty_Haus.Create;
-   Empty_Haus.Set_Name ("No children");
-   Empty_Haus.Save;
+   Buildings.Load;
+   Detached := Buildings.First_Element;
+   Units.Load (Detached);
+   Check (Units.Count = 2, "saved children via detached parent record");
+   Empty_Building.Create (Root_Property);
+   Empty_Building.Set_Name ("No children");
+   Empty_Building.Save;
 
    begin
-      Haus.Delete;
+      Building.Delete;
       raise Program_Error with "parent with two children deleted";
    exception
       when IMO.Data_Error => null;
    end;
    First.Delete;
    begin
-      Haus.Delete;
+      Building.Delete;
       raise Program_Error with "parent with one remaining child deleted";
    exception
       when IMO.Data_Error => null;
    end;
-   Wohnungen.Load (Haus);
-   Check (Wohnungen.Count = 1 and Haus.Get_Id = Haus_Id,
+   Units.Load (Building);
+   Check (Units.Count = 1 and Building.Get_Id = Building_Id,
           "failed parent deletion preserves remaining child");
 
    Second.Delete;
-   Haus.Delete;
-   Wohnungen.Load (Empty_Haus);
-   Check (Wohnungen.Is_Empty, "empty parent filter");
+   Building.Delete;
+   Units.Load (Empty_Building);
+   Check (Units.Is_Empty, "empty parent filter");
 
    begin
       Pending.Save;
@@ -85,23 +91,23 @@ begin
 
    -- Keep a nonempty snapshot when a detached deleted parent is rejected.
    declare
-      Item : Wohnung_Type;
+      Item : Unit_Type;
    begin
-      Item.Create (Empty_Haus);
+      Item.Create (Empty_Building);
       Item.Set_Name ("Other child");
-      Item.Set_Flaeche (25.00);
+      Item.Set_Area (25.00);
       Item.Save;
    end;
-   Wohnungen.Load;
-   Check (Wohnungen.Count = 1, "other child exists");
+   Units.Load;
+   Check (Units.Count = 1, "other child exists");
    begin
-      Wohnungen.Load (Detached);
+      Units.Load (Detached);
       raise Program_Error with "deleted parent record accepted";
    exception
       when IMO.Not_Found => null;
    end;
-   Check (Wohnungen.Count = 1 and then
-          Wohnungen.First_Element.Get_Haus_Id = Empty_Haus.Get_Id,
+   Check (Units.Count = 1 and then
+          Units.First_Element.Get_Building_Id = Empty_Building.Get_Id,
           "failed relationship filter preserves prior snapshot");
    IMO.Application.Shutdown;
    Put_Line ("PASS: test_relationships");

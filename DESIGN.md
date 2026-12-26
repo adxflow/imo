@@ -56,8 +56,9 @@ imo/
 │   ├── model/
 │   │   ├── imo-model.ads
 │   │   ├── imo-model-types.ads
-│   │   ├── imo-model-haeuser.ads
-│   │   └── imo-model-wohnungen.ads
+│   │   ├── imo-model-properties.ads
+│   │   ├── imo-model-buildings.ads
+│   │   └── imo-model-units.ads
 │   ├── core/
 │   │   └── imo-core.ads
 │   └── backend/
@@ -87,50 +88,43 @@ Public business packages expose the same record and identifier types through Ada
 ### Planned public packages
 
 - IMO.Application, IMO.Types
-- IMO.Haeuser, IMO.Wohnungen, IMO.Mieter, IMO.Mietvertraege
-- IMO.Mieten, IMO.Zahlungen, IMO.Rechnungen, IMO.Kosten
-- IMO.Zaehler, IMO.Zaehlerstaende, IMO.Verbrauch, IMO.Abrechnungen
+- IMO.Properties, IMO.Buildings, IMO.Units, IMO.Tenants, IMO.Leases
+- IMO.Rents, IMO.Payments, IMO.Invoices, IMO.Expenses
+- IMO.Meters, IMO.Meter_Readings, IMO.Consumption, IMO.Service_Charge_Statements
 
-Names and individual operations are provisional until their requirements are established. Use German business terms with consistent English operation names; Ada source identifiers should use ASCII spelling. User-facing text supports UTF-8.
+Names and individual operations are provisional until their requirements are established. Use English business terms and consistent English operation names; Ada source identifiers should use ASCII spelling. German labels belong in the optional frontend. User-facing text supports UTF-8.
 
 ## 4. Public — Simplicity
 
 Design the public usage first. Keep specifications authoritative and hide internal representations in private types. A typical application should read naturally, like NAT.
 
-Illustrative API (design sketch, not implemented):
+Initial three-level Public API:
 
 ```ada
 with IMO.Application;
-with IMO.Haeuser;
-with IMO.Wohnungen;
-with IMO.Mieter;
-with IMO.Mietvertraege;
+with IMO.Properties; use IMO.Properties;
+with IMO.Buildings; use IMO.Buildings;
+with IMO.Units; use IMO.Units;
 
 procedure Example is
-   Haus     : IMO.Haeuser.Haus_Type;
-   Wohnung  : IMO.Wohnungen.Wohnung_Type;
-   Mieter   : IMO.Mieter.Mieter_Type;
-   Vertrag  : IMO.Mietvertraege.Mietvertrag_Type;
+   Property : Property_Type;
+   Building : Building_Type;
+   Unit     : Unit_Type;
 begin
    IMO.Application.Initialize;
 
-   Haus.Create;
-   Haus.Set_Name ("Musterhaus");
-   Haus.Save;
+   Property.Create;
+   Property.Set_Name ("Sonnenhof");
+   Property.Save;
 
-   Wohnung.Create (Haus);
-   Wohnung.Set_Name ("Wohnung 1");
-   Wohnung.Set_Flaeche (85.50);
-   Wohnung.Save;
+   Building.Create (Property);
+   Building.Set_Name ("Building A");
+   Building.Save;
 
-   Mieter.Create;
-   Mieter.Set_Name ("Max Mustermann");
-   Mieter.Save;
-
-   Vertrag.Create (Wohnung, Mieter);
-   Vertrag.Set_Kaltmiete (650.00);
-   Vertrag.Set_Nebenkosten (150.00);
-   Vertrag.Save;
+   Unit.Create (Building);
+   Unit.Set_Name ("Unit 1");
+   Unit.Set_Area (85.50);
+   Unit.Save;
 
    IMO.Application.Shutdown;
 end Example;
@@ -163,9 +157,10 @@ Use a distinct object type for a collection of each relevant business entity, in
 
 | Package | Object | Record | List |
 | --- | --- | --- | --- |
-| IMO.Haeuser | Haus_Type | Haus_Record_Type | Haus_List_Type |
-| IMO.Wohnungen | Wohnung_Type | Wohnung_Record_Type | Wohnung_List_Type |
-| IMO.Mieter | Mieter_Type | Mieter_Record_Type | Mieter_List_Type |
+| IMO.Properties | Property_Type | Property_Record_Type | Property_List_Type |
+| IMO.Buildings | Building_Type | Building_Record_Type | Building_List_Type |
+| IMO.Units | Unit_Type | Unit_Record_Type | Unit_List_Type |
+| IMO.Tenants (planned) | Tenant_Type | Tenant_Record_Type | Tenant_List_Type |
 | WAWI.Artikel | Artikel_Type | Artikel_Record_Type | Artikel_List_Type |
 | WAWI.Kunden | Kunde_Type | Kunde_Record_Type | Kunde_List_Type |
 
@@ -178,33 +173,33 @@ Standard list operations:
 | Count | Return the number of elements |
 | Is_Empty | Return whether Count is zero |
 
-A newly declared list is empty. Load retrieves data through the application context and the typed backend contract. A failed Load must not expose a partially loaded list. Support typed filters where justified, for example Wohnung_List.Load (Haus) for the apartments belonging to a saved house, alongside an unfiltered Load for all apartments. The list is a snapshot, not a live synchronization mechanism.
+A newly declared list is empty. Load retrieves data through the application context and the typed backend contract. A failed Load must not expose a partially loaded list. Support typed filters where justified, for example Building_List.Load (Property) and Unit_List.Load (Building) for children of a saved parent, alongside an unfiltered Load for all records. The list is a snapshot, not a live synchronization mechanism.
 
 Support native Ada element iteration through `for ... of`. The reference usage is:
 
 ```ada
 with Ada.Text_IO; use Ada.Text_IO;
 with IMO.Application;
-with IMO.Haeuser; use IMO.Haeuser;
+with IMO.Buildings; use IMO.Buildings;
 
 procedure Main is
-   Haus_List : Haus_List_Type;
+   Building_List : Building_List_Type;
 begin
    IMO.Application.Initialize;
 
-   Haus_List.Load;
+   Building_List.Load;
 
-   for Haus of Haus_List loop
-      Put_Line (Haus.Get_Name);
-      Put_Line (Haus.Get_Strasse);
-      Put_Line (Haus.Get_Ort);
+   for Building of Building_List loop
+      Put_Line (Building.Get_Name);
+      Put_Line (Building.Get_Street);
+      Put_Line (Building.Get_City);
    end loop;
 
    IMO.Application.Shutdown;
 end Main;
 ```
 
-List elements are independent, copyable record values (e.g. Haus_Record_Type) with familiar Get_* operations and an identity (Get_Id). Record fields are public; changing a detached record or a list element changes that local snapshot only and never writes to the application. A record owns its snapshot data, has no session or active storage reference, and its getters require no initialized application. A record is not a live entity handle. Use a separate editable object opened by identity to make and save changes. Required relationship-based queries must accept the appropriate typed identity or record, with Core validation of the current target entity and store. A detached record alone does not establish that its identity is valid in a different store. For example, when iterating over Haus_List, the client can load Wohnung_List for the current Haus without first constructing an editable house.
+List elements are independent, copyable record values (e.g. Building_Record_Type) with familiar Get_* operations and an identity (Get_Id). Record fields are public; changing a detached record or a list element changes that local snapshot only and never writes to the application. A record owns its snapshot data, has no session or active storage reference, and its getters require no initialized application. A record is not a live entity handle. Use a separate editable object opened by identity to make and save changes. Required relationship-based queries must accept the appropriate typed identity or record, with Core validation of the current target entity and store. A detached record alone does not establish that its identity is valid in a different store. For example, when iterating over Property_List or Building_List, the client can load the child list using the current detached parent record without first constructing an editable parent.
 
 Instantiate Ada.Containers.Vectors once per record type in Model. Derive the corresponding list type directly from its vector type, using a null record extension. Inherit Clear, Is_Empty and native Ada iteration; implement Load and Count only (plus typed filter overloads where needed). The inherited vector operations are intentionally available, but operate only on detached record snapshots. Do not require manual indices or cursor manipulation for ordinary use. Do not implement custom cursors, list revisions, iterators or a generic public collection framework.
 
@@ -224,13 +219,13 @@ package IMO.Application is
 end IMO.Application;
 ```
 
-The initial house and apartment implementation provides this API. Initialize selects Memory by default; Shutdown ends the session and releases application-owned resources. There is no implicit initialization during entity operations. Business operations requiring an application context must reject calls before initialization and after shutdown. The implementation rejects repeated initialization, makes Shutdown idempotent and invalidates earlier editable entity handles across sessions for storage access. It checks the owning task on storage operations; concurrent calls are not supported. Explicit transactions remain future work.
+The initial Property, Building and Unit implementation provides this API. Initialize selects Memory by default; Shutdown ends the session and releases application-owned resources. There is no implicit initialization during entity operations. Business operations requiring an application context must reject calls before initialization and after shutdown. The implementation rejects repeated initialization, makes Shutdown idempotent and invalidates earlier editable entity handles across sessions for storage access. It checks the owning task on storage operations; concurrent calls are not supported. Explicit transactions remain future work.
 
 Initially support one active context per process. Keep context ownership and storage access encapsulated so a distinct internal Application_Type or multiple contexts can be introduced if justified; do not promise a multi-instance public API or add a general context manager prematurely. Concrete backend selection belongs at the composition boundary. The owner-task policy applies to the default context.
 
 ### Business object identity and lifetime
 
-Each saved entity has an identity scoped to its relevant entity type and store. An entity and its Ada reference are separate concepts. Use tagged limited private types for stateful handles where identity, ownership and non-copyability are meaningful. Use ordinary value types for amounts, dates and addresses where appropriate. Use the common identifier type IMO.Model.Types.Id_Type (publicly available as IMO.Types.Id_Type) for all business IDs, with a value of zero (No_Id) reserved for an unassigned identity. Each business package may expose a descriptive subtype, for example subtype Haus_Id_Type is Types.Id_Type. These subtypes share the same Ada type and do not provide compile-time separation between different entity IDs; typed business objects, entity-specific operations and Core validation enforce relationship correctness. A universal ID type does not imply globally unique numeric IDs across entity types or stores. Do not use a physical database row position, memory address or GUI selection as business identity.
+Each saved entity has an identity scoped to its relevant entity type and store. An entity and its Ada reference are separate concepts. Use tagged limited private types for stateful handles where identity, ownership and non-copyability are meaningful. Use ordinary value types for amounts, dates and addresses where appropriate. Use the common identifier type IMO.Model.Types.Id_Type (publicly available as IMO.Types.Id_Type) for all business IDs, with a value of zero (No_Id) reserved for an unassigned identity. Each business package may expose a descriptive subtype, for example subtype Building_Id_Type is Types.Id_Type. These subtypes share the same Ada type and do not provide compile-time separation between different entity IDs; typed business objects, entity-specific operations and Core validation enforce relationship correctness. A universal ID type does not imply globally unique numeric IDs across entity types or stores. Do not use a physical database row position, memory address or GUI selection as business identity.
 
 Use the following minimal internal state model:
 
@@ -260,27 +255,30 @@ The application owns the business context, not a GUI-style destruction tree.
 
 ```text
 Application
-├── Haus
-│   └── Wohnung
-├── Mieter
-├── Mietvertrag ── refers to Wohnung and Mieter
-├── Miete       ── refers to Mietvertrag
-├── Zahlung     ── allocated to receivables
-├── Rechnung / Kosten
-└── Zaehler / Zaehlerstand / Abrechnung
+├── Property
+│   └── Building
+│       └── Unit
+├── Tenant
+├── Lease       ── refers to Unit and Tenant
+├── Rent        ── refers to Lease
+├── Payment     ── allocated to receivables
+├── Invoice / Expense
+└── Meter / Meter Reading / Service Charge Statement
 ```
 
-A Wohnung belongs to a Haus; a Mieter is independent of any specific Wohnung. A Mietvertrag connects parties and rented units and preserves their relevant history. Express mandatory relationships through typed parameters on Create, not optional generic setters for foreign keys. For example, Wohnung.Create (Haus) is required; a parameterless Wohnung.Create is not part of the intended API.
+A Property is an economic/administrative management object (Liegenschaft), not necessarily one cadastral parcel. A Property can be undeveloped or contain multiple Buildings. Every Building belongs to exactly one Property; every Unit belongs to exactly one Building. A Building can have zero or more Units. Unit covers apartments, commercial spaces and other managed usage units. Tenant and Lease are planned separate concepts; a Tenant is independent of any specific Unit.
+
+Express mandatory relationships through typed parameters on Create:
 
 ```ada
-procedure Create
-  (Item : in out Wohnung_Type;
-   Haus : IMO.Haeuser.Haus_Type);
+Property.Create;
+Building.Create (Property);
+Unit.Create (Building);
 ```
 
-The Ada type system enforces the presence and type of the parent argument; Core must additionally verify that the referenced entity is saved, valid and in the active context. Revalidate required relationships when saving. Store typed business identities internally, rather than retaining a dependency on the lifetime of the parent Ada object. A child's lifetime is not tied to the scope of its parent's reference.
+There are no parameterless Building.Create or Unit.Create operations. Store Property_Id on Building and Building_Id on Unit. Parent identities have no public setter. Core validates saved parent identity and active context at Create and Save, and rejects changing a stored record's parent. A Property containing saved Buildings cannot be deleted; a Building containing saved Units cannot be deleted. No implicit cascade is performed. A pending unsaved child does not prevent parent deletion, but must be rejected when later saved.
 
-Examples include Mietvertrag.Create (Wohnung, Mieter), Miete.Create (Mietvertrag) and Zaehlerstand.Create (Zaehler). Other relationships, including building-level meters and cost allocation, must be specified when implemented. Model business relationships with typed references, not forced inheritance or unconditional ownership cascades.
+The Ada type system enforces the presence and type of the parent argument; Core additionally verifies saved identity. The child's lifetime is not tied to the scope of its parent's reference. Future relationships (e.g. Lease.Create (Unit, Tenant), Meter_Reading.Create (Meter)) require their own design review. Model relationships through typed references, not forced inheritance.
 
 ### Business rules and calculations
 
@@ -305,7 +303,7 @@ Define a small, strongly typed, application-owned storage contract in IMO.Backen
 
 A backend stores and retrieves the same typed Model record values and provides the storage-level atomicity required by the contract. Each entity has a single Save operation that inserts when Id equals No_Id and otherwise updates an existing record. Core performs validation before dispatching Save. The backend does not decide business policy. Prefer typed operations over arbitrary table names, field names, SQL strings or untyped payloads. Use the independent Model record and vector declarations directly in the contract; never depend on public editable handle internals, Core services or concrete backends. No circular package dependencies.
 
-Use four uniform storage operations per entity: `Save_<Entity>`, `Get_<Entity>`, `Delete_<Entity>` and `Get_<Entity>_List`. Each list operation returns an unfiltered snapshot. Core validates relationship-based filters and selects matching records from the full snapshot, for example Get_Wohnung_List_From_Haus_Id. No_Id is an unassigned identity, not a list-filter sentinel. Keep filtered storage queries out of the initial backend contract; only extend it if demonstrated performance requirements justify a design review.
+Use four uniform storage operations per entity: `Save_<Entity>`, `Get_<Entity>`, `Delete_<Entity>` and `Get_<Entity>_List`. Each list operation returns an unfiltered snapshot. Core validates relationship-based filters and selects matching records from the full snapshot, for example Get_Building_List_From_Property_Id and Get_Unit_List_From_Building_Id. No_Id is an unassigned identity, not a list-filter sentinel. Keep filtered storage queries out of the initial backend contract; only extend it if demonstrated performance requirements justify a design review.
 
 Only the application composition/configuration boundary and backend extensions may need to know a concrete implementation. Ordinary clients should be able to use IMO.Application.Initialize with Memory or explicitly configure another backend at initialization without changing business operations. Runtime backend selection at initialization is the intended direction, unlike NAT's build-selected native driver. Changing backend on a live application is not promised.
 
@@ -328,10 +326,10 @@ IMO and WAWI should share conventions, not a dependency on each other.
 | IMO | WAWI |
 | --- | --- |
 | IMO.Application | WAWI.Application |
-| IMO.Haeuser | WAWI.Artikel |
-| IMO.Mietvertraege | WAWI.Auftraege |
+| IMO.Buildings | WAWI.Artikel |
+| IMO.Leases (planned) | WAWI.Auftraege (illustrative) |
 | IMO.Model.Types | WAWI.Model.Types |
-| IMO.Model.Haeuser | WAWI.Model.Artikel |
+| IMO.Model.Buildings | WAWI.Model.Artikel |
 | IMO.Core | WAWI.Core |
 | IMO.Backend.Memory | WAWI.Backend.Memory |
 
@@ -343,11 +341,13 @@ Target Ada 2012 and GNAT/GPRbuild. Prefer standard Ada and keep foreign interfac
 
 Develop executable examples using the Public API and shared backend conformance tests. Verify explicit initialization and shutdown, default Memory behavior, state transitions, identity and reference lifetimes, stale handles across application sessions, invalid relationships, save/delete semantics, empty and filtered lists, reload/clear behavior, detached record and list readability, native container iteration and local list edits, native element iteration, exact calculations, transactions, rollback and error paths. Run relevant tests with assertions enabled and disabled. A build alone is not evidence of correctness.
 
-Develop in small vertical increments: application foundation and Memory; houses and apartments; tenants and leases; rent and payments; costs and invoices; meters and consumption; billing; persistent storage; optional frontends. Build the first useful business slice before generalizing the storage contract. Introduce each abstraction only when it has a concrete purpose.
+Develop in small vertical increments: application foundation and Memory; properties, buildings and units; tenants and leases; rent and payments; costs and invoices; meters and consumption; billing; persistent storage; optional frontends. Build the first useful business slice before generalizing the storage contract. Introduce each abstraction only when it has a concrete purpose.
 
 Before 1.0, refine the API deliberately. After 1.0, preserve documented source compatibility where practical. Update this document and tests when architectural decisions change.
 
-This design is the architecture baseline, not an inventory of implemented features. The minimal house and apartment implementation uses monotonic Memory identifiers, three-state editable objects, one shared Model data record per entity and standard Ada vectors. There are no custom cursors, iterator implementations, list revisions, or list sessions. Copied records and loaded lists remain readable after Shutdown and subsequent Initialize. The application session protects editable handles at storage and identity boundaries; local values remain independently accessible. The initial Core validates a nonblank house name on Save. Wohnung creation requires a saved Haus in the active context; Save revalidates the parent and requires a nonblank name and a positive decimal fixed-point area in square metres (Flaeche_Type, delta 0.01). A stored Wohnung cannot be reassigned to another Haus in this slice. Haus deletion is rejected while any saved Wohnung belongs to it; no implicit cascade is performed. Pending unsaved Wohnung objects do not block Haus deletion, but a later Save must reject their missing parent. Wohnung_List.Load accepts either a saved Haus_Type or a detached Haus_Record_Type whose identity is validated in the active store; without a filter it loads all Wohnungen. Other business schemas, transaction protocols, persistent storage and concurrent access remain to be designed. The developer verified the Memory-backed baseline at commit `e85982f` on Linux: all three tests passed with assertions enabled and disabled, and both examples ran successfully. Subsequent code changes require renewed verification.
+This design is the architecture baseline, not an inventory of implemented features. The initial Property, Building and Unit implementation uses monotonic Memory identifiers, three-state editable objects, one shared Model data record per entity and standard Ada vectors. Property contains a name; Building contains its Property_Id, name and address; Unit contains its Building_Id, name and positive decimal fixed-point area in square metres (Area_Type, delta 0.01). Core validates nonblank names, required parents and restricted deletion at both relationship levels. Filtered lists accept a saved editable parent or a detached parent record validated in the active store. Copies of records and lists remain readable between sessions; editable handles are session-checked. No external storage, transaction API, concurrent access or further business modules are implemented.
+
+The developer verified the previous two-entity baseline at commit `673b9fe` on Linux: all eight tests passed with assertions enabled and disabled, with no compiler warnings. The English three-level API deliberately replaces the initial German API before a stable release; there are no compatibility aliases. The new hierarchy requires fresh compilation and testing.
 
 ## 10. Design review question
 

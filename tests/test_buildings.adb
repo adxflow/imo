@@ -3,15 +3,18 @@ with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO;
 with IMO.Application;
 with IMO.Types;
-with IMO.Haeuser; use IMO.Haeuser;
-with IMO.Model.Haeuser;
+with IMO.Properties; use IMO.Properties;
+with IMO.Buildings; use IMO.Buildings;
+with IMO.Model.Buildings;
 with IMO.Model.Types;
 
-procedure Test_Haeuser is
-   use type Haus_Id_Type;
-   Item, Other, Stale : Haus_Type;
-   List : Haus_List_Type;
-   Snapshot : Haus_Record_Type;
+procedure Test_Buildings is
+
+   Root_Property : Property_Type;
+   use type Building_Id_Type;
+   Item, Other, Stale : Building_Type;
+   List : Building_List_Type;
+   Snapshot : Building_Record_Type;
    Id : IMO.Types.Id_Type;
    N : Natural := 0;
 
@@ -27,13 +30,16 @@ begin
    Check (List.Is_Empty, "empty list");
 
    begin
-      Item.Create;
+      Item.Create (Root_Property);
       raise Program_Error with "Create before Initialize accepted";
    exception
       when IMO.State_Error => null;
    end;
 
    IMO.Application.Initialize;
+   Root_Property.Create;
+   Root_Property.Set_Name ("Property A");
+   Root_Property.Save;
 
    begin
       IMO.Application.Initialize;
@@ -42,7 +48,7 @@ begin
       when IMO.State_Error => null;
    end;
 
-   Item.Create;
+   Item.Create (Root_Property);
    Check (Item.Get_Id = IMO.Types.No_Id, "new object has no identity");
    List.Load;
    Check (List.Is_Empty, "Create must not insert");
@@ -54,89 +60,93 @@ begin
       when IMO.Data_Error => null;
    end;
 
-   Item.Set_Name ("Haus A");
-   Item.Set_Strasse ("Testweg 1");
+   Item.Set_Name ("Building A");
+   Item.Set_Street ("Testweg 1");
    Item.Save;
    Id := Item.Get_Id;
    Check (Id /= IMO.Types.No_Id, "identity assigned");
 
    List.Load;
-   Check (List.Count = 1, "one saved Haus");
-   for Haus of List loop
+   Check (List.Count = 1, "one saved Building");
+   for Building of List loop
       N := N + 1;
-      Check (Haus.Get_Id = Id, "list identity");
-      Check (Haus.Get_Name = "Haus A", "list name");
-      Snapshot := Haus;
+      Check (Building.Get_Id = Id, "list identity");
+      Check (Building.Get_Name = "Building A", "list name");
+      Snapshot := Building;
    end loop;
    Check (N = 1, "iteration count");
 
    declare
       Model_Id : constant IMO.Model.Types.Id_Type := Id;
-      Model_Record : constant IMO.Model.Haeuser.Haus_Record_Type := Snapshot;
-      Public_Record : constant Haus_Record_Type := Model_Record;
-      Model_List : constant IMO.Model.Haeuser.Haus_Vectors.Vector :=
-        Haus_Vectors.Vector (List);
+      Model_Record : constant IMO.Model.Buildings.Building_Record_Type := Snapshot;
+      Public_Record : constant Building_Record_Type := Model_Record;
+      Model_List : constant IMO.Model.Buildings.Building_Vectors.Vector :=
+        Building_Vectors.Vector (List);
    begin
       Check (Model_Record.Get_Id = Model_Id, "shared identity type");
-      Check (Get_Name (Public_Record) = "Haus A", "public record getter");
+      Check (Get_Name (Public_Record) = "Building A", "public record getter");
       Check (Public_Record = Snapshot, "public record equality");
       Check (Model_List.First_Element.Get_Id = Id, "shared vector type");
    end;
 
    declare
-      Copy : Haus_Record_Type := Snapshot;
+      Copy : Building_Record_Type := Snapshot;
    begin
-      Check (Copy = Snapshot, "identical Haus records");
+      Check (Copy = Snapshot, "identical Building records");
 
       Copy.Name := To_Unbounded_String ("Other name");
-      Check (Copy.Get_Id = Snapshot.Get_Id, "same Haus identity");
-      Check (not (Copy = Snapshot), "different Haus name");
+      Check (Copy.Get_Id = Snapshot.Get_Id, "same Building identity");
+      Check (not (Copy = Snapshot), "different Building name");
 
       Copy := Snapshot;
-      Copy.Strasse := To_Unbounded_String ("Other street");
-      Check (not (Copy = Snapshot), "different Haus street");
+      Copy.Street := To_Unbounded_String ("Other street");
+      Check (not (Copy = Snapshot), "different Building street");
 
       Copy := Snapshot;
-      Copy.PLZ := To_Unbounded_String ("79199");
-      Check (not (Copy = Snapshot), "different Haus postal code");
+      Copy.Postal_Code := To_Unbounded_String ("79199");
+      Check (not (Copy = Snapshot), "different Building postal code");
 
       Copy := Snapshot;
-      Copy.Ort := To_Unbounded_String ("Kirchzarten");
-      Check (not (Copy = Snapshot), "different Haus city");
+      Copy.City := To_Unbounded_String ("Kirchzarten");
+      Check (not (Copy = Snapshot), "different Building city");
+
+      Copy := Snapshot;
+      Copy.Property_Id := IMO.Types.No_Id;
+      Check (not (Copy = Snapshot), "different Building parent");
 
       Copy := Snapshot;
       Copy.Id := Id + 1;
-      Check (not (Copy = Snapshot), "different Haus identity");
+      Check (not (Copy = Snapshot), "different Building identity");
 
       Copy := Snapshot;
-      Check (Copy = Snapshot, "restored Haus record equality");
+      Check (Copy = Snapshot, "restored Building record equality");
    end;
 
    Other.Open (Id);
-   Other.Set_Name ("Haus B");
+   Other.Set_Name ("Building B");
    Other.Save;
 
-   for Haus of List loop
-      Check (Haus.Get_Name = "Haus A", "snapshot unchanged");
+   for Building of List loop
+      Check (Building.Get_Name = "Building A", "snapshot unchanged");
    end loop;
 
    List.Load;
-   for Haus of List loop
-      Check (Haus.Get_Name = "Haus B", "updated snapshot");
-      Check (Haus.Get_Id = Snapshot.Get_Id, "updated Haus retains identity");
-      Check (not (Haus = Snapshot), "updated Haus differs from old snapshot");
+   for Building of List loop
+      Check (Building.Get_Name = "Building B", "updated snapshot");
+      Check (Building.Get_Id = Snapshot.Get_Id, "updated Building retains identity");
+      Check (not (Building = Snapshot), "updated Building differs from old snapshot");
    end loop;
 
    List.Clear;
    Check (List.Is_Empty and List.Count = 0, "Clear list");
-   Check (Snapshot.Get_Name = "Haus A", "record survives Clear and Load");
+   Check (Snapshot.Get_Name = "Building A", "record survives Clear and Load");
    List.Append (Snapshot);
    Check (List.Count = 1, "standard vector operation");
    List.Clear;
    List.Load;
    Check (List.Count = 1, "local list changes did not change storage");
-   for Haus of List loop
-      Check (Haus.Get_Name = "Haus B", "local append did not overwrite saved house");
+   for Building of List loop
+      Check (Building.Get_Name = "Building B", "local append did not overwrite saved house");
    end loop;
 
    Other.Delete;
@@ -149,15 +159,15 @@ begin
       when IMO.Not_Found => null;
    end;
 
-   Stale.Create;
+   Stale.Create (Root_Property);
    Stale.Set_Name ("Stale");
    Stale.Save;
    List.Load;
    IMO.Application.Shutdown;
-   Check (Snapshot.Get_Id = Id and Snapshot.Get_Name = "Haus A",
+   Check (Snapshot.Get_Id = Id and Snapshot.Get_Name = "Building A",
           "record survives Shutdown");
    IMO.Application.Initialize;
-   Check (Snapshot.Get_Strasse = "Testweg 1", "record survives new session");
+   Check (Snapshot.Get_Street = "Testweg 1", "record survives new session");
 
    begin
       Stale.Save;
@@ -167,17 +177,17 @@ begin
    end;
 
    Check (List.Count = 1, "detached list survives new session");
-   for Haus of List loop
-      Check (Haus.Get_Name = "Stale", "detached list content");
+   for Building of List loop
+      Check (Building.Get_Name = "Stale", "detached list content");
    end loop;
 
    List.Load;
    Check (List.Is_Empty, "new Memory session");
    IMO.Application.Shutdown;
    IMO.Application.Shutdown;
-   Put_Line ("PASS: test_haeuser");
+   Put_Line ("PASS: test_buildings");
 exception
    when others =>
       IMO.Application.Shutdown;
       raise;
-end Test_Haeuser;
+end Test_Buildings;

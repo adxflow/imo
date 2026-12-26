@@ -30,33 +30,47 @@ Public, Core, Backend
       Model
 ```
 
-Model defines the shared data structures in IMO.Model.Types, IMO.Model.Haeuser and IMO.Model.Wohnungen. Core and Backend depend directly on Model; Public aliases its types and vector packages, keeping existing application code unchanged. Model needs no application initialization.
+Model defines the shared data structures in IMO.Model.Types, IMO.Model.Properties, IMO.Model.Buildings and IMO.Model.Units. Core and Backend depend directly on Model; Public aliases its types and vector packages, sharing one canonical record per entity. Model needs no application initialization.
 
 IMO is the application, not its GUI or database. The intended default configuration uses Memory storage and standard Ada only. SQLite and a NAT-based GUI can be added independently.
+
+## Business hierarchy
+
+```text
+Property (Liegenschaft / Verwaltungsobjekt)
+└── Building (Gebäude)
+    └── Unit (Nutzungseinheit)
+```
+
+A Property is the economic management object and may have zero or more Buildings; each Building has exactly one Property. A Building may have zero or more Units; each Unit has exactly one Building. The source API uses English business names; German presentation labels can be provided by a frontend.
 
 ## Public API
 
 Application: Initialize, Is_Initialized, Shutdown.
 
-All business identifiers use IMO.Types.Id_Type (a public alias of IMO.Model.Types.Id_Type), with descriptive entity-specific subtypes such as Haus_Id_Type and a common No_Id sentinel.
+All business identifiers use IMO.Types.Id_Type (a public alias of IMO.Model.Types.Id_Type), with descriptive entity-specific subtypes such as Building_Id_Type and a common No_Id sentinel.
 
 ### Object API
 
 Create, Open, Save, Delete, Get_* and Set_*.
 
-Object API example (houses and apartments):
+Object API example:
 
 ```ada
 IMO.Application.Initialize;
 
-Haus.Create;
-Haus.Set_Name ("Musterhaus");
-Haus.Save;
+Property.Create;
+Property.Set_Name ("Sonnenhof");
+Property.Save;
 
-Wohnung.Create (Haus);
-Wohnung.Set_Name ("Wohnung 1");
-Wohnung.Set_Flaeche (85.50);
-Wohnung.Save;
+Building.Create (Property);
+Building.Set_Name ("Building A");
+Building.Save;
+
+Unit.Create (Building);
+Unit.Set_Name ("Unit 1");
+Unit.Set_Area (85.50);
+Unit.Save;
 
 IMO.Application.Shutdown;
 ```
@@ -65,35 +79,35 @@ The application exposes an explicitly initialized default Memory context. Busine
 
 ### List API
 
-Load, Clear, Count, Is_Empty and native Ada element iteration. Each applicable public business package provides an editable object, a subtype of its shared Model record and a list derived from the Model's standard Ada vector, for example Haus_Type, Haus_Record_Type and Haus_List_Type.
+Load, Clear, Count, Is_Empty and native Ada element iteration. Each applicable public business package provides an editable object, a subtype of its shared Model record and a list derived from the Model's standard Ada vector, for example Building_Type, Building_Record_Type and Building_List_Type.
 
 ```ada
 with Ada.Text_IO; use Ada.Text_IO;
 with IMO.Application;
-with IMO.Haeuser; use IMO.Haeuser;
+with IMO.Buildings; use IMO.Buildings;
 
 procedure Main is
-   Haus_List : Haus_List_Type;
+   Building_List : Building_List_Type;
 begin
    IMO.Application.Initialize;
 
-   Haus_List.Load;
+   Building_List.Load;
 
-   for Haus of Haus_List loop
-      Put_Line (Haus.Get_Name);
-      Put_Line (Haus.Get_Strasse);
-      Put_Line (Haus.Get_Ort);
+   for Building of Building_List loop
+      Put_Line (Building.Get_Name);
+      Put_Line (Building.Get_Street);
+      Put_Line (Building.Get_City);
    end loop;
 
    IMO.Application.Shutdown;
 end Main;
 ```
 
-Lists contain independent record snapshots using standard Ada vectors. Load replaces their contents; Clear and inherited vector operations never alter saved entities. Lists and extracted records remain readable after Application.Shutdown. Public record fields can be edited locally, but only the explicit Object API Save persists business changes. No custom iterator, cursor, revision or list-session mechanism is needed. Lists are implemented in IMO.Haeuser and IMO.Wohnungen. Wohnung_List.Load (Haus) filters by a saved house or a detached Haus_Record_Type; an unfiltered Load returns all apartments. The backend returns complete lists via Get_Haus_List and Get_Wohnung_List; Core performs house-based filtering. A Wohnung requires a saved Haus, a nonblank name and a positive area in square metres. A Haus containing saved Wohnungen cannot be deleted.
+Lists contain independent record snapshots using standard Ada vectors. Load replaces their contents; Clear and inherited vector operations never alter saved entities. Lists and extracted records remain readable after Application.Shutdown. Public record fields can be edited locally, but only the explicit Object API Save persists business changes. No custom iterator, cursor, revision or list-session mechanism is needed. Property_List.Load, Building_List.Load and Unit_List.Load return all corresponding entities. Building_List.Load (Property) and Unit_List.Load (Building) filter by a saved editable parent or a detached parent record. Core validates and filters the backend's complete lists. All entities require a nonblank name; Units require a positive area in square metres. Buildings and Units require saved parents. Parent deletion is rejected while saved children exist; parent reassignment is not supported.
 
 ## Planned capabilities
 
-- Properties and rental units
+- Properties, buildings and usage units (initial implementation)
 - Tenants and rental agreements
 - Rent and payments
 - Invoices and costs
@@ -103,7 +117,7 @@ Lists contain independent record snapshots using standard Ada vectors. Load repl
 
 ## Project status
 
-Minimal Memory-backed house and apartment management slice with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Haeuser and IMO.Wohnungen provide explicit initialization, create/open/save/delete, typed getters/setters, and iterable list snapshots with house-based apartment filtering. No external database, GUI, transaction API or other business modules have been implemented.
+Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. No external database, GUI, transaction API or other business modules have been implemented.
 
 ### Build and run
 
@@ -111,8 +125,9 @@ Requires GNAT and GPRbuild:
 
 ```sh
 ./build.sh
-./bin/haus
-./bin/wohnung
+./bin/property
+./bin/building
+./bin/unit
 ```
 
 Run all tests with assertions enabled and disabled:
@@ -121,7 +136,7 @@ Run all tests with assertions enabled and disabled:
 ./tests/run.sh
 ```
 
-The test runner includes the model, entity and Public API suites: application context, object lifecycle, validation and failed writes, list snapshots and relationship integrity. The five Public API suites require no direct Model, Core or Backend access.
+The test runner includes the model, three entity and five Public API suites: application context, object lifecycle, validation and failed writes, list snapshots and relationship integrity. The five Public API suites require no direct Model, Core or Backend access.
 
 The build script uses the default Memory backend and forwards additional arguments to GPRbuild. For example, to build with assertions disabled:
 
@@ -129,7 +144,7 @@ The build script uses the default Memory backend and forwards additional argumen
 ./build.sh -XIMO_ASSERTIONS=disabled
 ```
 
-Baseline verification (2026-12-26, commit `e85982f`): the developer reported a successful GNAT/GPRbuild build on Linux, all three tests passing with assertions enabled and disabled, and both examples running successfully. The developer reported a subsequent warning-free build at commit `7522aaf`, with all three baseline tests passing again in both assertion modes. The additional Public API suites require a fresh run.
+Baseline verification (2026-12-26): the developer reported a warning-free build and all eight tests passing in both assertion modes at commit `673b9fe` (previous two-entity API). The new three-level English API and nine-test suite require a fresh build and run.
 
 Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
 

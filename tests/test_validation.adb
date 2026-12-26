@@ -2,17 +2,20 @@ with Ada.Text_IO; use Ada.Text_IO;
 with IMO;
 with IMO.Application;
 with IMO.Types; use IMO.Types;
-with IMO.Haeuser; use IMO.Haeuser;
-with IMO.Wohnungen; use IMO.Wohnungen;
+with IMO.Properties; use IMO.Properties;
+with IMO.Buildings; use IMO.Buildings;
+with IMO.Units; use IMO.Units;
 
 procedure Test_Validation is
-   Haus : Haus_Type;
-   Wohnung : Wohnung_Type;
-   Haeuser : Haus_List_Type;
-   Wohnungen : Wohnung_List_Type;
-   Haus_Id, Wohnung_Id : Id_Type;
-   Saved_Haus : Haus_Record_Type;
-   Saved_Wohnung : Wohnung_Record_Type;
+
+   Root_Property : Property_Type;
+   Building : Building_Type;
+   Unit : Unit_Type;
+   Buildings : Building_List_Type;
+   Units : Unit_List_Type;
+   Building_Id, Unit_Id : Id_Type;
+   Saved_Building : Building_Record_Type;
+   Saved_Unit : Unit_Record_Type;
 
    procedure Check (Condition : Boolean; Message : String) is
    begin
@@ -23,82 +26,85 @@ procedure Test_Validation is
 
 begin
    IMO.Application.Initialize;
-   Haus.Create;
-   Haus.Set_Name ("   ");
+   Root_Property.Create;
+   Root_Property.Set_Name ("Property A");
+   Root_Property.Save;
+   Building.Create (Root_Property);
+   Building.Set_Name ("   ");
    begin
-      Haus.Save;
-      raise Program_Error with "blank Haus name accepted";
+      Building.Save;
+      raise Program_Error with "blank Building name accepted";
    exception
       when IMO.Data_Error => null;
    end;
-   Haeuser.Load;
-   Check (Haus.Get_Id = No_Id and Haeuser.Is_Empty, "invalid draft not inserted");
-   Haus.Set_Name ("Valid Haus");
-   Haus.Save;
-   Haus_Id := Haus.Get_Id;
-   Haeuser.Load;
-   Saved_Haus := Haeuser.First_Element;
+   Buildings.Load;
+   Check (Building.Get_Id = No_Id and Buildings.Is_Empty, "invalid draft not inserted");
+   Building.Set_Name ("Valid Building");
+   Building.Save;
+   Building_Id := Building.Get_Id;
+   Buildings.Load;
+   Saved_Building := Buildings.First_Element;
 
-   Haus.Set_Name ("");
+   Building.Set_Name ("");
    begin
-      Haus.Save;
-      raise Program_Error with "invalid Haus update accepted";
+      Building.Save;
+      raise Program_Error with "invalid Building update accepted";
    exception
       when IMO.Data_Error => null;
    end;
-   Haeuser.Load;
-   Check (Haeuser.Count = 1 and then Haeuser.First_Element = Saved_Haus,
-          "failed Haus update leaves storage unchanged");
-   Check (Haus.Get_Id = Haus_Id, "failed update retains Haus identity");
-   Haus.Set_Name ("Corrected Haus");
-   Haus.Save;
+   Buildings.Load;
+   Check (Buildings.Count = 1 and then Buildings.First_Element = Saved_Building,
+          "failed Building update leaves storage unchanged");
+   Check (Building.Get_Id = Building_Id, "failed update retains Building identity");
+   Building.Set_Name ("Corrected Building");
+   Building.Save;
 
-   Wohnung.Create (Haus);
-   Wohnung.Set_Name ("   ");
-   Wohnung.Set_Flaeche (25.00);
+   Unit.Create (Building);
+   Unit.Set_Name ("   ");
+   Unit.Set_Area (25.00);
    begin
-      Wohnung.Save;
-      raise Program_Error with "blank Wohnung name accepted";
+      Unit.Save;
+      raise Program_Error with "blank Unit name accepted";
    exception
       when IMO.Data_Error => null;
    end;
-   Wohnung.Set_Name ("Valid Wohnung");
-   Wohnung.Set_Flaeche (-1.00);
+   Unit.Set_Name ("Valid Unit");
+   Unit.Set_Area (-1.00);
    begin
-      Wohnung.Save;
+      Unit.Save;
       raise Program_Error with "negative area accepted";
    exception
       when IMO.Data_Error => null;
    end;
-   Wohnungen.Load;
-   Check (Wohnung.Get_Id = No_Id and Wohnungen.Is_Empty, "invalid Wohnung not inserted");
+   Units.Load;
+   Check (Unit.Get_Id = No_Id and Units.Is_Empty, "invalid Unit not inserted");
 
-   Wohnung.Set_Flaeche (0.01);
-   Wohnung.Save;
-   Wohnung_Id := Wohnung.Get_Id;
-   Wohnungen.Load;
-   Saved_Wohnung := Wohnungen.First_Element;
-   Check (Saved_Wohnung.Get_Flaeche = 0.01, "small positive area accepted");
+   Unit.Set_Area (0.01);
+   Unit.Save;
+   Unit_Id := Unit.Get_Id;
+   Units.Load;
+   Saved_Unit := Units.First_Element;
+   Check (Saved_Unit.Get_Area = 0.01, "small positive area accepted");
 
-   Wohnung.Set_Name ("Local edit");
-   Wohnung.Set_Flaeche (0.0);
+   Unit.Set_Name ("Local edit");
+   Unit.Set_Area (0.0);
    begin
-      Wohnung.Save;
-      raise Program_Error with "invalid Wohnung update accepted";
+      Unit.Save;
+      raise Program_Error with "invalid Unit update accepted";
    exception
       when IMO.Data_Error => null;
    end;
-   Wohnungen.Load;
-   Check (Wohnungen.Count = 1 and then Wohnungen.First_Element = Saved_Wohnung,
-          "failed Wohnung update leaves storage unchanged");
-   Check (Wohnung.Get_Id = Wohnung_Id, "failed update retains Wohnung identity");
+   Units.Load;
+   Check (Units.Count = 1 and then Units.First_Element = Saved_Unit,
+          "failed Unit update leaves storage unchanged");
+   Check (Unit.Get_Id = Unit_Id, "failed update retains Unit identity");
 
-   Wohnung.Set_Flaeche (20.50);
-   Wohnung.Save;
-   Wohnungen.Load;
-   Check (Wohnung.Get_Id = Wohnung_Id and Wohnungen.Count = 1, "corrected update");
-   Check (Wohnungen.First_Element.Get_Name = "Local edit" and
-          Wohnungen.First_Element.Get_Flaeche = 20.50, "corrected data persisted");
+   Unit.Set_Area (20.50);
+   Unit.Save;
+   Units.Load;
+   Check (Unit.Get_Id = Unit_Id and Units.Count = 1, "corrected update");
+   Check (Units.First_Element.Get_Name = "Local edit" and
+          Units.First_Element.Get_Area = 20.50, "corrected data persisted");
    IMO.Application.Shutdown;
    Put_Line ("PASS: test_validation");
 exception

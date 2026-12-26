@@ -128,7 +128,7 @@ Lists contain independent plain record snapshots using standard Ada vectors. Rea
 
 ## Project status
 
-Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. Optional NAT, Web and CLI frontend entry-point stubs are provided separately; no actual GUI, HTTP server, CLI commands, external database, transaction API or other business modules have been implemented.
+Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. An optional NAT desktop frontend provides CRUD for properties, buildings and units. Web and CLI entry points remain stubs. No HTTP server, CLI commands, external database, transaction API or other business modules have been implemented.
 
 ### Build and run
 
@@ -159,20 +159,60 @@ Baseline verification (2026-12-26): the developer reported a warning-free build 
 
 Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
 
-### Optional frontend stubs
+### Optional NAT desktop frontend
 
-`src/frontend/nat`, `src/frontend/web` and `src/frontend/cli` contain independent executable entry points. Each initializes the default Memory application through IMO.Application, prints a stub message and shuts down. They do not import NAT, Core, Backend or a web framework.
+The desktop frontend in `src/frontend/nat` uses only the public NAT and IMO APIs.
+It provides German-language tabs for Liegenschaften, Gebäude and Einheiten;
+tables, explicit create/edit/delete actions, double-click editing and modal
+editor forms. Creating a child requires selecting a saved parent; an existing
+child's parent cannot be reassigned. Failed saves keep the editor open,
+and deletion requires confirmation. All business validation remains in IMO.
 
-Build and run separately from the default application and tests:
+The frontend uses the Memory backend: records are not persisted across
+application restarts. The default application and tests do not depend on NAT.
+
+Check out [NAT](https://github.com/adxflow/nat) next to the IMO repository
+(or set `NAT_DIR` to an absolute path to the checkout). The implementation
+uses the NAT public API at commit `e43bd34`, including tabs, tables,
+selectors, styles and custom dialogs.
+
+Build using GTK 3 (requires GNAT, GPRbuild, pkg-config and GTK 3 development libraries):
+
+```sh
+./src/frontend/nat/build.sh
+./bin/imo_nat
+```
+
+For wxWidgets (requires wx-config and wxWidgets development libraries):
+
+```sh
+./src/frontend/nat/build.sh wxwidgets
+./bin/imo_nat
+```
+
+The mock backend can be used to compile without native GUI libraries:
+
+```sh
+./src/frontend/nat/build.sh mock
+```
+
+Manual desktop smoke test: create a property, create a building using that
+property, create a unit using that building, edit each record, verify a
+blank name and invalid area are rejected, cancel an edit, reject deleting
+a parent with saved children, then delete the unit, building and property.
+Confirm restarting the application starts with empty Memory storage.
+
+### Optional Web and CLI stubs
+
+`src/frontend/web` and `src/frontend/cli` contain independent entry points.
+They initialize the default Memory application, print a stub message and
+shut down. They require no NAT or web framework.
 
 ```sh
 ./src/frontend/build.sh
-./bin/imo_nat
 ./bin/imo_web
 ./bin/imo_cli
 ```
-
-The existing `./build.sh` and `./tests/run.sh` remain independent of the frontends.
 
 ## Documentation
 

@@ -6,7 +6,7 @@ Read [DESIGN.md](DESIGN.md) before changing architecture or public interfaces. I
 
 IMO is an independent Ada application library for property management. Follow the design philosophy of NAT and the common ADX application architecture intended for IMO, WAWI and future applications.
 
-The initial implementation consists of the application foundation, typed Memory backend, properties, buildings and units, list iteration, a GPR project, examples and focused tests. Do not introduce additional business modules, a database, GUI or code generator until requested.
+The initial implementation consists of the application foundation, typed Memory backend, properties, buildings and units, list iteration, a GPR project, examples and focused tests. The optional NAT desktop client provides Property, Building and Unit CRUD; keep its build separate from the default application and the dependency-free Web and CLI stubs. Do not introduce additional business modules, a database, GUI or code generator until requested.
 
 ## 2. Mandatory dependency boundaries
 

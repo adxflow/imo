@@ -10,6 +10,7 @@ with NAT.Entries;
 with NAT.Labels;
 with NAT.Selectors;
 with NAT.Tables;
+with NAT.Styles;
 with GUI.Style; use GUI.Style;
 with GUI.Utils; use GUI.Utils;
 with GUI.Dialogs;
@@ -79,8 +80,22 @@ package body GUI.Units is
    end On_Click;
    Buttons : array (Action_Kind) of Action_Button;
 
+   Field_Captions : constant array (Field_Kind) of Unbounded_String :=
+     (Text ("Bezeichnung"), Text ("Fläche (m²)"), Text ("Geschoss"), Text ("Info"));
+
+   procedure Clear_Errors is
+   begin
+      Parent_Label.Set_Text ("Gebäude");
+      Parent_Label.Set_Foreground (Muted);
+      for Field in Field_Kind loop
+         Field_Labels (Field).Set_Text (To_String (Field_Captions (Field)));
+         Field_Labels (Field).Set_Foreground (Muted);
+      end loop;
+   end Clear_Errors;
+
    procedure Reset_Form is
    begin
+      Clear_Errors;
       Editor_Id := No_Id;
       Editor.Heading.Set_Text ("Neue Einheit");
       Table.Select_Row (0);
@@ -101,6 +116,7 @@ package body GUI.Units is
       declare
          Item : constant IMO.Units.Unit_Record_Type := Items.Element (Positive (Row));
       begin
+         Clear_Errors;
          Editor_Id := Item.Id;
          Editor.Heading.Set_Text ("Einheit #" & Image (Editor_Id));
          Editor.Status.Set_Text ("");
@@ -144,18 +160,76 @@ package body GUI.Units is
       Reset_Form;
    end Refresh;
 
-   procedure Save_Entity is
+   function Save_Entity return Boolean is
       Parent_Row : constant Natural := Parent_Selector.Get_Selected;
+      Area : IMO.Units.Area_Type := 0.0;
+      Floor : Integer := 0;
+      Valid : Boolean := True;
+      Error_Color : constant NAT.Styles.Color_Type := (180, 35, 35);
+
+      procedure Field_Error (Field : Field_Kind; Message : String) is
+      begin
+         Field_Labels (Field).Set_Text
+           (To_String (Field_Captions (Field)) & " – " & Message);
+         Field_Labels (Field).Set_Foreground (Error_Color);
+         Valid := False;
+      end Field_Error;
+
+      procedure Parent_Error (Message : String) is
+      begin
+         Parent_Label.Set_Text ("Gebäude – " & Message);
+         Parent_Label.Set_Foreground (Error_Color);
+         Valid := False;
+      end Parent_Error;
    begin
+      Clear_Errors;
+      Editor.Status.Set_Text ("");
       if Parent_Row = 0 or else Parent_Row > Parents.Count then
-         raise IMO.Data_Error with "Bitte ein Gebäude auswählen.";
+         Parent_Error ("Bitte auswählen");
       end if;
+
+      if Ada.Strings.Fixed.Trim (Inputs (Name_Field).Get_Text, Both) = "" then
+         Field_Error (Name_Field, "Pflichtfeld");
+      end if;
+
+      begin
+         Area := Parse_Area (Inputs (Area_Field).Get_Text);
+         if Area <= 0.0 then
+            Field_Error (Area_Field, "Muss größer als 0 sein");
+         end if;
+      exception
+         when Constraint_Error =>
+            Field_Error (Area_Field, "Ungültige Zahl");
+      end;
+
+      begin
+         Floor := Integer'Value (Inputs (Floor_Field).Get_Text);
+      exception
+         when Constraint_Error =>
+            Field_Error (Floor_Field, "Ganze Zahl erforderlich");
+      end;
+
+      if Parent_Row /= 0 and then Parent_Row <= Parents.Count
+        and then Editor_Id /= No_Id
+      then
+         for Item of Items loop
+            if Item.Id = Editor_Id and then
+              Item.Building_Id /= Parents.Element (Positive (Parent_Row)).Id
+            then
+               Parent_Error ("Änderung nicht erlaubt");
+               exit;
+            end if;
+         end loop;
+      end if;
+
+      if not Valid then
+         return False;
+      end if;
+
       declare
          Item : IMO.Units.Unit_Type;
          Id : constant Id_Type := Parents.Element (Positive (Parent_Row)).Id;
          Parent : IMO.Buildings.Building_Type;
-         Area : constant IMO.Units.Area_Type := Parse_Area (Inputs (Area_Field).Get_Text);
-         Floor : constant Integer := Integer'Value (Inputs (Floor_Field).Get_Text);
       begin
          if Editor_Id = No_Id then
             Parent.Open (Id);
@@ -163,7 +237,8 @@ package body GUI.Units is
          else
             Item.Open (Editor_Id);
             if Item.Get_Building_Id /= Id then
-               raise IMO.Data_Error with "Das Gebäude einer bestehenden Einheit kann nicht geändert werden.";
+               Parent_Error ("Änderung nicht erlaubt");
+               return False;
             end if;
          end if;
          Item.Set_Name (Inputs (Name_Field).Get_Text);
@@ -172,6 +247,7 @@ package body GUI.Units is
          Item.Set_Info (Inputs (Info_Field).Get_Text);
          Item.Save;
       end;
+      return True;
    end Save_Entity;
 
    procedure Perform (Action : Action_Kind) is
@@ -180,9 +256,10 @@ package body GUI.Units is
          when New_Item =>
             Reset_Form;
          when Save_Item =>
-            Save_Entity;
-            Refresh;
-            Editor.Status.Set_Text ("Gespeichert.");
+            if Save_Entity then
+               Refresh;
+               Editor.Status.Set_Text ("Gespeichert.");
+            end if;
          when Delete_Item =>
             if Editor_Id = No_Id then
                Editor.Status.Set_Text ("Bitte einen Datensatz auswählen.");
@@ -203,8 +280,6 @@ package body GUI.Units is
    exception
       when E : IMO.Data_Error | IMO.Not_Found | IMO.State_Error =>
          Editor.Status.Set_Text (Ada.Exceptions.Exception_Message (E));
-      when Constraint_Error =>
-         Editor.Status.Set_Text ("Bitte gültige Eingabewerte verwenden.");
    end Perform;
 
    procedure Build (Parent : in out NAT.Panels.Panel_Type) is

@@ -1,4 +1,6 @@
 with Ada.Exceptions;
+with Ada.Strings; use Ada.Strings;
+with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Types; use IMO.Types;
 with IMO.Units;
@@ -9,9 +11,32 @@ with NAT.Labels;
 with NAT.Selectors;
 with NAT.Tables;
 with GUI.Style; use GUI.Style;
-with GUI.Main; use GUI.Main;
+with GUI.Types; use GUI.Types;
+with GUI.Utils; use GUI.Utils;
+with GUI.Dialogs;
+with GUI.Buildings;
 
 package body GUI.Units is
+   function Area_Image (Value : IMO.Units.Area_Type) return String is
+      Result : String := Ada.Strings.Fixed.Trim (IMO.Units.Area_Type'Image (Value), Both);
+   begin
+      for C of Result loop
+         if C = '.' then
+            C := ',';
+         end if;
+      end loop;
+      return Result;
+   end Area_Image;
+
+   function Parse_Area (Value : String) return IMO.Units.Area_Type is
+      S : String := Ada.Strings.Fixed.Trim (Value, Both);
+   begin
+      for C of S loop
+         if C = ',' then C := '.'; end if;
+      end loop;
+      return IMO.Units.Area_Type'Value (S);
+   end Parse_Area;
+
    type Field_Kind is (Name_Field, Area_Field, Floor_Field);
 
    Items : IMO.Units.Unit_List_Type;
@@ -105,7 +130,7 @@ package body GUI.Units is
       Table.Clear;
       for Item of Items loop
          Table.Add_Row ((Text (Image (Item.Id)), Item.Name,
-              Text (Building_Name (Parents, Item.Building_Id)),
+              Text (GUI.Buildings.Building_Name (Parents, Item.Building_Id)),
               Text (Area_Image (Item.Area)), Text (Image (Item.Floor))));
       end loop;
       Reset_Form;
@@ -154,7 +179,7 @@ package body GUI.Units is
                Editor.Status.Set_Text ("Bitte einen Datensatz auswählen.");
                return;
             end if;
-            if Confirm_Delete ("Einheit #" & Image (Editor_Id) & " wirklich löschen?")
+            if GUI.Dialogs.Confirm_Delete ("Einheit #" & Image (Editor_Id) & " wirklich löschen?")
             then
                declare
                   Item : IMO.Units.Unit_Type;

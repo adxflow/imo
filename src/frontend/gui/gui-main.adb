@@ -1,19 +1,13 @@
-with Ada.Strings; use Ada.Strings;
-with Ada.Strings.Fixed;
-with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Application;
-with IMO.Types; use IMO.Types;
-with IMO.Properties;
-with IMO.Buildings;
-with IMO.Units;
 with NAT.Application;
+with NAT.Windows;
 with NAT.Panels;
 with NAT.Layout;
 with NAT.Labels;
 with NAT.Buttons;
 with NAT.Menus;
-with NAT.Dialogs;
 with NAT.Styles;
+with GUI.Dialogs;
 with GUI.Style; use GUI.Style;
 with GUI.Overview;
 with GUI.Properties;
@@ -21,58 +15,7 @@ with GUI.Buildings;
 with GUI.Units;
 
 package body GUI.Main is
-   function Confirm_Delete (Message : String) return Boolean is
-     (NAT.Dialogs.Confirm (Window, "Datensatz löschen", Message));
-
-   function Text (Value : String) return Unbounded_String is (To_Unbounded_String (Value));
-
-   function Image (Id : Id_Type) return String is
-     (Ada.Strings.Fixed.Trim (Id_Type'Image (Id), Both));
-
-   function Image (Value : Integer) return String is
-     (Ada.Strings.Fixed.Trim (Integer'Image (Value), Both));
-
-   function Area_Image (Value : IMO.Units.Area_Type) return String is
-      Result : String := Ada.Strings.Fixed.Trim (IMO.Units.Area_Type'Image (Value), Both);
-   begin
-      for C of Result loop
-         if C = '.' then
-            C := ',';
-         end if;
-      end loop;
-      return Result;
-   end Area_Image;
-
-   function Parse_Area (Value : String) return IMO.Units.Area_Type is
-      S : String := Ada.Strings.Fixed.Trim (Value, Both);
-   begin
-      for C of S loop
-         if C = ',' then C := '.'; end if;
-      end loop;
-      return IMO.Units.Area_Type'Value (S);
-   end Parse_Area;
-
-   function Property_Name (List : IMO.Properties.Property_List_Type;
-                           Id : Id_Type) return String is
-   begin
-      for Item of List loop
-         if Item.Id = Id then
-            return To_String (Item.Name) & " (#" & Image (Id) & ")";
-         end if;
-      end loop;
-      return "#" & Image (Id);
-   end Property_Name;
-
-   function Building_Name (List : IMO.Buildings.Building_List_Type;
-                           Id : Id_Type) return String is
-   begin
-      for Item of List loop
-         if Item.Id = Id then
-            return To_String (Item.Name) & " (#" & Image (Id) & ")";
-         end if;
-      end loop;
-      return "#" & Image (Id);
-   end Building_Name;
+   Window : aliased NAT.Windows.Window_Type;
 
    procedure Run is
       type Page_Kind is (Overview_Page, Property_Page, Building_Page, Unit_Page);
@@ -209,6 +152,7 @@ package body GUI.Main is
       IMO.Application.Initialize;
       App.Create;
       Window.Create (App, "ADX – Immobilienverwaltung", 1200, 850);
+      GUI.Dialogs.Set_Parent (Window'Access);
       Window.Set_Background (Canvas);
 
       Header.Create (Window, Expand => False);
@@ -259,10 +203,12 @@ package body GUI.Main is
       Navigate (Overview_Page);
       Window.Show;
       App.Run;
+      GUI.Dialogs.Set_Parent (null);
       if Window.Is_Alive then Window.Destroy; end if;
       IMO.Application.Shutdown;
    exception
       when others =>
+         GUI.Dialogs.Set_Parent (null);
          if Window.Is_Alive then Window.Destroy; end if;
          IMO.Application.Shutdown;
          raise;

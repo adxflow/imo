@@ -9,9 +9,23 @@ with NAT.Labels;
 with NAT.Selectors;
 with NAT.Tables;
 with GUI.Style; use GUI.Style;
-with GUI.Main; use GUI.Main;
+with GUI.Types; use GUI.Types;
+with GUI.Utils; use GUI.Utils;
+with GUI.Dialogs;
+with GUI.Properties;
 
 package body GUI.Buildings is
+   function Building_Name (List : IMO.Buildings.Building_List_Type;
+                           Id : Id_Type) return String is
+   begin
+      for Item of List loop
+         if Item.Id = Id then
+            return To_String (Item.Name) & " (#" & Image (Id) & ")";
+         end if;
+      end loop;
+      return "#" & Image (Id);
+   end Building_Name;
+
    type Field_Kind is (Name_Field, Street_Field, Postal_Field, City_Field);
 
    Items : IMO.Buildings.Building_List_Type;
@@ -106,7 +120,7 @@ package body GUI.Buildings is
       Table.Clear;
       for Item of Items loop
          Table.Add_Row ((Text (Image (Item.Id)), Item.Name,
-              Text (Property_Name (Parents, Item.Property_Id)), Item.Street,
+              Text (GUI.Properties.Property_Name (Parents, Item.Property_Id)), Item.Street,
               Item.Postal_Code, Item.City));
       end loop;
       Reset_Form;
@@ -154,7 +168,7 @@ package body GUI.Buildings is
                Editor.Status.Set_Text ("Bitte einen Datensatz auswählen.");
                return;
             end if;
-            if Confirm_Delete ("Gebäude #" & Image (Editor_Id) & " wirklich löschen?")
+            if GUI.Dialogs.Confirm_Delete ("Gebäude #" & Image (Editor_Id) & " wirklich löschen?")
             then
                declare
                   Item : IMO.Buildings.Building_Type;

@@ -162,10 +162,13 @@ Target: Ada 2012, GNAT and GPRbuild, with no external library required for the d
 ### Optional NAT desktop frontend
 
 The desktop frontend in `src/frontend/gui` uses only the public NAT and IMO APIs.
-The pure `GUI` package is a namespace. `GUI.Main` owns the window and navigation; child packages `Style`,
+The pure `GUI` package is a namespace. `GUI.Main` exposes only `Run` and owns the window and navigation; child packages `Style`,
 `Overview`, `Properties`, `Buildings` and `Units` implement the common style
 and individual pages. `GUI_Main` is the executable entry point; the binary
 remains `bin/imo_gui`. Each page owns its own list snapshots and editor state.
+`GUI.Types` contains shared presentation types, `GUI.Utils` general string conversions,
+and `GUI.Dialogs` confirmation dialogs bound to the shell's window. Entity-specific
+formatting belongs in the relevant page package.
 It provides an ADX-style desktop shell with a navy header, grouped sidebar
 navigation, native menus, a live overview with four metrics and a unit table.
 Liegenschaften, Gebäude and Einheiten have tables and an inline editor below the table for creating, editing and deleting

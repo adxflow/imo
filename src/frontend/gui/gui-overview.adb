@@ -8,7 +8,9 @@ with NAT.Styles;
 with NAT.Labels;
 with NAT.Tables;
 with GUI.Style; use GUI.Style;
-with GUI.Main; use GUI.Main;
+with GUI.Utils; use GUI.Utils;
+with GUI.Buildings;
+with GUI.Units;
 
 package body GUI.Overview is
    type Metric_Kind is (Property_Count, Building_Count, Unit_Count, Total_Area);
@@ -56,8 +58,8 @@ package body GUI.Overview is
       for Item of Unit_List loop
          Area := Area + Total_Area_Type (Item.Area);
          Overview_Table.Add_Row
-           ((Item.Name, Text (Building_Name (Building_List, Item.Building_Id)),
-             Text (Area_Image (Item.Area) & " m²"), Text (Image (Item.Floor))));
+           ((Item.Name, Text (GUI.Buildings.Building_Name (Building_List, Item.Building_Id)),
+             Text (GUI.Units.Area_Image (Item.Area) & " m²"), Text (Image (Item.Floor))));
       end loop;
       Metric_Values (Total_Area).Set_Text (Format_Area (Area));
    end Refresh;

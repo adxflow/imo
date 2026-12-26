@@ -166,7 +166,7 @@ The pure `GUI` package is a namespace. `GUI.Main` exposes only `Run` and owns th
 `Overview`, `Properties`, `Buildings` and `Units` implement the common style
 and individual pages. `GUI_Main` is the executable entry point; the binary
 remains `bin/imo_gui`. Each page owns its own list snapshots and editor state.
-`GUI.Types` contains shared presentation types, `GUI.Utils` general string conversions,
+`GUI.Utils` contains shared presentation types and general string conversions,
 and `GUI.Dialogs` confirmation dialogs bound to the shell's window. Entity-specific
 formatting belongs in the relevant page package.
 It provides an ADX-style desktop shell with a navy header, grouped sidebar

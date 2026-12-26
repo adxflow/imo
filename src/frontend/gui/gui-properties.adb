@@ -7,7 +7,6 @@ with NAT.Entries;
 with NAT.Labels;
 with NAT.Tables;
 with GUI.Style; use GUI.Style;
-with GUI.Types; use GUI.Types;
 with GUI.Utils; use GUI.Utils;
 with GUI.Dialogs;
 

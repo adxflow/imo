@@ -2,7 +2,6 @@ with Ada.Strings;
 with Ada.Strings.Fixed;
 with IMO.Core.Buildings;
 with IMO.Core.Metertypes;
-with IMO.Model.Building_Meter_Readings; use IMO.Model.Building_Meter_Readings;
 
 package body IMO.Core.Building_Meters is
 

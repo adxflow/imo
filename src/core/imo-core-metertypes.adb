@@ -1,7 +1,5 @@
 with Ada.Strings;
 with Ada.Strings.Fixed;
-with IMO.Model.Building_Meters; use IMO.Model.Building_Meters;
-with IMO.Model.Unit_Meters; use IMO.Model.Unit_Meters;
 
 package body IMO.Core.Metertypes is
 

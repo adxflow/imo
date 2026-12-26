@@ -2,7 +2,6 @@ with Ada.Strings;
 with Ada.Strings.Fixed;
 with IMO.Core.Units;
 with IMO.Core.Metertypes;
-with IMO.Model.Unit_Meter_Readings; use IMO.Model.Unit_Meter_Readings;
 
 package body IMO.Core.Unit_Meters is
 

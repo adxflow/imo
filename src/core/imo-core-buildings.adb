@@ -1,6 +1,5 @@
 with IMO.Core.Properties;
 with IMO.Model.Units; use IMO.Model.Units;
-with IMO.Model.Building_Meters; use IMO.Model.Building_Meters;
 
 package body IMO.Core.Buildings is
 

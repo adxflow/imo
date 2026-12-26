@@ -57,7 +57,7 @@ A Property is the economic management object and may have zero or more Buildings
 
 Application: Initialize, Is_Initialized, Shutdown.
 
-All business identifiers use IMO.Types.Id_Type (a public alias of IMO.Model.Types.Id_Type), with descriptive entity-specific subtypes such as Building_Id_Type and a common No_Id sentinel.
+All business identifiers use the single Id_Type defined in IMO.Model.Types and exposed through IMO.Types, with the common No_Id sentinel. Model and Public use Id_Type directly; entity Model packages are independent of one another.
 
 ### Object API
 

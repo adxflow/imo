@@ -1,11 +1,10 @@
+with IMO.Types; use IMO.Types;
 with IMO.Model.Properties; use IMO.Model.Properties;
 
 package IMO.Properties is
-   subtype Property_Id_Type is Model.Properties.Property_Id_Type;
-
    subtype Property_Record_Type is Model.Properties.Property_Record_Type;
 
-   function Get_Id   (Item : Property_Record_Type) return Property_Id_Type
+   function Get_Id   (Item : Property_Record_Type) return Id_Type
      renames Model.Properties.Get_Id;
    function Get_Name (Item : Property_Record_Type) return String
      renames Model.Properties.Get_Name;
@@ -16,11 +15,11 @@ package IMO.Properties is
    type Property_Type is tagged limited private;
 
    procedure Create (Item : in out Property_Type);
-   procedure Open   (Item : in out Property_Type; Id : Property_Id_Type);
+   procedure Open   (Item : in out Property_Type; Id : Id_Type);
    procedure Save   (Item : in out Property_Type);
    procedure Delete (Item : in out Property_Type);
 
-   function Get_Id   (Item : Property_Type) return Property_Id_Type;
+   function Get_Id   (Item : Property_Type) return Id_Type;
    function Get_Name (Item : Property_Type) return String;
 
    procedure Set_Name (Item : in out Property_Type; Value : String);

@@ -12,7 +12,7 @@ procedure Test_Properties is
    Properties : Property_List_Type;
    Buildings : Building_List_Type;
    Snapshot, Copy : Property_Record_Type;
-   Id : Property_Id_Type;
+   Id : Id_Type;
 
    procedure Check (Condition : Boolean; Message : String) is
    begin

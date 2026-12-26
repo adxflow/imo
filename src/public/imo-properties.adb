@@ -26,7 +26,7 @@ package body IMO.Properties is
       Item.State := New_Object;
    end Create;
 
-   procedure Open (Item : in out Property_Type; Id : Property_Id_Type) is
+   procedure Open (Item : in out Property_Type; Id : Id_Type) is
       Session : constant Session_Type := Core.Session;
    begin
       Require_Unbound (Item);
@@ -54,7 +54,7 @@ package body IMO.Properties is
       Item.State := Unbound;
    end Delete;
 
-   function Get_Id (Item : Property_Type) return Property_Id_Type is
+   function Get_Id (Item : Property_Type) return Id_Type is
    begin
       Require_Bound (Item);
       return Item.Data.Id;

@@ -24,7 +24,7 @@ package body IMO.Buildings is
    begin
       Require_Unbound (Item);
       declare
-         Property_Id : constant Properties.Property_Id_Type := Property.Get_Id;
+         Property_Id : constant Id_Type := Property.Get_Id;
       begin
          Core.Properties.Require_Property (Property_Id);
          Item.Data := (Property_Id => Property_Id, others => <>);
@@ -33,7 +33,7 @@ package body IMO.Buildings is
       Item.State := New_Object;
    end Create;
 
-   procedure Open (Item : in out Building_Type; Id : Building_Id_Type) is
+   procedure Open (Item : in out Building_Type; Id : Id_Type) is
       Session : constant Session_Type := Core.Session;
    begin
       Require_Unbound (Item);
@@ -61,13 +61,13 @@ package body IMO.Buildings is
       Item.State := Unbound;
    end Delete;
 
-   function Get_Id (Item : Building_Type) return Building_Id_Type is
+   function Get_Id (Item : Building_Type) return Id_Type is
    begin
       Require_Bound (Item);
       return Item.Data.Id;
    end Get_Id;
 
-   function Get_Property_Id (Item : Building_Type) return Properties.Property_Id_Type is
+   function Get_Property_Id (Item : Building_Type) return Id_Type is
      (Item.Data.Get_Property_Id);
    function Get_Name (Item : Building_Type) return String is (Item.Data.Get_Name);
    function Get_Street (Item : Building_Type) return String is (Item.Data.Get_Street);
@@ -101,7 +101,7 @@ package body IMO.Buildings is
    end Load;
 
    procedure Load_For_Property
-     (Item : in out Building_List_Type; Property_Id : Properties.Property_Id_Type)
+     (Item : in out Building_List_Type; Property_Id : Id_Type)
    is
       Data : Building_Vectors.Vector := Core.Buildings.Get_Building_List_From_Property_Id (Property_Id);
    begin

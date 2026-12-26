@@ -11,7 +11,7 @@ with IMO.Model.Types;
 procedure Test_Buildings is
 
    Root_Property : Property_Type;
-   use type Building_Id_Type;
+   use type IMO.Types.Id_Type;
    Item, Other, Stale : Building_Type;
    List : Building_List_Type;
    Snapshot : Building_Record_Type;

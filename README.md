@@ -82,7 +82,7 @@ begin
 end Main;
 ```
 
-Lists contain independent record snapshots using standard Ada vectors. Load replaces their contents; Clear and inherited vector operations never alter saved entities. Lists and extracted records remain readable after Application.Shutdown. Public record fields can be edited locally, but only the explicit Object API Save persists business changes. No custom iterator, cursor, revision or list-session mechanism is needed. Lists are implemented in IMO.Haeuser and IMO.Wohnungen. Wohnung_List.Load (Haus) filters by a saved house or a detached Haus_Record_Type; an unfiltered Load returns all apartments. A Wohnung requires a saved Haus, a nonblank name and a positive area in square metres. A Haus containing saved Wohnungen cannot be deleted.
+Lists contain independent record snapshots using standard Ada vectors. Load replaces their contents; Clear and inherited vector operations never alter saved entities. Lists and extracted records remain readable after Application.Shutdown. Public record fields can be edited locally, but only the explicit Object API Save persists business changes. No custom iterator, cursor, revision or list-session mechanism is needed. Lists are implemented in IMO.Haeuser and IMO.Wohnungen. Wohnung_List.Load (Haus) filters by a saved house or a detached Haus_Record_Type; an unfiltered Load returns all apartments. The backend returns complete lists via Get_Haus_List and Get_Wohnung_List; Core performs house-based filtering. A Wohnung requires a saved Haus, a nonblank name and a positive area in square metres. A Haus containing saved Wohnungen cannot be deleted.
 
 ## Planned capabilities
 

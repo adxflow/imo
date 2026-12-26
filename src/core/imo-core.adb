@@ -87,14 +87,13 @@ package body IMO.Core is
 
    procedure Delete_Haus (Id : Id_Type) is
    begin
-      Require_Haus (Id);
-      if not Wohnung_Vectors.Is_Empty (Get_Wohnungen (Id)) then
+      if not Wohnung_Vectors.Is_Empty (Get_Wohnung_List_From_Haus_Id (Id)) then
          raise Data_Error with "Haus still contains Wohnungen";
       end if;
       Driver.all.Delete_Haus (Id);
    end Delete_Haus;
 
-   function Get_Haeuser return Haus_Vectors.Vector is (Driver.all.Get_Haeuser);
+   function Get_Haus_List return Haus_Vectors.Vector is (Driver.all.Get_Haus_List);
 
    procedure Save_Wohnung (Item : in out Wohnung_Record_Type) is
    begin
@@ -117,12 +116,20 @@ package body IMO.Core is
       Driver.all.Delete_Wohnung (Id);
    end Delete_Wohnung;
 
-   function Get_Wohnungen return Wohnung_Vectors.Vector is
-     (Driver.all.Get_Wohnungen (No_Id));
+   function Get_Wohnung_List return Wohnung_Vectors.Vector is
+     (Driver.all.Get_Wohnung_List);
 
-   function Get_Wohnungen (Haus_Id : Id_Type) return Wohnung_Vectors.Vector is
+   function Get_Wohnung_List_From_Haus_Id
+     (Haus_Id : Id_Type) return Wohnung_Vectors.Vector
+   is
+      Result : Wohnung_Vectors.Vector;
    begin
       Require_Haus (Haus_Id);
-      return Driver.all.Get_Wohnungen (Haus_Id);
-   end Get_Wohnungen;
+      for Wohnung of Get_Wohnung_List loop
+         if Wohnung.Haus_Id = Haus_Id then
+            Result.Append (Wohnung);
+         end if;
+      end loop;
+      return Result;
+   end Get_Wohnung_List_From_Haus_Id;
 end IMO.Core;

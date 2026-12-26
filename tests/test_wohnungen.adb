@@ -59,6 +59,22 @@ begin
    Item.Save;
    Id := Item.Get_Id;
 
+   List.Load;
+   Check (List.Count = 1, "all Wohnungen before second Wohnung");
+   declare
+      Unsaved_Haus : Haus_Record_Type;
+   begin
+      begin
+         List.Load (Unsaved_Haus);
+         raise Program_Error with "No_Id record filter accepted";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      Check (List.Count = 1, "invalid filter preserves snapshot");
+   end;
+   List.Load (Haus_B);
+   Check (List.Is_Empty, "Haus without Wohnungen returns empty list");
+
    Other.Create (Haus_B);
    Other.Set_Name ("Wohnung B");
    Other.Set_Flaeche (62.00);

@@ -45,7 +45,7 @@ package body IMO.Backend.Memory is
       Store.Haeuser.Delete (Find_Haus (Store, Id));
    end Delete_Haus;
 
-   overriding function Get_Haeuser (Store : Memory_Type) return Haus_Vectors.Vector is
+   overriding function Get_Haus_List (Store : Memory_Type) return Haus_Vectors.Vector is
      (Store.Haeuser);
 
    function Find_Wohnung (Store : Memory_Type; Id : Id_Type) return Positive is
@@ -82,20 +82,7 @@ package body IMO.Backend.Memory is
       Store.Wohnungen.Delete (Find_Wohnung (Store, Id));
    end Delete_Wohnung;
 
-   overriding function Get_Wohnungen
-     (Store : Memory_Type; Haus_Id : Id_Type) return Wohnung_Vectors.Vector
-   is
-      Result : Wohnung_Vectors.Vector;
-   begin
-      if Haus_Id = No_Id then
-         return Store.Wohnungen;
-      end if;
-
-      for Item of Store.Wohnungen loop
-         if Item.Haus_Id = Haus_Id then
-            Result.Append (Item);
-         end if;
-      end loop;
-      return Result;
-   end Get_Wohnungen;
+   overriding function Get_Wohnung_List
+     (Store : Memory_Type) return Wohnung_Vectors.Vector is
+     (Store.Wohnungen);
 end IMO.Backend.Memory;

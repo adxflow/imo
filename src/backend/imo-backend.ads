@@ -14,7 +14,7 @@ private package IMO.Backend is
      (Store : Backend_Type; Id : Id_Type) return Haus_Record_Type is abstract;
    procedure Delete_Haus
      (Store : in out Backend_Type; Id : Id_Type) is abstract;
-   function Get_Haeuser
+   function Get_Haus_List
      (Store : Backend_Type) return Haus_Vectors.Vector is abstract;
 
    procedure Save_Wohnung
@@ -23,7 +23,6 @@ private package IMO.Backend is
      (Store : Backend_Type; Id : Id_Type) return Wohnung_Record_Type is abstract;
    procedure Delete_Wohnung
      (Store : in out Backend_Type; Id : Id_Type) is abstract;
-   -- No_Id means all apartments; otherwise filter by Haus_Id.
-   function Get_Wohnungen
-     (Store : Backend_Type; Haus_Id : Id_Type) return Wohnung_Vectors.Vector is abstract;
+   function Get_Wohnung_List
+     (Store : Backend_Type) return Wohnung_Vectors.Vector is abstract;
 end IMO.Backend;

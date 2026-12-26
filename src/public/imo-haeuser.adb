@@ -92,7 +92,7 @@ package body IMO.Haeuser is
    end Set_Ort;
 
    procedure Load (Item : in out Haus_List_Type) is
-      Data : Haus_Vectors.Vector := Core.Get_Haeuser;
+      Data : Haus_Vectors.Vector := Core.Get_Haus_List;
    begin
       Haus_Vectors.Move (Haus_Vectors.Vector (Item), Data);
    end Load;

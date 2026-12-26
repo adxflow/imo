@@ -88,7 +88,7 @@ package body IMO.Wohnungen is
    end Set_Flaeche;
 
    procedure Load (Item : in out Wohnung_List_Type) is
-      Data : Wohnung_Vectors.Vector := Core.Get_Wohnungen;
+      Data : Wohnung_Vectors.Vector := Core.Get_Wohnung_List;
    begin
       Wohnung_Vectors.Move (Wohnung_Vectors.Vector (Item), Data);
    end Load;
@@ -96,7 +96,7 @@ package body IMO.Wohnungen is
    procedure Load_For_Haus
      (Item : in out Wohnung_List_Type; Haus_Id : Haeuser.Haus_Id_Type)
    is
-      Data : Wohnung_Vectors.Vector := Core.Get_Wohnungen (Haus_Id);
+      Data : Wohnung_Vectors.Vector := Core.Get_Wohnung_List_From_Haus_Id (Haus_Id);
    begin
       Wohnung_Vectors.Move (Wohnung_Vectors.Vector (Item), Data);
    end Load_For_Haus;

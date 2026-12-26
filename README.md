@@ -37,7 +37,7 @@ All business identifiers use IMO.Types.Id_Type, with descriptive entity-specific
 
 Create, Open, Save, Delete, Get_* and Set_*.
 
-Target API example (houses implemented; apartments planned):
+Object API example (houses and apartments):
 
 ```ada
 IMO.Application.Initialize;
@@ -82,7 +82,7 @@ begin
 end Main;
 ```
 
-Lists yield independent read-only record snapshots, Load replaces their contents, and Clear never deletes business entities. An extracted Haus_Record_Type remains readable after Clear, Load and Application.Shutdown; it is not a live session-bound entity. The first list implementation is included in IMO.Haeuser; other business packages remain planned.
+Lists yield independent read-only record snapshots, Load replaces their contents, and Clear never deletes business entities. An extracted Haus_Record_Type remains readable after Clear, Load and Application.Shutdown; it is not a live session-bound entity. Lists are implemented in IMO.Haeuser and IMO.Wohnungen. Wohnung_List.Load (Haus) filters by a saved house or a detached Haus_Record_Type; an unfiltered Load returns all apartments. A Wohnung requires a saved Haus, a nonblank name and a positive area in square metres. A Haus containing saved Wohnungen cannot be deleted.
 
 ## Planned capabilities
 
@@ -96,7 +96,7 @@ Lists yield independent read-only record snapshots, Load replaces their contents
 
 ## Project status
 
-Initial Memory-backed house management slice. IMO.Application and IMO.Haeuser provide explicit initialization, create/open/save/delete, typed getters/setters, and iterable list snapshots. No external database, GUI, transaction API or other business modules have been implemented.
+Initial Memory-backed house and apartment management slice. IMO.Application, IMO.Haeuser and IMO.Wohnungen provide explicit initialization, create/open/save/delete, typed getters/setters, and iterable list snapshots with house-based apartment filtering. No external database, GUI, transaction API or other business modules have been implemented.
 
 ### Build and run
 
@@ -105,7 +105,9 @@ Requires GNAT and GPRbuild:
 ```sh
 gprbuild -p -P imo.gpr
 ./bin/haus
+./bin/wohnung
 ./bin/test_haeuser
+./bin/test_wohnungen
 ```
 
 To run the tests again with assertions disabled:
@@ -113,9 +115,10 @@ To run the tests again with assertions disabled:
 ```sh
 gprbuild -p -f -P imo.gpr -XIMO_ASSERTIONS=disabled
 ./bin/test_haeuser
+./bin/test_wohnungen
 ```
 
-The first implementation and test sources were reviewed but could not be compiled or executed in the development environment because GNAT and GPRbuild were unavailable.
+The house and apartment implementation and test sources were reviewed but could not be compiled or executed in the development environment because GNAT and GPRbuild were unavailable.
 
 Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
 

@@ -64,16 +64,16 @@ imo/
 │   │   ├── imo-core-properties.ads / adb
 │   │   ├── imo-core-buildings.ads / adb
 │   │   └── imo-core-units.ads / adb
-│   └── backend/
-│       ├── imo-backend.ads
-│       ├── imo-backend-memory.ads
-│       └── imo-backend-memory.adb
-├── frontend/
-│   ├── nat/
-│   ├── web/
-│   ├── cli/
-│   ├── frontends.gpr
-│   └── build.sh
+│   ├── backend/
+│   │   ├── imo-backend.ads
+│   │   ├── imo-backend-memory.ads
+│   │   └── imo-backend-memory.adb
+│   └── frontend/
+│       ├── nat/
+│       ├── web/
+│       ├── cli/
+│       ├── frontends.gpr
+│       └── build.sh
 ├── examples/
 ├── tests/
 ├── imo.gpr
@@ -82,7 +82,7 @@ imo/
 └── README.md
 ```
 
-The Public API uses direct child packages of IMO, not an additional Domain or Public namespace. Model, Core and Backend are identifiable implementation areas. Frontends belong outside the library source tree. Separate build projects or explicit source selection must prevent optional dependencies from entering the default build. Keep all backends independently testable. Do not create placeholder packages purely to match this tree.
+The Public API uses direct child packages of IMO, not an additional Domain or Public namespace. Model, Core and Backend are identifiable implementation areas. Frontends live under src/frontend alongside the other architecture areas, but are excluded from the default IMO build. Separate build projects or explicit source selection must prevent optional dependencies from entering the default build. Keep all backends independently testable. Do not create placeholder packages purely to match this tree.
 
 ### Model — Independence
 
@@ -330,7 +330,7 @@ A frontend is a client of the application, not a dependency of it and not a stor
 - CLI: invoke the same business operations from a terminal.
 - Web/API: expose workflows through appropriate request/response interfaces.
 
-The initial entry-point stubs live in frontend/nat, frontend/web and frontend/cli and are built separately through frontend/frontends.gpr. They exercise explicit application initialization and shutdown using the Public API only. No desktop toolkit, HTTP server or command processing is implemented yet. Future concrete frontend dependencies must remain outside the default IMO build.
+The initial entry-point stubs live in src/frontend/nat, src/frontend/web and src/frontend/cli and are built separately through src/frontend/frontends.gpr. They exercise explicit application initialization and shutdown using the Public API only. No desktop toolkit, HTTP server or command processing is implemented yet. Future concrete frontend dependencies must remain outside the default IMO build.
 
 Keep business validation and calculations in Core. A frontend may perform presentation-level validation, format values and coordinate workflows, but it cannot bypass the Public API to write business data directly. An executable's composition root may configure backend and frontend together. No frontend or NAT imports from the independent application library.
 

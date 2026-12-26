@@ -161,12 +161,12 @@ Target: Ada 2012, GNAT and GPRbuild, with no external library required for the d
 
 ### Optional frontend stubs
 
-`frontend/nat`, `frontend/web` and `frontend/cli` contain independent executable entry points. Each initializes the default Memory application through IMO.Application, prints a stub message and shuts down. They do not import NAT, Core, Backend or a web framework.
+`src/frontend/nat`, `src/frontend/web` and `src/frontend/cli` contain independent executable entry points. Each initializes the default Memory application through IMO.Application, prints a stub message and shuts down. They do not import NAT, Core, Backend or a web framework.
 
 Build and run separately from the default application and tests:
 
 ```sh
-./frontend/build.sh
+./src/frontend/build.sh
 ./bin/imo_nat
 ./bin/imo_web
 ./bin/imo_cli

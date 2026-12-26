@@ -28,9 +28,9 @@ procedure Test_Meters is
    BRs : Building_Meter_Reading_List_Type;
    URs : Unit_Meter_Reading_List_Type;
    Start_Date : constant Time_Type :=
-     Time_Type (Ada.Calendar.Formatting.Value ("2026-01-01 00:00:00"));
+     Time_Type (Ada.Calendar.Formatting.Value ("2026-01-01 00:00:00", Time_Zone => 0));
    Reading_Date : constant Time_Type :=
-     Time_Type (Ada.Calendar.Formatting.Value ("2026-02-01 00:00:00"));
+     Time_Type (Ada.Calendar.Formatting.Value ("2026-02-01 00:00:00", Time_Zone => 0));
 
    procedure Check (Condition : Boolean; Message : String) is
    begin

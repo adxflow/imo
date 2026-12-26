@@ -23,7 +23,7 @@ procedure Meter is
    BRs : Building_Meter_Reading_List_Type;
    URs : Unit_Meter_Reading_List_Type;
    Date : constant Time_Type :=
-     Time_Type (Ada.Calendar.Formatting.Value ("2026-01-01 00:00:00"));
+     Time_Type (Ada.Calendar.Formatting.Value ("2026-01-01 00:00:00", Time_Zone => 0));
 
    procedure Add_Metertype (Name, Measurement_Unit : String) is
       Item : Metertype_Type;

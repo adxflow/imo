@@ -36,9 +36,9 @@ package body GUI.Utils is
       elsif S = "" then
          return No_Time;
       elsif S'Length = 10 then
-         return Time_Type (Ada.Calendar.Formatting.Value (S & " 00:00:00"));
+         return Time_Type (Ada.Calendar.Formatting.Value (S & " 00:00:00", Time_Zone => 0));
       elsif S'Length = 19 then
-         return Time_Type (Ada.Calendar.Formatting.Value (S));
+         return Time_Type (Ada.Calendar.Formatting.Value (S, Time_Zone => 0));
       else
          raise Constraint_Error with "Invalid date";
       end if;

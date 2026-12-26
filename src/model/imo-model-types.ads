@@ -10,5 +10,5 @@ package IMO.Model.Types is
 
    type Time_Type is new Ada.Calendar.Time;
    No_Time : constant Time_Type :=
-     Time_Type (Ada.Calendar.Formatting.Value ("1901-01-01 00:00:00"));
+     Time_Type (Ada.Calendar.Formatting.Value ("1901-01-01 00:00:00", Time_Zone => 0));
 end IMO.Model.Types;

@@ -414,6 +414,34 @@ package body NAT.Core.Lifetime is
       Backend.Selected.Driver.Set_Font_Weight (H, Weight);
    end Set_Font_Weight;
 
+   procedure Set_Native_Style (Item : System.Address; Rule : String) is
+      N : constant Node_Type := Require_Node (Item);
+   begin
+      if N.Kind in Backend.Application | Backend.Menu | Backend.Menu_Item then
+         raise GUI_Error with "Styles are not supported for this widget";
+      end if;
+      Check_Text (Rule);
+      Backend.Selected.Driver.Set_Native_Style (N.Handle, Rule);
+   end Set_Native_Style;
+
+   procedure Set_Left_Aligned (Item : System.Address) is
+      N : constant Node_Type := Require_Node (Item);
+   begin
+      if N.Kind not in Backend.Label | Backend.Button then
+         raise GUI_Error with "Not a label or button";
+      end if;
+      Backend.Selected.Driver.Set_Left_Aligned (N.Handle);
+   end Set_Left_Aligned;
+
+   procedure Set_Minimum_Size (Item : System.Address; Width, Height : Natural) is
+      N : constant Node_Type := Require_Node (Item);
+   begin
+      if N.Kind in Backend.Application | Backend.Menu | Backend.Menu_Item then
+         raise GUI_Error with "Size is not supported for this widget";
+      end if;
+      Backend.Selected.Driver.Set_Minimum_Size (N.Handle, Width, Height);
+   end Set_Minimum_Size;
+
    function Text_Handle (Item : System.Address) return Backend.Handle_Type is
       N : constant Node_Type := Require_Node (Item);
    begin

@@ -12,7 +12,7 @@ It is stored as ordinary files, not a submodule. No external NAT checkout
 or network access is needed to build the IMO GUI.
 
 NAT remains an independent project. Update this copy deliberately from a
-known upstream commit and record its SHA here. The bundled tree has a small local layout patch: NAT.Panels.Create accepts an optional Expand parameter (default True). GTK and wxWidgets respect it in box layouts; the mock accepts it without rendering. Grid layouts are unchanged. Keep this patch isolated and reconcile it deliberately when updating NAT. Never commit generated build outputs. IMO's default build does not use NAT.
+known upstream commit and record its SHA here. The bundled tree has a small local layout patch: NAT.Panels.Create accepts an optional Expand parameter (default True). GTK and wxWidgets respect it in box layouts; the mock accepts it without rendering. Grid layouts are unchanged. The GTK presentation patch also gives panels a paintable event-box surface when a background is set, supports left-aligned text, minimum sizes and scoped native CSS declarations via Widgets, and allows menu bars to be appended after an existing header (Menus.Create At_Top => False). wxWidgets and mock keep their native appearance for these optional presentation operations; no GTK-specific types leak into IMO. Keep these patches isolated and reconcile them deliberately when updating NAT. Never commit generated build outputs. IMO's default build does not use NAT.
 
 GNAT/GPRbuild and the chosen native toolkit's system development libraries
 (GTK 3 or wxWidgets) are still required for the native GUI.

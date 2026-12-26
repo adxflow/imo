@@ -12,9 +12,11 @@ package body NAT.Menus is
    end Dispatch_Activate;
 
    procedure Create (Item : in out Menu_Bar_Type;
-                     Parent : in out Windows.Window_Type'Class) is
+                     Parent : in out Windows.Window_Type'Class;
+                     At_Top : Boolean := True) is
    begin
-      Core.Lifetime.Create (Item'Address, Parent'Address, Backend.Menu_Bar);
+      Core.Lifetime.Create (Item'Address, Parent'Address, Backend.Menu_Bar,
+                            Expand => At_Top);
    end Create;
 
    procedure Create (Item : in out Menu_Type;

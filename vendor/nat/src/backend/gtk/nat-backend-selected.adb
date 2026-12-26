@@ -271,7 +271,19 @@ package body NAT.Backend.Selected is
      with Import, Convention => C, External_Name => "gtk_style_context_add_provider";
    procedure Remove_Provider (Context, Provider : Pointer)
      with Import, Convention => C, External_Name => "gtk_style_context_remove_provider";
-   type Style_Property is (Background, Foreground, Font_Size, Font_Weight);
+   procedure Native_Minimum_Size (Widget : Pointer; Width, Height : C.int)
+     with Import, Convention => C, External_Name => "gtk_widget_set_size_request";
+   procedure Event_Box_Visible (Widget : Pointer; Visible : C.int)
+     with Import, Convention => C, External_Name => "gtk_event_box_set_visible_window";
+   function New_Event_Box return Pointer
+     with Import, Convention => C, External_Name => "gtk_event_box_new";
+   procedure Label_Align (Widget : Pointer; Align : C.C_float)
+     with Import, Convention => C, External_Name => "gtk_label_set_xalign";
+   function Bin_Child (Widget : Pointer) return Pointer
+     with Import, Convention => C, External_Name => "gtk_bin_get_child";
+   procedure Set_Hexpand (Widget : Pointer; Expand : C.int)
+     with Import, Convention => C, External_Name => "gtk_widget_set_hexpand";
+   type Style_Property is (Background, Foreground, Font_Size, Font_Weight, Native_Style);
    type Style_Providers is array (Style_Property) of Pointer;
    use type C.unsigned;
    use type C.unsigned_long;
@@ -507,6 +519,9 @@ package body NAT.Backend.Selected is
    overriding procedure Set_Foreground (Driver : in out Gtk_Driver; Handle : Handle_Type; Color : Styles.Color_Type);
    overriding procedure Set_Font_Size (Driver : in out Gtk_Driver; Handle : Handle_Type; Size : Positive);
    overriding procedure Set_Font_Weight (Driver : in out Gtk_Driver; Handle : Handle_Type; Weight : Styles.Font_Weight_Type);
+   overriding procedure Set_Native_Style (Driver : in out Gtk_Driver; Handle : Handle_Type; Rule : String);
+   overriding procedure Set_Left_Aligned (Driver : in out Gtk_Driver; Handle : Handle_Type);
+   overriding procedure Set_Minimum_Size (Driver : in out Gtk_Driver; Handle : Handle_Type; Width, Height : Natural);
    overriding procedure Set_Layout (Driver : in out Gtk_Driver; Handle : Handle_Type;
       Mode : Layout.Layout_Type; Padding, Spacing, Columns : Natural);
    overriding function Create (Driver : in out Gtk_Driver; Kind : Kind_Type;
@@ -543,7 +558,8 @@ package body NAT.Backend.Selected is
          case Kind is
             when Window => W := New_Window (0);
             when Dialog => W := New_Dialog;
-            when Panel | Tab => W := New_Box (1, 0);
+            when Panel => W := New_Event_Box;
+            when Tab => W := New_Box (1, 0);
             when Tab_Bar => W := New_Notebook;
             when Button => W := New_Button (C.To_C (Text));
             when Label => W := New_Label (C.To_C (Text));
@@ -562,7 +578,7 @@ package body NAT.Backend.Selected is
             when Window =>
                Set_Title (W, C.To_C (Text));
                Set_Size (W, C.int (Width), C.int (Height));
-               B := New_Box (1, 4);
+               B := New_Box (1, 0);
                if B = Null_Pointer then raise GUI_Error; end if;
                Add (W, B);
                Signal := Connect (W, C.To_C ("delete-event"), Close'Address,
@@ -577,7 +593,12 @@ package body NAT.Backend.Selected is
             when Panel | Tab =>
                B := New_Box (1, 4);
                if B = Null_Pointer then raise GUI_Error; end if;
-               Pack (W, B, 1, 1, 0);
+               if Kind = Panel then
+                  Event_Box_Visible (W, 0);
+                  Add (W, B);
+               else
+                  Pack (W, B, 1, 1, 0);
+               end if;
                if Kind = Tab then
                   Updating_Text := True;
                   if Notebook_Append (P.Widget, W, New_Label (C.To_C (Text))) < 0 then
@@ -619,7 +640,7 @@ package body NAT.Backend.Selected is
                if Signal = 0 then raise GUI_Error; end if;
             when Menu_Bar =>
                Pack (P.Box, W, 0, 0, 0);
-               Reorder (P.Box, W, 0);
+               if Expand then Reorder (P.Box, W, 0); end if;
                Show_Widget (W);
             when Menu =>
                B := New_Menu;
@@ -640,6 +661,7 @@ package body NAT.Backend.Selected is
                Set_Valign (W, 1); -- GTK_ALIGN_START
             end if;
             if P.Grid then
+               if Kind = Panel and then Expand then Set_Hexpand (W, 1); end if;
                Grid_Attach (P.Box, W, C.int (P.Next_Cell mod P.Columns),
                             C.int (P.Next_Cell / P.Columns), 1, 1);
                P.Next_Cell := P.Next_Cell + 1;
@@ -744,9 +766,14 @@ package body NAT.Backend.Selected is
          Row_Spacing (B, C.unsigned (Spacing));
          Column_Spacing (B, C.unsigned (Spacing));
       end if;
-      Border (N.Widget, C.unsigned (Padding));
       Destroy_Widget (N.Box);
-      Pack (N.Widget, B, 1, 1, 0);
+      if N.Kind = Panel then
+         Border (B, C.unsigned (Padding));
+         Add (N.Widget, B);
+      else
+         Border (N.Widget, C.unsigned (Padding));
+         Pack (N.Widget, B, 1, 1, 0);
+      end if;
       N.Box := B;
       N.Grid := Mode = Layout.Grid;
       N.Horizontal := Mode = Layout.Horizontal;
@@ -798,6 +825,9 @@ package body NAT.Backend.Selected is
    overriding procedure Set_Background (Driver : in out Gtk_Driver; Handle : Handle_Type; Color : Styles.Color_Type) is
       pragma Unreferenced (Driver);
    begin
+      if Tree.Element (Handle).Kind = Panel then
+         Event_Box_Visible (Tree.Element (Handle).Widget, 1);
+      end if;
       Apply_Style (Handle, Background, "background-color: " & CSS_Color (Color) & "; background-image: none;");
    end Set_Background;
    overriding procedure Set_Foreground (Driver : in out Gtk_Driver; Handle : Handle_Type; Color : Styles.Color_Type) is
@@ -816,6 +846,28 @@ package body NAT.Backend.Selected is
    begin
       Apply_Style (Handle, Font_Weight, (if Weight = Styles.Bold then "font-weight: bold;" else "font-weight: normal;"));
    end Set_Font_Weight;
+
+   overriding procedure Set_Native_Style (Driver : in out Gtk_Driver; Handle : Handle_Type; Rule : String) is
+      pragma Unreferenced (Driver);
+   begin
+      Apply_Style (Handle, Native_Style, Rule);
+   end Set_Native_Style;
+
+   overriding procedure Set_Left_Aligned (Driver : in out Gtk_Driver; Handle : Handle_Type) is
+      pragma Unreferenced (Driver);
+      N : constant Node := Tree.Element (Handle);
+      W : constant Pointer := (if N.Kind = Button then Bin_Child (N.Widget) else N.Widget);
+   begin
+      if W /= Null_Pointer then Label_Align (W, 0.0); end if;
+   end Set_Left_Aligned;
+
+   overriding procedure Set_Minimum_Size (Driver : in out Gtk_Driver; Handle : Handle_Type; Width, Height : Natural) is
+      pragma Unreferenced (Driver);
+   begin
+      Native_Minimum_Size (Tree.Element (Handle).Widget,
+        (if Width = 0 then -1 else C.int (Width)),
+        (if Height = 0 then -1 else C.int (Height)));
+   end Set_Minimum_Size;
 
    overriding procedure Set_Text (Driver : in out Gtk_Driver; Handle : Handle_Type; Text : String) is
       pragma Unreferenced (Driver);

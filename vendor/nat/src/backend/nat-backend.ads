@@ -18,6 +18,7 @@ private package NAT.Backend is
    function Create (Driver : in out Driver_Type; Kind : Kind_Type;
                     Parent : Handle_Type; Text : String;
                     Width, Height : Natural; Event, Activate_Event : Event_Id;
+                    -- For Menu_Bar, this flag selects insertion at the top.
                     Expand : Boolean := True) return Handle_Type is abstract;
    -- On failure, the handle must remain valid and retryable.
    -- On success, the handle is invalidated exactly once.
@@ -35,6 +36,13 @@ private package NAT.Backend is
    procedure Set_Foreground (Driver : in out Driver_Type; Handle : Handle_Type; Color : Styles.Color_Type) is abstract;
    procedure Set_Font_Size (Driver : in out Driver_Type; Handle : Handle_Type; Size : Positive) is abstract;
    procedure Set_Font_Weight (Driver : in out Driver_Type; Handle : Handle_Type; Weight : Styles.Font_Weight_Type) is abstract;
+
+   -- Optional native presentation extensions. Other drivers retain their defaults.
+   procedure Set_Native_Style (Driver : in out Driver_Type; Handle : Handle_Type;
+                              Rule : String) is null;
+   procedure Set_Left_Aligned (Driver : in out Driver_Type; Handle : Handle_Type) is null;
+   procedure Set_Minimum_Size (Driver : in out Driver_Type; Handle : Handle_Type;
+                               Width, Height : Natural) is null;
 
    -- Labels and entries
    procedure Set_Text (Driver : in out Driver_Type; Handle : Handle_Type;

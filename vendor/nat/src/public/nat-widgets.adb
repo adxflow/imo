@@ -24,4 +24,16 @@ package body NAT.Widgets is
    begin
       Core.Lifetime.Set_Font_Weight (Item'Address, Weight);
    end Set_Font_Weight;
+   procedure Set_Native_Style (Item : in out Widget_Type; Rule : String) is
+   begin
+      Core.Lifetime.Set_Native_Style (Item'Address, Rule);
+   end Set_Native_Style;
+   procedure Set_Left_Aligned (Item : in out Widget_Type) is
+   begin
+      Core.Lifetime.Set_Left_Aligned (Item'Address);
+   end Set_Left_Aligned;
+   procedure Set_Minimum_Size (Item : in out Widget_Type; Width : Natural; Height : Natural := 0) is
+   begin
+      Core.Lifetime.Set_Minimum_Size (Item'Address, Width, Height);
+   end Set_Minimum_Size;
 end NAT.Widgets;

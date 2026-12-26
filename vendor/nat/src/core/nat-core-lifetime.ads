@@ -22,6 +22,9 @@ package NAT.Core.Lifetime is
    procedure Set_Foreground (Item : System.Address; Color : Styles.Color_Type);
    procedure Set_Font_Size (Item : System.Address; Size : Positive);
    procedure Set_Font_Weight (Item : System.Address; Weight : Styles.Font_Weight_Type);
+   procedure Set_Native_Style (Item : System.Address; Rule : String);
+   procedure Set_Left_Aligned (Item : System.Address);
+   procedure Set_Minimum_Size (Item : System.Address; Width, Height : Natural);
    procedure Set_Text (Item : System.Address; Text : String);
    function Get_Text (Item : System.Address) return String;
    procedure Set_Checked (Item : System.Address; Checked : Boolean);

@@ -164,17 +164,16 @@ Target: Ada 2012, GNAT and GPRbuild, with no external library required for the d
 The desktop frontend in `src/frontend/gui` uses only the public NAT and IMO APIs.
 It provides an ADX-style desktop shell with a navy header, grouped sidebar
 navigation, native menus, a live overview with four metrics and a unit table.
-Liegenschaften, Gebäude and Einheiten have tables, explicit create/edit/delete
-actions, double-click editing and modal
-editor forms. Creating a child requires selecting a saved parent; an existing
-child's parent cannot be reassigned. Failed saves keep the editor open,
+Liegenschaften, Gebäude and Einheiten have tables and an inline editor below the table for creating, editing and deleting
+records. Clicking a row loads its fields; + Neu resets the editor. Creating a child requires selecting a saved parent; an existing
+child's parent cannot be reassigned. Failed saves keep the entered values,
 and deletion requires confirmation. All business validation remains in IMO.
 
 The frontend uses the Memory backend: records are not persisted across
 application restarts. The default application and tests do not depend on NAT.
 
 NAT is included as a full source snapshot under `vendor/nat` at upstream
-commit `e43bd34`, with a documented local panel-layout extension. No separate checkout, submodule, `NAT_DIR` or external
+commit `e43bd34`, with documented local layout and GTK presentation extensions. No separate checkout, submodule, `NAT_DIR` or external
 `GPR_PROJECT_PATH` is needed. See [vendor/README.md](vendor/README.md) for
 provenance and update policy. Native GTK or wxWidgets system libraries are
 still required for the corresponding real GUI backend.
@@ -202,7 +201,7 @@ The mock backend can be used to compile without native GUI libraries:
 Manual desktop smoke test: create a property, create a building using that
 property, create a unit using that building, edit each record, verify a
 blank name and invalid area are rejected, navigate back to the overview and
-verify the counts, total area and unit table, cancel an edit, reject deleting
+verify the counts, total area and unit table, reset an edit using + Neu, reject deleting
 a parent with saved children, then delete the unit, building and property.
 Confirm restarting the application starts with empty Memory storage.
 

@@ -36,9 +36,14 @@ begin
       Label.Create (Panel, "Label");
       Entry_Field.Create (Panel, "Entry");
       Button.Create (Panel, "Button");
-      Menu_Bar.Create (Window);
+      Menu_Bar.Create (Window, At_Top => False);
+      Menu_Bar.Set_Native_Style ("background-color: #ffffff;");
 
       Panel.Set_Background ((245, 245, 245));
+      Panel.Set_Minimum_Size (200, 100);
+      Panel.Set_Native_Style ("border: 1px solid #cccccc; border-radius: 4px;");
+      Label.Set_Left_Aligned;
+      Button.Set_Left_Aligned;
       for I in 1 .. 20 loop
          Label.Set_Font_Size (10 + I);
          Label.Set_Font_Weight (NAT.Styles.Bold);
@@ -53,6 +58,7 @@ begin
       Entry_Field.Set_Font_Weight (NAT.Styles.Bold);
       Button.Set_Background ((37, 99, 235));
       Button.Set_Foreground ((255, 255, 255));
+      Button.Set_Native_Style ("border: none; box-shadow: none;");
       Check (Label.Get_Text = "Label" and Entry_Field.Get_Text = "Entry", "styles changed text");
       begin
          Menu_Bar.Set_Font_Size (12);
@@ -72,7 +78,7 @@ begin
       Window.Destroy;
       Check (not Label.Is_Alive and not Entry_Field.Is_Alive, "parent destruction");
       begin
-         Entry_Field.Set_Background ((0, 0, 0));
+         Entry_Field.Set_Native_Style ("border: none;");
          raise Program_Error with "Destroyed style target accepted";
       exception
          when NAT.GUI_Error => null;

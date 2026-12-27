@@ -4,9 +4,8 @@ with IMO.Core.Metertypes;
 package body IMO.Metertypes is
 
    procedure Create (Item : in out Metertype_Type) is
-      Session : constant Session_Type := Core.Session;
+      Session : constant Session_Type := Prepare_Bind (Item);
    begin
-      Require_Unbound (Item);
       Item.Data := (others => <>);
       Item.Session := Session;
    end Create;

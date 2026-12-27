@@ -18,7 +18,7 @@ IMO.Object_Type (abstract tagged limited private)
 
 Open, Save, Delete and Get_Id are concrete primitive template methods; the abstract hooks Stored_Id, Do_Open, Do_Save and Do_Delete are explicitly overridden by each entity. Ada requires abstract primitives of a public abstract type to be declared visibly (RM 3.9.3(10)); the hooks require an indefinite limited private Lifecycle_Key with no public constructor, so ordinary callers cannot bypass the template methods. Concrete overrides remain in the private parts. The shared lifecycle is in imo.ads/adb; Core remains the only authority for business rules, required parents and stored identities. The old IMO.Objects generic is removed. No additional generic or duplicate record is introduced.
 
-Create remains entity-specific and typed. A Building requires a saved Property; a Unit requires a saved Building. List types and their detached records are unchanged. No object is automatically saved or deleted at scope exit.
+Create remains entity-specific and typed. The private root Prepare_Bind helper checks that the object is unbound and obtains the current application session; Open uses the same helper. Create publishes the session only after the parent checks and record initialization succeed. A Building requires a saved Property; a Unit requires a saved Building. List types and their detached records are unchanged. No object is automatically saved or deleted at scope exit.
 
 ## Contracts
 

@@ -60,5 +60,5 @@ private
       Session : Session_Type := No_Session;
    end record;
 
-   procedure Require_Unbound (Item : Object_Type'Class);
+   function Prepare_Bind (Item : Object_Type'Class) return Session_Type;
 end IMO;

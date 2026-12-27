@@ -5,15 +5,11 @@ with IMO.Core.Buildings;
 package body IMO.Units is
 
    procedure Create (Item : in out Unit_Type; Building : Buildings.Building_Type) is
-      Session : constant Session_Type := Core.Session;
+      Session : constant Session_Type := Prepare_Bind (Item);
+      Building_Id : constant Id_Type := Building.Get_Id;
    begin
-      Require_Unbound (Item);
-      declare
-         Building_Id : constant Id_Type := Building.Get_Id;
-      begin
-         Core.Buildings.Require_Building (Building_Id);
-         Item.Data := (Building_Id => Building_Id, others => <>);
-      end;
+      Core.Buildings.Require_Building (Building_Id);
+      Item.Data := (Building_Id => Building_Id, others => <>);
       Item.Session := Session;
    end Create;
 

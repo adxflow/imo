@@ -6,17 +6,13 @@ with IMO.Core.Metertypes;
 package body IMO.Building_Meters is
 
    procedure Create (Item : in out Building_Meter_Type; Building : Buildings.Building_Type; Metertype : Metertypes.Metertype_Type) is
-      Session : constant Session_Type := Core.Session;
+      Session : constant Session_Type := Prepare_Bind (Item);
+      Building_Id : constant Id_Type := Building.Get_Id;
+      Metertype_Id : constant Id_Type := Metertype.Get_Id;
    begin
-      Require_Unbound (Item);
-      declare
-         Building_Id : constant Id_Type := Building.Get_Id;
-         Metertype_Id : constant Id_Type := Metertype.Get_Id;
-      begin
-         Core.Buildings.Require_Building (Building_Id);
-         Core.Metertypes.Require_Metertype (Metertype_Id);
-         Item.Data := (Building_Id => Building_Id, Metertype_Id => Metertype_Id, others => <>);
-      end;
+      Core.Buildings.Require_Building (Building_Id);
+      Core.Metertypes.Require_Metertype (Metertype_Id);
+      Item.Data := (Building_Id => Building_Id, Metertype_Id => Metertype_Id, others => <>);
       Item.Session := Session;
    end Create;
 

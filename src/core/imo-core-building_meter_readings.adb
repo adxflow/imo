@@ -1,4 +1,5 @@
 with IMO.Model.Types; use IMO.Model.Types;
+with IMO.Core.Metering;
 with IMO.Core.Building_Meters;
 with IMO.Model.Building_Meters; use IMO.Model.Building_Meters;
 
@@ -7,18 +8,11 @@ package body IMO.Core.Building_Meter_Readings is
    procedure Save_Building_Meter_Reading (Item : in out Building_Meter_Reading_Record_Type) is
    begin
       Building_Meters.Require_Building_Meter (Item.Building_Meter_Id);
-      if Item.Date = No_Time then
-         raise Data_Error with "Reading date is required";
-      end if;
-      if Item.Value < 0.0 then
-         raise Data_Error with "Reading must not be negative";
-      end if;
+      Metering.Validate_Reading (Item.Date, Item.Value);
       declare
          Meter : constant Building_Meter_Record_Type := Building_Meters.Get_Building_Meter (Item.Building_Meter_Id);
       begin
-         if Item.Date < Meter.Installed_At or else
-           (Meter.Removed_At /= No_Time and then Item.Date > Meter.Removed_At)
-         then
+         if not Metering.Contains_Date (Meter.Installed_At, Meter.Removed_At, Item.Date) then
             raise Data_Error with "Reading date is outside the meter installation period";
          end if;
       end;

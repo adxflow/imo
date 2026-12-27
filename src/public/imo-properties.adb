@@ -4,14 +4,10 @@ with IMO.Core.Properties;
 package body IMO.Properties is
 
    procedure Create (Item : in out Property_Type) is
+      Session : constant Session_Type := Prepare_Bind (Item);
    begin
-      Require_Unbound (Item);
-      declare
-         Session : constant Session_Type := Core.Session;
-      begin
-         Item.Data := (others => <>);
-         Item.Session := Session;
-      end;
+      Item.Data := (others => <>);
+      Item.Session := Session;
    end Create;
 
    overriding function Stored_Id (Item : Property_Type; Key : Lifecycle_Key) return Id_Type is

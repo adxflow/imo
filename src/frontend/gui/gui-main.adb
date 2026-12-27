@@ -1,3 +1,5 @@
+with Ada.Characters.Handling;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with NAT.Application;
 with NAT.Windows;
 with NAT.Panels;
@@ -26,27 +28,81 @@ package body GUI.Main is
         (Overview_Page, Property_Page, Building_Page, Unit_Page,
          Metertype_Page, Building_Meter_Page, Building_Meter_Reading_Page,
          Unit_Meter_Page, Unit_Meter_Reading_Page);
-      subtype Entity_Kind is Page_Kind range Property_Page .. Unit_Page;
-      subtype Consumption_Kind is Page_Kind range Metertype_Page .. Unit_Meter_Reading_Page;
+      type Section_Kind is (General_Section, Data_Section, Consumption_Section);
 
-      function Page_Title (Kind : Page_Kind) return String is
-        (case Kind is
-            when Overview_Page => "Objektübersicht",
-            when Property_Page => "Liegenschaften",
-            when Building_Page => "Gebäude",
-            when Unit_Page     => "Einheiten",
-            when Metertype_Page => "Zählertypen",
-            when Building_Meter_Page => "Zähler Gebäude",
-            when Building_Meter_Reading_Page => "Zählerstände Gebäude",
-            when Unit_Meter_Page => "Zähler Einheiten",
-            when Unit_Meter_Reading_Page => "Zählerstände Einheiten");
+      function Section_Title (Section : Section_Kind) return String is
+        (case Section is
+            when General_Section     => "Allgemein",
+            when Data_Section        => "Stammdaten",
+            when Consumption_Section => "Verbrauchserfassung");
+
+      type Build_Handler is not null access procedure (Parent : in out NAT.Panels.Panel_Type);
+      type Refresh_Handler is not null access procedure;
+
+      type Page_Descriptor is record
+         Section  : Section_Kind;
+         Caption  : Unbounded_String;
+         Heading  : Unbounded_String;
+         Subtitle : Unbounded_String;
+         Icon     : Unbounded_String;
+         Build    : Build_Handler;
+         Refresh  : Refresh_Handler;
+      end record;
+
+      function Describe
+        (Section : Section_Kind;
+         Caption, Subtitle, Icon : String;
+         Build : Build_Handler;
+         Refresh : Refresh_Handler;
+         Heading : String := "") return Page_Descriptor is
+        (Section  => Section,
+         Caption  => To_Unbounded_String (Caption),
+         Heading  => To_Unbounded_String ((if Heading = "" then Caption else Heading)),
+         Subtitle => To_Unbounded_String (Subtitle),
+         Icon     => To_Unbounded_String (Icon),
+         Build    => Build,
+         Refresh  => Refresh);
+
+      -- One entry per page: both navigation surfaces use this table.
+      Pages : constant array (Page_Kind) of Page_Descriptor :=
+        (Overview_Page =>
+           Describe (General_Section, "Übersicht",
+                     "Übersicht über alle gespeicherten Datensätze", "▦",
+                     GUI.Overview.Build'Access, GUI.Overview.Refresh'Access,
+                     Heading => "Objektübersicht"),
+         Property_Page =>
+           Describe (Data_Section, "Liegenschaften", "Verwaltung der Liegenschaften", "▤",
+                     GUI.Properties.Build'Access, GUI.Properties.Refresh'Access),
+         Building_Page =>
+           Describe (Data_Section, "Gebäude", "Verwaltung der Gebäude", "⌂",
+                     GUI.Buildings.Build'Access, GUI.Buildings.Refresh'Access),
+         Unit_Page =>
+           Describe (Data_Section, "Einheiten", "Verwaltung der Einheiten", "▧",
+                     GUI.Units.Build'Access, GUI.Units.Refresh'Access),
+         Metertype_Page =>
+           Describe (Consumption_Section, "Zählertypen", "Verbrauchserfassung", "▤",
+                     GUI.Metertypes.Build'Access, GUI.Metertypes.Refresh'Access),
+         Building_Meter_Page =>
+           Describe (Consumption_Section, "Zähler Gebäude", "Verbrauchserfassung", "◴",
+                     GUI.Building_Meters.Build'Access, GUI.Building_Meters.Refresh'Access),
+         Building_Meter_Reading_Page =>
+           Describe (Consumption_Section, "Zählerstände Gebäude", "Verbrauchserfassung", "▤",
+                     GUI.Building_Meter_Readings.Build'Access, GUI.Building_Meter_Readings.Refresh'Access),
+         Unit_Meter_Page =>
+           Describe (Consumption_Section, "Zähler Einheiten", "Verbrauchserfassung", "◴",
+                     GUI.Unit_Meters.Build'Access, GUI.Unit_Meters.Refresh'Access),
+         Unit_Meter_Reading_Page =>
+           Describe (Consumption_Section, "Zählerstände Einheiten", "Verbrauchserfassung", "▤",
+                     GUI.Unit_Meter_Readings.Build'Access, GUI.Unit_Meter_Readings.Refresh'Access));
 
       App : NAT.Application.Application_Type;
       Header, Header_Spacer, Body_Panel, Sidebar, Page, Footer : NAT.Panels.Panel_Type;
-      Brand, Header_Subtitle, Footer_Status, Nav_General, Nav_Data, Nav_Consumption : NAT.Labels.Label_Type;
+      Brand, Header_Subtitle, Footer_Status : NAT.Labels.Label_Type;
+      Nav_Headings : array (Section_Kind) of NAT.Labels.Label_Type;
       Page_Heading, Page_Subtitle : NAT.Labels.Label_Type;
       Menu_Bar : NAT.Menus.Menu_Bar_Type;
-      File_Menu, General_Menu, Data_Menu, Consumption_Menu : NAT.Menus.Menu_Type;
+      File_Menu : NAT.Menus.Menu_Type;
+      Section_Menus : array (Section_Kind) of NAT.Menus.Menu_Type;
       Current_Page : Page_Kind := Overview_Page;
 
       procedure Navigate (Kind : Page_Kind);
@@ -77,26 +133,11 @@ package body GUI.Main is
       Menu_Items : array (Page_Kind) of Navigation_Menu_Item;
       Exit_Item : Navigation_Menu_Item;
 
-      procedure Refresh_Page (Kind : Page_Kind) is
-      begin
-         case Kind is
-            when Overview_Page => GUI.Overview.Refresh;
-            when Property_Page => GUI.Properties.Refresh;
-            when Building_Page => GUI.Buildings.Refresh;
-            when Unit_Page => GUI.Units.Refresh;
-            when Metertype_Page => GUI.Metertypes.Refresh;
-            when Building_Meter_Page => GUI.Building_Meters.Refresh;
-            when Building_Meter_Reading_Page => GUI.Building_Meter_Readings.Refresh;
-            when Unit_Meter_Page => GUI.Unit_Meters.Refresh;
-            when Unit_Meter_Reading_Page => GUI.Unit_Meter_Readings.Refresh;
-         end case;
-      end Refresh_Page;
-
       procedure Change_Page (Kind : Page_Kind) is
       begin
          if Page.Is_Alive then
             if Current_Page = Kind then
-               Refresh_Page (Kind);
+               Pages (Kind).Refresh.all;
                return;
             end if;
             Page.Destroy;
@@ -111,29 +152,14 @@ package body GUI.Main is
          Page.Create (Body_Panel);
          Page.Set_Layout (NAT.Layout.Vertical, Padding => 24, Spacing => 12);
          Page.Set_Background (Canvas);
-         Page_Heading.Create (Page, Page_Title (Kind));
+         Page_Heading.Create (Page, To_String (Pages (Kind).Heading));
          Page_Heading.Set_Font_Size (18);
          Page_Heading.Set_Font_Weight (NAT.Styles.Bold);
          Style_Label (Page_Heading, Navy);
 
-         Page_Subtitle.Create
-           (Page, (if Kind = Overview_Page then "Übersicht über alle gespeicherten Datensätze"
-                    elsif Kind = Property_Page then "Verwaltung der Liegenschaften"
-                    elsif Kind = Building_Page then "Verwaltung der Gebäude"
-                    elsif Kind = Unit_Page then "Verwaltung der Einheiten"
-                    else "Verbrauchserfassung"));
+         Page_Subtitle.Create (Page, To_String (Pages (Kind).Subtitle));
          Style_Label (Page_Subtitle, Muted);
-         case Kind is
-            when Overview_Page => GUI.Overview.Build (Page);
-            when Property_Page => GUI.Properties.Build (Page);
-            when Building_Page => GUI.Buildings.Build (Page);
-            when Unit_Page => GUI.Units.Build (Page);
-            when Metertype_Page => GUI.Metertypes.Build (Page);
-            when Building_Meter_Page => GUI.Building_Meters.Build (Page);
-            when Building_Meter_Reading_Page => GUI.Building_Meter_Readings.Build (Page);
-            when Unit_Meter_Page => GUI.Unit_Meters.Build (Page);
-            when Unit_Meter_Reading_Page => GUI.Unit_Meter_Readings.Build (Page);
-         end case;
+         Pages (Kind).Build.all (Page);
          Body_Panel.Show;
       end Change_Page;
 
@@ -159,16 +185,7 @@ package body GUI.Main is
       begin
          Navigation (Kind).Kind := Kind;
          Navigation (Kind).Create
-           (Sidebar, (case Kind is
-               when Overview_Page => "▦   Übersicht",
-               when Property_Page => "▤   Liegenschaften",
-               when Building_Page => "⌂   Gebäude",
-               when Unit_Page => "▧   Einheiten",
-               when Metertype_Page => "▤   Zählertypen",
-               when Building_Meter_Page => "◴   Zähler Gebäude",
-               when Building_Meter_Reading_Page => "▤   Zählerstände Gebäude",
-               when Unit_Meter_Page => "◴   Zähler Einheiten",
-               when Unit_Meter_Reading_Page => "▤   Zählerstände Einheiten"));
+           (Sidebar, To_String (Pages (Kind).Icon) & "   " & To_String (Pages (Kind).Caption));
          Navigation (Kind).Set_Background (Sidebar_BG);
          Navigation (Kind).Set_Foreground (Navy);
          Navigation (Kind).Set_Native_Style (Nav_Style);
@@ -184,18 +201,15 @@ package body GUI.Main is
          File_Menu.Create (Menu_Bar, "Datei");
          Exit_Item.Exit_Application := True;
          Exit_Item.Create (File_Menu, "Beenden");
-         General_Menu.Create (Menu_Bar, "Allgemein");
-         Data_Menu.Create (Menu_Bar, "Stammdaten");
-         Consumption_Menu.Create (Menu_Bar, "Verbrauchserfassung");
-         Menu_Items (Overview_Page).Kind := Overview_Page;
-         Menu_Items (Overview_Page).Create (General_Menu, "Übersicht");
-         for Kind in Entity_Kind loop
-            Menu_Items (Kind).Kind := Kind;
-            Menu_Items (Kind).Create (Data_Menu, Page_Title (Kind));
-         end loop;
-         for Kind in Consumption_Kind loop
-            Menu_Items (Kind).Kind := Kind;
-            Menu_Items (Kind).Create (Consumption_Menu, Page_Title (Kind));
+         for Section in Section_Kind loop
+            Section_Menus (Section).Create (Menu_Bar, Section_Title (Section));
+            for Kind in Page_Kind loop
+               if Pages (Kind).Section = Section then
+                  Menu_Items (Kind).Kind := Kind;
+                  Menu_Items (Kind).Create
+                    (Section_Menus (Section), To_String (Pages (Kind).Caption));
+               end if;
+            end loop;
          end loop;
       end Build_Menu;
    begin
@@ -227,26 +241,17 @@ package body GUI.Main is
       Sidebar.Set_Background (Sidebar_BG);
       Sidebar.Set_Minimum_Size (250);
       Sidebar.Set_Native_Style ("border-right: 1px solid #d5d9dc;");
-      Nav_General.Create (Sidebar, "ALLGEMEIN");
-      Nav_General.Set_Font_Size (10);
-      Nav_General.Set_Font_Weight (NAT.Styles.Bold);
-      Style_Label (Nav_General, Muted);
-      Add_Navigation (Overview_Page);
-
-      Nav_Data.Create (Sidebar, "STAMMDATEN");
-      Nav_Data.Set_Font_Size (10);
-      Nav_Data.Set_Font_Weight (NAT.Styles.Bold);
-      Style_Label (Nav_Data, Muted);
-      for Kind in Entity_Kind loop
-         Add_Navigation (Kind);
-      end loop;
-
-      Nav_Consumption.Create (Sidebar, "VERBRAUCHSERFASSUNG");
-      Nav_Consumption.Set_Font_Size (10);
-      Nav_Consumption.Set_Font_Weight (NAT.Styles.Bold);
-      Style_Label (Nav_Consumption, Muted);
-      for Kind in Consumption_Kind loop
-         Add_Navigation (Kind);
+      for Section in Section_Kind loop
+         Nav_Headings (Section).Create
+           (Sidebar, Ada.Characters.Handling.To_Upper (Section_Title (Section)));
+         Nav_Headings (Section).Set_Font_Size (10);
+         Nav_Headings (Section).Set_Font_Weight (NAT.Styles.Bold);
+         Style_Label (Nav_Headings (Section), Muted);
+         for Kind in Page_Kind loop
+            if Pages (Kind).Section = Section then
+               Add_Navigation (Kind);
+            end if;
+         end loop;
       end loop;
 
       Footer.Create (Window, Expand => False);

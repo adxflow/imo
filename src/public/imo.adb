@@ -18,12 +18,13 @@ package body IMO is
    function Is_Saved (Item : Object_Type) return Boolean is
      (Is_Current (Item) and then Stored_Id (Object_Type'Class (Item), Key) /= No_Id);
 
-   procedure Require_Unbound (Item : Object_Type'Class) is
+   function Prepare_Bind (Item : Object_Type'Class) return Session_Type is
    begin
       if Item.Session /= No_Session then
          raise State_Error with "Object is already bound";
       end if;
-   end Require_Unbound;
+      return Core.Session;
+   end Prepare_Bind;
 
    procedure Require_Bound (Item : Object_Type'Class) is
    begin
@@ -40,9 +41,8 @@ package body IMO is
    end Get_Id;
 
    procedure Open (Item : in out Object_Type; Id : Id_Type) is
-      Current : constant Session_Type := Core.Session;
+      Current : constant Session_Type := Prepare_Bind (Item);
    begin
-      Require_Unbound (Item);
       -- Bind before dispatch so the class-wide invariant holds at the
       -- hook boundary. Do_Open assigns a complete record only on success.
       Item.Session := Current;

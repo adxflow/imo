@@ -1,6 +1,5 @@
 with IMO.Model.Types; use IMO.Model.Types;
-with Ada.Strings;
-with Ada.Strings.Fixed;
+with IMO.Core.Metering;
 with IMO.Core.Buildings;
 with IMO.Core.Metertypes;
 
@@ -10,15 +9,7 @@ package body IMO.Core.Building_Meters is
    begin
       Buildings.Require_Building (Item.Building_Id);
       Metertypes.Require_Metertype (Item.Metertype_Id);
-      if Ada.Strings.Fixed.Trim (To_String (Item.Number), Ada.Strings.Both) = "" then
-         raise Data_Error with "Meter number must not be empty";
-      end if;
-      if Item.Installed_At = No_Time then
-         raise Data_Error with "Installation date is required";
-      end if;
-      if Item.Removed_At /= No_Time and then Item.Removed_At < Item.Installed_At then
-         raise Data_Error with "Removal date precedes installation";
-      end if;
+      Metering.Validate_Meter (Item.Number, Item.Installed_At, Item.Removed_At);
       if Item.Id /= No_Id then
          declare
             Previous : constant Building_Meter_Record_Type := Get_Building_Meter (Item.Id);
@@ -31,8 +22,7 @@ package body IMO.Core.Building_Meters is
          end;
          for Reading of Driver.all.Get_Building_Meter_Reading_List loop
             if Reading.Building_Meter_Id = Item.Id and then
-              (Reading.Date < Item.Installed_At or else
-               (Item.Removed_At /= No_Time and then Reading.Date > Item.Removed_At))
+              not Metering.Contains_Date (Item.Installed_At, Item.Removed_At, Reading.Date)
             then
                raise Data_Error with "Meter dates would exclude existing readings";
             end if;

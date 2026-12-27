@@ -32,6 +32,11 @@ procedure Test_Meters is
    Reading_Date : constant Time_Type :=
      Time_Type (Ada.Calendar.Formatting.Value ("2026-02-01 00:00:00", Time_Zone => 0));
 
+   Earlier_Date : constant Time_Type :=
+     Time_Type (Ada.Calendar.Formatting.Value ("2025-12-31 00:00:00", Time_Zone => 0));
+   Later_Date : constant Time_Type :=
+     Time_Type (Ada.Calendar.Formatting.Value ("2026-02-02 00:00:00", Time_Zone => 0));
+
    procedure Check (Condition : Boolean; Message : String) is
    begin
       if not Condition then
@@ -86,10 +91,48 @@ begin
    end;
    Check (BM.Get_Id = No_Id, "failed save assigned an identity");
    BM.Set_Installed_At (Start_Date);
+   BM.Set_Number ("   ");
+   begin
+      BM.Save;
+      raise Program_Error with "blank building meter number accepted";
+   exception
+      when IMO.Data_Error => null;
+   end;
+   BM.Set_Number ("B-1");
+   BM.Set_Removed_At (Earlier_Date);
+   begin
+      BM.Save;
+      raise Program_Error with "building meter removal before installation accepted";
+   exception
+      when IMO.Data_Error => null;
+   end;
+   BM.Set_Removed_At (No_Time);
    BM.Save;
    UM.Create (Unit, Kind);
    UM.Set_Number ("U-1");
+   begin
+      UM.Save;
+      raise Program_Error with "missing unit meter installation accepted";
+   exception
+      when IMO.Data_Error => null;
+   end;
    UM.Set_Installed_At (Start_Date);
+   UM.Set_Number (" ");
+   begin
+      UM.Save;
+      raise Program_Error with "blank unit meter number accepted";
+   exception
+      when IMO.Data_Error => null;
+   end;
+   UM.Set_Number ("U-1");
+   UM.Set_Removed_At (Earlier_Date);
+   begin
+      UM.Save;
+      raise Program_Error with "unit meter removal before installation accepted";
+   exception
+      when IMO.Data_Error => null;
+   end;
+   UM.Set_Removed_At (No_Time);
    UM.Save;
    Check (BM.Get_Id /= UM.Get_Id, "meter identities must be distinct");
 
@@ -112,10 +155,44 @@ begin
       when IMO.Data_Error => null;
    end;
    BR.Set_Value (0.0);
+   BR.Set_Date (No_Time);
+   begin
+      BR.Save;
+      raise Program_Error with "missing building reading date accepted";
+   exception
+      when IMO.Data_Error => null;
+   end;
+   BR.Set_Date (Earlier_Date);
+   begin
+      BR.Save;
+      raise Program_Error with "building reading before installation accepted";
+   exception
+      when IMO.Data_Error => null;
+   end;
+   BR.Set_Date (Start_Date);
+   BR.Save;
+   BR.Set_Date (Reading_Date);
    BR.Save;
    UR.Create (UM);
-   UR.Set_Date (Reading_Date);
+   UR.Set_Date (Start_Date);
+   UR.Set_Value (-1.0);
+   begin
+      UR.Save;
+      raise Program_Error with "negative unit reading accepted";
+   exception
+      when IMO.Data_Error => null;
+   end;
    UR.Set_Value (12.3456);
+   UR.Set_Date (Earlier_Date);
+   begin
+      UR.Save;
+      raise Program_Error with "unit reading before installation accepted";
+   exception
+      when IMO.Data_Error => null;
+   end;
+   UR.Set_Date (Start_Date);
+   UR.Save;
+   UR.Set_Date (Reading_Date);
    UR.Save;
 
    Duplicate.Create (BM);
@@ -158,6 +235,33 @@ begin
    end;
    BM.Set_Removed_At (Reading_Date);
    BM.Save;
+   UM.Set_Removed_At (Start_Date);
+   begin
+      UM.Save;
+      raise Program_Error with "unit meter removal excluded existing readings";
+   exception
+      when IMO.Data_Error => null;
+   end;
+   UM.Set_Removed_At (Reading_Date);
+   UM.Save;
+   BR.Set_Date (Later_Date);
+   begin
+      BR.Save;
+      raise Program_Error with "building reading after removal accepted";
+   exception
+      when IMO.Data_Error => null;
+   end;
+   BR.Set_Date (Reading_Date);
+   BR.Save;
+   UR.Set_Date (Later_Date);
+   begin
+      UR.Save;
+      raise Program_Error with "unit reading after removal accepted";
+   exception
+      when IMO.Data_Error => null;
+   end;
+   UR.Set_Date (Reading_Date);
+   UR.Save;
    UR.Set_Date (No_Time);
    begin
       UR.Save;

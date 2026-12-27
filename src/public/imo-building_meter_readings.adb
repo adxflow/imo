@@ -4,15 +4,11 @@ with IMO.Core.Building_Meters;
 package body IMO.Building_Meter_Readings is
 
    procedure Create (Item : in out Building_Meter_Reading_Type; Building_Meter : Building_Meters.Building_Meter_Type) is
-      Session : constant Session_Type := Core.Session;
+      Session : constant Session_Type := Prepare_Bind (Item);
+      Building_Meter_Id : constant Id_Type := Building_Meter.Get_Id;
    begin
-      Require_Unbound (Item);
-      declare
-         Building_Meter_Id : constant Id_Type := Building_Meter.Get_Id;
-      begin
-         Core.Building_Meters.Require_Building_Meter (Building_Meter_Id);
-         Item.Data := (Building_Meter_Id => Building_Meter_Id, others => <>);
-      end;
+      Core.Building_Meters.Require_Building_Meter (Building_Meter_Id);
+      Item.Data := (Building_Meter_Id => Building_Meter_Id, others => <>);
       Item.Session := Session;
    end Create;
 

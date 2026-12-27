@@ -113,6 +113,9 @@ int main() {
     auto menu_window = sizer->GetItem(static_cast<size_t>(1))->GetWindow();
     auto body_window = sizer->GetItem(static_cast<size_t>(2))->GetWindow();
     require(menu_window && body_window, "missing layout widgets");
+    require(dynamic_cast<wxMenuBar*>(menu_window) != nullptr, "embedded bar is not a wxMenuBar");
+    require(static_cast<wxFrame*>(frame_window)->GetMenuBar() == nullptr,
+            "embedded menu was also installed above the header");
     require(menu_window->GetPosition().y >= header_window->GetPosition().y + header_window->GetSize().y &&
             body_window->GetPosition().y >= menu_window->GetPosition().y + menu_window->GetSize().y,
             "menu bar is not between header and body");

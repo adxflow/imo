@@ -11,7 +11,8 @@ project IMO is
    for Main use ("property.adb", "building.adb", "unit.adb", "meter.adb",
                  "test_properties.adb", "test_buildings.adb", "test_units.adb", "test_model.adb",
                  "test_application.adb", "test_object_api.adb",
-                 "test_validation.adb", "test_list_api.adb", "test_relationships.adb", "test_meters.adb");
+                 "test_validation.adb", "test_list_api.adb", "test_relationships.adb", "test_meters.adb",
+                 "test_memory_backend.adb");
 
    package Compiler is
       case Assertions is

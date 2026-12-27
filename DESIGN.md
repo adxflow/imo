@@ -30,14 +30,16 @@ The architecture follows the same principles as NAT (Native Ada Application Tool
       IMO.Backend (contract)
           ^           ^
           |           |
-        Memory      SQLite
+        Memory      SQL (planned)
+                      |
+                 SQLite / MySQL
 
     Public, Core, Backend
                |
              Model
 ```
 
-Arrows denote dependencies, not runtime call direction. Public bodies use Core services; Core uses the abstract backend contract. Memory and SQLite implement that contract. A private composition point may select or construct the default Memory implementation; business logic must depend only on the contract. Frontends use the Public API, not Core or raw storage operations. Public, Core and Backend use the common Model directly. Model packages depend only on standard Ada, the minimal IMO root package and other Model packages. Core and Backend never depend on public business packages; the root package remains the shared Ada namespace and exception contract.
+Arrows denote dependencies, not runtime call direction. Public bodies use Core services; Core uses the abstract backend contract. Memory implements that contract; planned persistent SQL storage will implement the same contract. A private composition point may select or construct the default Memory implementation; business logic must depend only on the contract. Frontends use the Public API, not Core or raw storage operations. Public, Core and Backend use the common Model directly. Model packages depend only on standard Ada, the minimal IMO root package and other Model packages. Core and Backend never depend on public business packages; the root package remains the shared Ada namespace and exception contract.
 
 The complete application must be usable without NAT, a database server, SQLite, a web server or any other external runtime library. The default Memory backend is real, functional storage, not merely a test double. A concrete persistent backend and a frontend can be added independently. The application must not require either.
 
@@ -66,8 +68,8 @@ imo/
 │   │   └── imo-core-units.ads / adb
 │   ├── backend/
 │   │   ├── imo-backend.ads
-│   │   ├── imo-backend-memory.ads
-│   │   └── imo-backend-memory.adb
+│   │   ├── imo-backend-memory.ads / adb
+│   │   └── imo-backend-memory_storage.ads / adb
 │   └── frontend/
 │       ├── gui/
 │       ├── web/
@@ -330,14 +332,35 @@ Prefer one application owner task initially. Concurrent mutation or multi-user a
 
 Define a small, strongly typed, application-owned storage contract in IMO.Backend. Use Ada limited interfaces, abstract operations and dispatching where a genuine substitution point is needed.
 
-- Memory is the default backend, using standard Ada containers or equally simple Ada structures.
-- SQLite is a planned optional local persistent implementation.
-- PostgreSQL or other storage systems may follow if justified.
+- Memory is the default backend, using standard Ada vectors.
+- SQL is the planned optional persistent backend, initially using SQLite and later MySQL if required.
+- Other storage systems may follow if justified.
 - A mock/fault-injection implementation may be used for testing.
 
 A backend stores and retrieves the same typed Model record values and provides the storage-level atomicity required by the contract. Each entity has a single Save operation that inserts when Id equals No_Id and otherwise updates an existing record. Core performs validation before dispatching Save. The backend does not decide business policy. Prefer typed operations over arbitrary table names, field names, SQL strings or untyped payloads. Use the independent Model record and vector declarations directly in the contract; never depend on public editable handle internals, Core services or concrete backends. No circular package dependencies.
 
 Use four uniform storage operations per entity: `Save_<Entity>`, `Get_<Entity>`, `Delete_<Entity>` and `Get_<Entity>_List`. Each list operation returns an unfiltered snapshot. Core validates relationship-based filters and selects matching records from the full snapshot, for example Get_Building_List_From_Property_Id and Get_Unit_List_From_Building_Id. No_Id is an unassigned identity, not a list-filter sentinel. Keep filtered storage queries out of the initial backend contract; only extend it if demonstrated performance requirements justify a design review.
+
+### Backend-private generic storage
+
+OOP (the limited Backend_Type interface) is the substitution boundary. Ada generics are an internal reuse mechanism rather than a new public framework. Memory_Type continues to own the eight existing, strongly typed Model vectors and one shared Last_Id. The private IMO.Backend.Memory_Storage generic takes the existing record type and vector package, simple typed ID getter/setter subprograms and an entity name for diagnostics. Each entity instantiates it once in the Memory body. The generic implements Find, Save, Get and Delete; the typed Get_<Entity>_List wrappers return detached vector values directly. Model, Core, the abstract backend contract, Public and frontends remain unchanged.
+
+On insert, advance the shared identity sequence only after a successful append. On update, require the existing identity and replace its record without changing the sequence. A missing identity continues to raise Not_Found with the entity-specific message. Reset clears all vectors but retains Last_Id across Initialize/Shutdown sessions. Each instance operates only on the vector passed to it; it has no global storage, independent sequence or business validation. The all-entity Public API regression test exercises insert, update, lookup, deletion, detached snapshots and reset/identity behavior.
+
+### Persistent SQL direction (not implemented)
+
+```text
+IMO.Backend (typed contract)
+├── Memory
+│   └── Memory_Storage generic using Model vectors
+└── SQL (planned)
+    ├── SQL_Storage generic and typed entity mappings
+    └── Common database interface
+        ├── SQLite driver
+        └── MySQL driver
+```
+
+Keep SQL prepared-statement handling, CRUD logic and Record-to-column mappings behind the backend interface. Each entity can have its own small SQL mapping package when persistent storage is introduced. Share genuinely common SQL operations and mappings across database drivers; keep native connections, parameter binding implementations, dialects, schema migrations and transaction semantics driver-specific. Implement SQLite first and extract only proven common parts when introducing MySQL. Keep persistent backends optional and out of the default Memory build. In particular, persistent initialization/shutdown must never interpret Memory's Reset behavior as permission to erase persisted data; define the persistent lifecycle, durable global identity allocation and transactions before implementing a SQL driver.
 
 Only the application composition/configuration boundary and backend extensions may need to know a concrete implementation. Ordinary clients should be able to use IMO.Application.Initialize with Memory or explicitly configure another backend at initialization without changing business operations. Runtime backend selection at initialization is the intended direction, unlike NAT's build-selected native driver. Changing backend on a live application is not promised.
 
@@ -383,7 +406,7 @@ Before 1.0, refine the API deliberately. After 1.0, preserve documented source c
 
 This design is the architecture baseline, not an inventory of implemented features. The initial Property, Building and Unit implementation uses monotonic Memory identifiers, editable objects whose lifecycle is derived from session and record identity, one shared Model data record per entity and standard Ada vectors. Property contains a name; Building contains its Property_Id, name and address; Unit contains its Building_Id, name, positive decimal fixed-point area in square metres (Area_Type, delta 0.01) and an integer Floor (0 = ground floor, negative values = below ground). Core validates nonblank names, required parents and restricted deletion at both relationship levels. Filtered lists accept a saved editable parent or a detached parent record validated in the active store. Copies of records and lists remain readable between sessions; editable handles are session-checked. The separate metering entities extend the same model with typed relationships, date/value validation and restricted deletion. No external storage, transaction API, concurrent access, consumption calculation or further business modules are implemented.
 
-The developer verified the previous two-entity baseline at commit `673b9fe` on Linux: all eight tests passed with assertions enabled and disabled, with no compiler warnings. The English three-level API deliberately replaces the initial German API before a stable release; there are no compatibility aliases. The extended metering implementation and ten-test suite require fresh compilation and testing; GNAT/GPRbuild were unavailable in the editing environment.
+The developer verified the previous two-entity baseline at commit `673b9fe` on Linux: all eight tests passed with assertions enabled and disabled, with no compiler warnings. The English three-level API deliberately replaces the initial German API before a stable release; there are no compatibility aliases. The extended eleven-test suite, including the new Memory_Storage regression, requires fresh compilation and testing; GNAT/GPRbuild were unavailable in the editing environment.
 
 ## 10. Design review question
 

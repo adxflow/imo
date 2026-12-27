@@ -23,7 +23,7 @@ Frontend (optional)
         |
       Backend
         ^
-   Memory / SQLite
+   Memory / SQL (planned: SQLite, MySQL)
 
 Public, Core, Backend
         |
@@ -32,7 +32,15 @@ Public, Core, Backend
 
 Model defines shared types in IMO.Model.Types and one record and vector package per entity. Core and Backend depend directly on Model; Public aliases its types and vector packages, sharing one canonical record per entity. Model needs no application initialization.
 
-IMO is the application, not its GUI or database. The intended default configuration uses Memory storage and standard Ada only. SQLite and a NAT-based GUI can be added independently.
+IMO is the application, not its GUI or database. The default configuration uses Memory storage and standard Ada only. Persistent SQL storage and a NAT-based GUI are independent extensions.
+
+### Backend organization
+
+- `IMO.Backend` — typed abstract interface, unchanged by the Memory refactoring.
+- `IMO.Backend.Memory` — eight typed vectors and one shared identity sequence.
+- `IMO.Backend.Memory_Storage` — private Ada generic implementing shared Find, Save, Get and Delete behavior using the existing Model vector packages. One instance per entity; no Model or Public API changes.
+
+A planned optional SQL backend will share typed entity mappings and generic SQL storage logic over interchangeable SQLite and MySQL drivers. Neither SQL nor its drivers are implemented or required for the default build.
 
 ### Core organization
 
@@ -187,7 +195,7 @@ Run all tests with assertions enabled and disabled:
 ./tests/run.sh
 ```
 
-The test runner includes the model, three entity and five Public API suites: application context, object lifecycle, validation and failed writes, list snapshots and relationship integrity. The metering suite covers both separate meter and reading paths. The Public API suites require no direct Model, Core or Backend access.
+The test runner includes the model, three entity and five Public API suites: application context, object lifecycle, validation and failed writes, list snapshots and relationship integrity. The metering suite covers both separate meter and reading paths. The new `test_memory_backend` exercises all eight generic storage instances through the Public API, including insertion, replacement of nonfirst vector elements, lookup after deletion, missing IDs, snapshots, and the shared monotonic ID sequence across application sessions. The Public API suites require no direct Model, Core or Backend access.
 
 The build script uses the default Memory backend and forwards additional arguments to GPRbuild. For example, to build with assertions disabled:
 
@@ -195,7 +203,7 @@ The build script uses the default Memory backend and forwards additional argumen
 ./build.sh -XIMO_ASSERTIONS=disabled
 ```
 
-Baseline verification (2026-12-26): the developer reported a warning-free build and all eight tests passing in both assertion modes at commit `673b9fe` (previous two-entity API). The extended ten-test suite requires a fresh build and run; the metering changes were not executable in the editing environment because GNAT/GPRbuild were unavailable.
+Baseline verification (2026-12-26): the developer reported a warning-free build and all eight tests passing in both assertion modes at commit `673b9fe` (previous two-entity API). The eleven-test suite, including the generic Memory refactoring, requires a fresh build and run. GNAT/GPRbuild are unavailable in the editing environment; the new tests have not been executed here.
 
 Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
 

@@ -12,8 +12,16 @@ package body GUI.Editors is
       end if;
    end On_Click;
 
+   overriding procedure On_Click (Item : in out Copy_Button_Type) is
+   begin
+      if Item.Handler /= null then
+         Item.Handler.all;
+      end if;
+   end On_Click;
+
    procedure Create (Item : in out Editor_Type; Parent : in out NAT.Panels.Panel_Type;
-                     Title : String; Handler : not null Action_Handler) is
+                     Title : String; Handler : not null Action_Handler;
+                     On_Copy : Copy_Handler := null) is
    begin
       for Action in Action_Kind loop
          Item.Buttons (Action).Action := Action;
@@ -28,6 +36,10 @@ package body GUI.Editors is
       Style_Label (Item.Heading, Navy);
       Item.Heading.Set_Font_Weight (NAT.Styles.Bold);
       Item.Spacer.Create (Item.Top);
+      if On_Copy /= null then
+         Item.Copy_Button.Handler := On_Copy;
+         Item.Copy_Button.Create (Item.Top, "Kopieren");
+      end if;
       Item.Buttons (New_Item).Create (Item.Top, "+ Neu");
 
       Item.Fields.Create (Item.Card, Expand => False);

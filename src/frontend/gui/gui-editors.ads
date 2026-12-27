@@ -8,10 +8,12 @@ with GUI.Utils; use GUI.Utils;
 
 package GUI.Editors is
    type Action_Handler is access procedure (Action : Action_Kind);
+   type Copy_Handler is access procedure;
    type Editor_Type is tagged limited private;
 
    procedure Create (Item : in out Editor_Type; Parent : in out NAT.Panels.Panel_Type;
-                     Title : String; Handler : not null Action_Handler);
+                     Title : String; Handler : not null Action_Handler;
+                     On_Copy : Copy_Handler := null);
    procedure Add_Field (Item : in out Editor_Type; Field : in out GUI.Fields.Entry_Field_Type;
                         Caption : String);
    procedure Add_Selector (Item : in out Editor_Type;
@@ -36,9 +38,15 @@ private
    overriding procedure On_Click (Item : in out Action_Button);
    type Action_Buttons is array (Action_Kind) of Action_Button;
 
+   type Copy_Button_Type is new NAT.Buttons.Button_Type with record
+      Handler : Copy_Handler := null;
+   end record;
+   overriding procedure On_Click (Item : in out Copy_Button_Type);
+
    type Editor_Type is tagged limited record
       Card, Top, Spacer, Fields, Actions : NAT.Panels.Panel_Type;
       Heading, Status : NAT.Labels.Label_Type;
       Buttons : Action_Buttons;
+      Copy_Button : Copy_Button_Type;
    end record;
 end GUI.Editors;

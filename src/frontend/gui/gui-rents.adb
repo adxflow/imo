@@ -71,6 +71,27 @@ package body GUI.Rents is
       end;
    end Load_Form;
 
+   procedure Copy_Form is
+      Row : constant Natural := Table.Selected_Row;
+   begin
+      if Editor_Id = No_Id or else Row = 0 or else Row > Items.Count then
+         Editor.Set_Status ("Bitte einen Datensatz auswählen.");
+         return;
+      end if;
+      declare
+         Item : constant IMO.Rents.Rent_Record_Type :=
+           Items.Element (Positive (Row));
+      begin
+         Reset_Form;
+         Lease_Field.Set_Id (Item.Lease_Id);
+         Month_Field.Set_Text (Date_Image (Item.Month));
+         Base_Rent_Field.Set_Text (Money_Image (Item.Base_Rent));
+         Service_Charges_Field.Set_Text (Money_Image (Item.Service_Charges));
+         Info_Field.Set_Text (To_String (Item.Info));
+         Editor.Set_Status ("Kopie – bitte Monat anpassen und speichern.");
+      end;
+   end Copy_Form;
+
    procedure Refresh is
       New_Items : IMO.Rents.Rent_List_Type;
    begin
@@ -195,7 +216,8 @@ package body GUI.Rents is
       Table.Add_Column ("Nebenkosten (€)", 120);
       Table.Add_Column ("Info", 140);
       Table.Add_Column ("Gesamt (€)", 120);
-      Editor.Create (Parent, "Neue Mietforderung", Perform'Access);
+      Editor.Create (Parent, "Neue Mietforderung", Perform'Access,
+                     On_Copy => Copy_Form'Access);
       Editor.Add_Selector (Lease_Field, "Mietvertrag");
       Editor.Add_Field (Month_Field, "Monat (JJJJ-MM-01)");
       Editor.Add_Field (Base_Rent_Field, "Kaltmiete (€) (leer = Vertrag)");

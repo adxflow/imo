@@ -22,7 +22,7 @@ project NAT is
          for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/gtk", "examples", "tests");
       when "win32" =>
          for Languages use ("Ada");
-         for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/win32", "examples/win32", "tests");
+         for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/win32", "examples/win32", "tests", "tests/win32");
       when "wxwidgets" =>
          for Languages use ("Ada", "C++");
          for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/wxwidgets", "examples", "tests");
@@ -47,7 +47,8 @@ project NAT is
    case Backend is
       when "win32" =>
          for Main use ("win32_preview.adb", "test_checkboxes.adb", "test_selectors.adb",
-                       "test_tables.adb", "test_table_cells.adb", "test_menus.adb", "test_styles.adb");
+                       "test_tables.adb", "test_table_cells.adb", "test_menus.adb", "test_styles.adb",
+                       "test_win32_updates.adb");
       when "mock" =>
    for Main use ("hello.adb", "layout.adb", "labels.adb", "entries.adb", "checkboxes.adb", "selectors.adb", "tables.adb", "menus.adb", "dialogs.adb", "tabs.adb", "styles.adb", "test_styles.adb", "test_dialogs.adb", "test_menus.adb", "test_table_cells.adb", "test_tables.adb", "test_selectors.adb", "test_checkboxes.adb", "test_entries.adb", "test_labels.adb", "test_lifetime.adb",
                  "test_ownership.adb", "test_exceptions.adb",

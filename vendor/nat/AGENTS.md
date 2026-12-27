@@ -315,3 +315,19 @@ ancestor brush only while painting; they do not own it. Text controls
 use owned 10 pt Segoe UI fonts by default, including the list-view header.
 The Win32 script now runs the existing style test in both assertion modes.
 The follow-up visual polish and automated tests await Windows verification.
+
+### Win32 redraw batching
+
+The developer confirmed the presentation polish and reported navigation
+flicker. IMO already pairs Window.Begin_Update / End_Update including on
+exceptions; keep the application and public/core API unchanged. Win32 now
+tracks a per-frame nesting depth, sends WM_SETREDRAW only on the outer
+batch of a shown frame, defers layout during Show/WM_SIZE, moves controls
+with repaint disabled, and schedules client/child redrawing at thaw rather
+than invalidating the native menu or title bar. Close and destroy cancel
+an outstanding suspension; exceptional exit from update/layout thaws the
+frame before re-raising. The new Windows-only test exercises hidden and
+unrelated frames, nested batches, page replacement, final native geometry,
+close during update and destruction with pending update. The test scripts
+include it in both assertion modes. Native compilation and flicker testing
+remain pending in the Windows environment.

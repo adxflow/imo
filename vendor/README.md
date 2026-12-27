@@ -43,7 +43,12 @@ Unstyled panels inherit their closest painted ancestor's background. Explicitly
 coloured native BUTTON controls use BS_OWNERDRAW for flat colour, left alignment,
 pressed and focus feedback; native hit testing and events are unchanged.
 Selectors, checkboxes and unstyled buttons retain Windows system rendering. Native
-CSS and redraw batching remain optional no-ops; standard information,
+CSS remains an optional no-op; the native window supports nested redraw
+batches via WM_SETREDRAW. The outer batch performs layout without immediate
+per-widget painting, then invalidates client content and child borders while
+leaving the native menu/title bar out of the explicit redraw. Hidden windows
+are not thawed accidentally; close, destruction and exceptional exit release
+an outstanding suspension. Standard information,
 warning, error and Yes/No confirmation dialogs use MessageBoxW (No is the
 default). File dialogs, custom dialogs and tabs remain unsupported.
 
@@ -78,8 +83,8 @@ The launcher uses the existing Windows toolchain (or `NAT_TOOLCHAIN` on
 override). No wxWidgets or GTK development libraries are needed. The preview
 keeps the console subsystem so startup exceptions remain visible. Resize the window, edit the name, toggle the checkbox, select an item,
 select/double-click a table row and activate Datei > Info / Beenden.
-The status label shows the respective events. Run the six existing public
-API regression tests (including styles) in both assertion modes:
+The status label shows the respective events. Run the six existing public API regression tests (including styles) and
+Win32-specific update-batching regression in both assertion modes:
 
 ```powershell
 .\vendor\nat\tests\run-win32.bat

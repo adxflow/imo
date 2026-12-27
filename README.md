@@ -285,7 +285,8 @@ supports box/grid layout, minimum sizes, basic native font and colour
 styling, table selection, system menus and MessageBoxW confirmations.
 Explicitly styled buttons honor foreground/background colours, and unstyled
 panels inherit the parent background. Other theme-drawn controls retain
-system colours. CSS and redraw batching are optional no-ops. File/custom dialogs and tabs remain
+system colours. CSS is an optional no-op. Win32 supports nested window
+redraw batching, non-painting layout moves and deferred content redraw. File/custom dialogs and tabs remain
 unsupported. The default wxWidgets build is unchanged.
 
 For the standalone NAT preview:

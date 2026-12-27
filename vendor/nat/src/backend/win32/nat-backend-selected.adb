@@ -183,6 +183,8 @@ package body NAT.Backend.Selected is
      with Import, Convention => C, External_Name => "SelectObject";
    function System_Color (Index : C.int) return C.unsigned
      with Import, Convention => C, External_Name => "GetSysColor";
+   function Redraw_Window (Target, Area, Region : System.Address; Flags : C.unsigned) return C.int
+     with Import, Convention => C, External_Name => "RedrawWindow";
    function Invalidate (Target, Area : System.Address; Erase : C.int) return C.int
      with Import, Convention => C, External_Name => "InvalidateRect";
    function Text_Color (DC : System.Address; Color : C.unsigned) return C.unsigned
@@ -222,7 +224,13 @@ package body NAT.Backend.Selected is
    WM_Ctlcoloredit : constant C.unsigned := 16#0133#;
    WM_Ctlcolorstatic : constant C.unsigned := 16#0138#;
    WM_Close   : constant C.unsigned := 16#0010#;
+   WM_Setredraw : constant C.unsigned := 16#000B#;
    WM_Setfont : constant C.unsigned := 16#0030#;
+   RDW_Invalidate  : constant C.unsigned := 16#0001#;
+   RDW_Erase       : constant C.unsigned := 16#0004#;
+   RDW_Nochildren  : constant C.unsigned := 16#0040#;
+   RDW_Allchildren : constant C.unsigned := 16#0080#;
+   RDW_Frame       : constant C.unsigned := 16#0400#;
    WM_Command : constant C.unsigned := 16#0111#;
    WM_Notify  : constant C.unsigned := 16#004E#;
    WS_Child         : constant C.unsigned := 16#4000_0000#;
@@ -316,6 +324,7 @@ package body NAT.Backend.Selected is
       Background, Foreground : C.unsigned := 0;
       Has_Foreground : Boolean := False;
       Owner_Draw, Left_Aligned : Boolean := False;
+      Update_Depth : Natural := 0; -- Only used by already shown frames.
       Font_Size : Positive := 10;
       Font_Weight : Styles.Font_Weight_Type := Styles.Normal;
    end record;
@@ -368,6 +377,22 @@ package body NAT.Backend.Selected is
       end loop;
       return 0;
    end Background_Index;
+
+   function Window_Index (Handle : Handle_Type) return Natural is
+      I : Natural := Find (Handle);
+   begin
+      while I /= 0 loop
+         if Nodes (I).Kind = Window then return I; end if;
+         I := Find (Nodes (I).Parent);
+      end loop;
+      return 0;
+   end Window_Index;
+
+   function Is_Updating (Handle : Handle_Type) return Boolean is
+      Owner : constant Natural := Window_Index (Handle);
+   begin
+      return Owner /= 0 and then Nodes (Owner).Update_Depth /= 0;
+   end Is_Updating;
 
    function Menu_Window (Handle : Handle_Type) return HWND is
       Current : Node := Get_Node (Handle);
@@ -422,6 +447,39 @@ package body NAT.Backend.Selected is
 
    function Layout_Child (Item : Node; Parent : Handle_Type) return Boolean is
      (Item.Parent = Parent and then Item.Kind not in Menu_Bar | Menu | Menu_Item);
+
+   -- Invalidate the content once, asynchronously. Repaint child control
+   -- borders as well, but do not invalidate the frame's native menu/title bar.
+   procedure Redraw_Contents (Handle : Handle_Type) is
+      P : constant Node := Get_Node (Handle);
+      Ignored : C.int;
+      pragma Unreferenced (Ignored);
+   begin
+      Ignored := Redraw_Window (P.Native, System.Null_Address, System.Null_Address,
+                               RDW_Invalidate or RDW_Erase or RDW_Nochildren);
+      for Child of Nodes loop
+         if Layout_Child (Child, Handle) then
+            Ignored := Redraw_Window (Child.Native, System.Null_Address, System.Null_Address,
+               RDW_Invalidate or RDW_Erase or RDW_Frame or RDW_Allchildren);
+         end if;
+      end loop;
+   end Redraw_Contents;
+
+   -- WM_SETREDRAW(FALSE) on a shown top-level window temporarily removes
+   -- WS_VISIBLE but retains its pixels. Never resume a window we did not lock
+   -- (TRUE would show a hidden window). No application handler is dispatched.
+   procedure Resume_Update (Handle : Handle_Type; Repaint : Boolean) is
+      I : constant Natural := Find (Handle);
+      Target : HWND;
+      Ignored : Word;
+      pragma Unreferenced (Ignored);
+   begin
+      if I = 0 or else Nodes (I).Update_Depth = 0 then return; end if;
+      Target := Nodes (I).Native;
+      Ignored := Send_Message (Target, WM_Setredraw, 1, 0);
+      Nodes (I).Update_Depth := 0;
+      if Repaint then Redraw_Contents (Handle); end if;
+   end Resume_Update;
 
    function Flexible (Item : Node) return Boolean is
      ((Item.Kind = Panel and then Item.Expand) or else Item.Kind = Table);
@@ -480,16 +538,19 @@ package body NAT.Backend.Selected is
       Vertical : constant Boolean := P.Orientation = Layout.Vertical;
 
       procedure Place (Child : Node; X, Y, Width, Height : Integer) is
-         Ignored : C.int;
-         pragma Unreferenced (Ignored);
       begin
-         Ignored := Move_Window (Child.Native, C.int (X), C.int (Y), C.int (Width),
-            (if Child.Kind = Selector then C.int'Max (220, C.int (Height)) else C.int (Height)), 1);
+         -- MoveWindow(..., TRUE) calls UpdateWindow synchronously for each
+         -- widget. Move without painting; the outer operation invalidates once.
+         if Move_Window (Child.Native, C.int (X), C.int (Y), C.int (Width),
+            (if Child.Kind = Selector then C.int'Max (220, C.int (Height)) else C.int (Height)), 0) = 0
+         then
+            raise GUI_Error with "MoveWindow failed:" & C.unsigned'Image (Last_Error);
+         end if;
          if Child.Kind = Panel then Arrange (Child.Handle); end if;
       end Place;
    begin
       if P.Kind not in Window | Panel then return; end if;
-      if Client_Rect (P.Native, Area'Access) = 0 then return; end if;
+      if Client_Rect (P.Native, Area'Access) = 0 then raise GUI_Error with "GetClientRect failed"; end if;
       W := Integer'Max (0, Integer (Area.Right - Area.Left) - 2 * P.Padding);
       H := Integer'Max (0, Integer (Area.Bottom - Area.Top) - 2 * P.Padding);
       for Child of Nodes loop
@@ -610,8 +671,9 @@ package body NAT.Backend.Selected is
       case Message is
          when WM_Size =>
             I := Find_Native (Target);
-            if I /= 0 and then Nodes (I).Kind = Window then
+            if I /= 0 and then Nodes (I).Kind = Window and then Nodes (I).Update_Depth = 0 then
                Arrange (Nodes (I).Handle);
+               Redraw_Contents (Nodes (I).Handle);
             end if;
          when WM_Erasebkgnd =>
             I := Background_Index (Find_Native (Target));
@@ -738,6 +800,9 @@ package body NAT.Backend.Selected is
             I := Find_Native (Target);
             if I /= 0 and then Nodes (I).Kind = Window then
                -- Core owns native destruction; closing only hides the frame.
+               -- Cancel an outstanding redraw batch before hiding, so a later
+               -- End_Update cannot inadvertently restore WS_VISIBLE.
+               Resume_Update (Nodes (I).Handle, Repaint => False);
                Ignored := Show_Window (Target, SW_Hide);
                return 0;
             end if;
@@ -776,7 +841,9 @@ package body NAT.Backend.Selected is
    function Any_Visible_Window return Boolean is
    begin
       for Item of Nodes loop
-         if Item.Kind = Window and then Is_Window_Visible (Item.Native) /= 0 then
+         if Item.Kind = Window
+           and then (Item.Update_Depth /= 0 or else Is_Window_Visible (Item.Native) /= 0)
+         then
             return True;
          end if;
       end loop;
@@ -889,16 +956,17 @@ package body NAT.Backend.Selected is
       return Font;
    end New_Font;
 
-   procedure Set_Control_Font (Target : HWND; Kind : Kind_Type; Font : System.Address) is
+   procedure Set_Control_Font (Target : HWND; Kind : Kind_Type; Font : System.Address;
+                               Repaint : Boolean := True) is
       Header : HWND;
       Ignored : Word;
       pragma Unreferenced (Ignored);
    begin
-      Ignored := Send_Message (Target, WM_Setfont, SSE.To_Integer (Font), 1);
+      Ignored := Send_Message (Target, WM_Setfont, SSE.To_Integer (Font), (if Repaint then 1 else 0));
       if Kind = Table then
          Header := SSE.To_Address (Send_Message (Target, LVM_Getheader, 0, 0));
          if Header /= System.Null_Address then
-            Ignored := Send_Message (Header, WM_Setfont, SSE.To_Integer (Font), 1);
+            Ignored := Send_Message (Header, WM_Setfont, SSE.To_Integer (Font), (if Repaint then 1 else 0));
          end if;
       end if;
    end Set_Control_Font;
@@ -911,6 +979,8 @@ package body NAT.Backend.Selected is
    overriding procedure Destroy (Driver : in out Win32_Driver; Handle : Handle_Type);
    overriding procedure Show (Driver : in out Win32_Driver; Handle : Handle_Type);
    overriding procedure Run (Driver : in out Win32_Driver; Handle : Handle_Type);
+   overriding procedure Begin_Update (Driver : in out Win32_Driver; Handle : Handle_Type);
+   overriding procedure End_Update (Driver : in out Win32_Driver; Handle : Handle_Type);
    overriding procedure Set_Layout (Driver : in out Win32_Driver; Handle : Handle_Type;
       Mode : Layout.Layout_Type; Padding, Spacing, Columns : Natural);
    overriding procedure Set_Background (Driver : in out Win32_Driver; Handle : Handle_Type; Color : Styles.Color_Type);
@@ -1021,7 +1091,7 @@ package body NAT.Backend.Selected is
          end if;
          if Kind in Label | Button | Text_Entry | Checkbox | Selector | Table then
             Font := New_Font (10, Styles.Normal);
-            Set_Control_Font (Native, Kind, Font);
+            Set_Control_Font (Native, Kind, Font, Repaint => not Is_Updating (Parent));
          end if;
          if Kind = Checkbox then
             Ignored := Send_Message (Native, BM_Setcheck, Word (Width), 0);
@@ -1060,8 +1130,16 @@ package body NAT.Backend.Selected is
          Events.Clear;
       elsif Item.Kind in Menu_Bar | Menu | Menu_Item then
          Destroy_Menu_Node (Item);
-      elsif Destroy_Window (Item.Native) = 0 then
-         raise GUI_Error with "DestroyWindow failed";
+      else
+         -- The core destroys descendants before the owner. Never retain a
+         -- redraw suspension on a destroyed (or retryable) native window.
+         if Item.Kind = Window then Resume_Update (Handle, Repaint => False); end if;
+         if Destroy_Window (Item.Native) = 0 then
+            if Item.Kind = Window and then Item.Update_Depth /= 0 then
+               Redraw_Contents (Handle);
+            end if;
+            raise GUI_Error with "DestroyWindow failed";
+         end if;
       end if;
       if Item.Brush /= System.Null_Address then Ignored := Delete_GDI_Object (Item.Brush); end if;
       if Item.Font /= System.Null_Address then Ignored := Delete_GDI_Object (Item.Font); end if;
@@ -1075,10 +1153,69 @@ package body NAT.Backend.Selected is
       pragma Unreferenced (Ignored);
    begin
       if Item.Native = System.Null_Address then raise GUI_Error; end if;
-      Arrange (Handle);
-      Ignored := Show_Window (Item.Native, SW_Show);
+      if Is_Updating (Handle) then
+         -- The final layout runs on the whole frame when the outer batch
+         -- ends. Showing the frozen frame here would defeat WM_SETREDRAW.
+         if Item.Kind /= Window and then (Window_Style (Item.Native, -16) and WS_Visible) = 0 then
+            Ignored := Show_Window (Item.Native, SW_Show);
+         end if;
+      else
+         Arrange (Handle);
+         Ignored := Show_Window (Item.Native, SW_Show);
+         Redraw_Contents (Handle);
+      end if;
       Check_Callback;
    end Show;
+
+   overriding procedure Begin_Update (Driver : in out Win32_Driver; Handle : Handle_Type) is
+      pragma Unreferenced (Driver);
+      I : constant Natural := Find (Handle);
+      Item : constant Node := Get_Node (Handle);
+      Ignored : Word;
+      pragma Unreferenced (Ignored);
+   begin
+      if Item.Kind /= Window then raise GUI_Error; end if;
+      if Item.Update_Depth = Natural'Last then raise GUI_Error with "Update depth exhausted"; end if;
+      if Item.Update_Depth /= 0 then
+         Nodes (I).Update_Depth := Item.Update_Depth + 1;
+         return;
+      end if;
+      -- The public API batches an already shown window.
+      if Is_Window_Visible (Item.Native) = 0 then return; end if;
+      Nodes (I).Update_Depth := 1;
+      begin
+         Ignored := Send_Message (Item.Native, WM_Setredraw, 0, 0);
+         Check_Callback;
+      exception
+         when others =>
+            Resume_Update (Handle, Repaint => True);
+            raise;
+      end;
+   end Begin_Update;
+
+   overriding procedure End_Update (Driver : in out Win32_Driver; Handle : Handle_Type) is
+      pragma Unreferenced (Driver);
+      I : constant Natural := Find (Handle);
+      Item : constant Node := Get_Node (Handle);
+   begin
+      if Item.Kind /= Window then raise GUI_Error; end if;
+      if Item.Update_Depth = 0 then return; end if;
+      if Item.Update_Depth > 1 then
+         Nodes (I).Update_Depth := Item.Update_Depth - 1;
+         return;
+      end if;
+      -- Keep the frame frozen throughout the final, non-painting layout.
+      begin
+         Arrange (Handle);
+         Check_Callback;
+      exception
+         when others =>
+            Resume_Update (Handle, Repaint => True);
+            raise;
+      end;
+      Resume_Update (Handle, Repaint => True);
+      Check_Callback;
+   end End_Update;
 
    overriding procedure Run (Driver : in out Win32_Driver; Handle : Handle_Type) is
       pragma Unreferenced (Driver);
@@ -1281,7 +1418,7 @@ package body NAT.Backend.Selected is
       Nodes (I).Font := Font;
       Nodes (I).Font_Size := Size;
       Nodes (I).Font_Weight := Weight;
-      Set_Control_Font (Item.Native, Item.Kind, Font);
+      Set_Control_Font (Item.Native, Item.Kind, Font, Repaint => not Is_Updating (Handle));
       if Item.Font /= System.Null_Address then Deleted := Delete_GDI_Object (Item.Font); end if;
       Check_Callback;
    end Apply_Font;
@@ -1405,7 +1542,7 @@ package body NAT.Backend.Selected is
       if Result > Word (Natural'Last) then raise GUI_Error with "LVM_INSERTCOLUMNW failed"; end if;
       -- Ensure a header created lazily with the first column uses the row font.
       if Result = 0 and then Get_Node (Handle).Font /= System.Null_Address then
-         Set_Control_Font (Target, Table, Get_Node (Handle).Font);
+         Set_Control_Font (Target, Table, Get_Node (Handle).Font, Repaint => not Is_Updating (Handle));
       end if;
    end Table_Add_Column;
 

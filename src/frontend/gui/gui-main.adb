@@ -1,4 +1,3 @@
-with IMO.Application;
 with NAT.Application;
 with NAT.Windows;
 with NAT.Panels;
@@ -22,7 +21,7 @@ with GUI.Unit_Meter_Readings;
 package body GUI.Main is
    Window : aliased NAT.Windows.Window_Type;
 
-   procedure Run is
+   procedure Run (Storage_Status : String) is
       type Page_Kind is
         (Overview_Page, Property_Page, Building_Page, Unit_Page,
          Metertype_Page, Building_Meter_Page, Building_Meter_Reading_Page,
@@ -200,7 +199,6 @@ package body GUI.Main is
          end loop;
       end Build_Menu;
    begin
-      IMO.Application.Initialize;
       App.Create;
       Window.Create (App, "ADX – Immobilienverwaltung", 1200, 850);
       GUI.Dialogs.Set_Parent (Window'Access);
@@ -256,7 +254,7 @@ package body GUI.Main is
       Footer.Set_Background (White);
       Footer.Set_Minimum_Size (0, 32);
       Footer.Set_Native_Style ("border-top: 1px solid #d5d9dc;");
-      Footer_Status.Create (Footer, "● Lokale GUI bereit   |   Memory-Testbetrieb");
+      Footer_Status.Create (Footer, "● Lokale GUI bereit   |   " & Storage_Status);
       Footer_Status.Set_Foreground (Green);
 
       Navigate (Overview_Page);
@@ -264,12 +262,10 @@ package body GUI.Main is
       App.Run;
       GUI.Dialogs.Set_Parent (null);
       if Window.Is_Alive then Window.Destroy; end if;
-      IMO.Application.Shutdown;
    exception
       when others =>
          GUI.Dialogs.Set_Parent (null);
          if Window.Is_Alive then Window.Destroy; end if;
-         IMO.Application.Shutdown;
          raise;
    end Run;
 end GUI.Main;

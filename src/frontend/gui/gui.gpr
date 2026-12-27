@@ -3,20 +3,47 @@ with "../../../vendor/nat/nat.gpr";
 project GUI extends "../../../imo.gpr" is
    type Backend_Mode is ("mock", "gtk", "wxwidgets", "win32");
    Backend : Backend_Mode := external ("NAT_BACKEND", "mock");
+   type Storage_Mode is ("memory", "sqlite");
+   Storage : Storage_Mode := external ("IMO_STORAGE", "memory");
 
-   for Source_Dirs use (".");
-   for Object_Dir use "../../../obj/frontend-gui-" & Backend;
    for Exec_Dir use "../../../bin";
-   for Main use ("gui_main.adb");
+   case Storage is
+      when "memory" =>
+         for Source_Dirs use (".");
+         for Object_Dir use "../../../obj/frontend-gui-" & Backend;
+         for Main use ("gui_main.adb");
+      when "sqlite" =>
+         for Source_Dirs use
+           (".", "sqlite", "../../backend/sql", "../../backend/sql/sqlite");
+         for Object_Dir use "../../../obj/frontend-gui-" & Backend & "-sqlite";
+         for Main use ("gui_sqlite_main.adb");
+   end case;
 
    package Builder is
-      case Backend is
-         when "win32" =>
-            for Executable ("gui_main.adb") use "imo_gui_win32";
-         when others =>
-            for Executable ("gui_main.adb") use "imo_gui";
+      case Storage is
+         when "memory" =>
+            case Backend is
+               when "win32" =>
+                  for Executable ("gui_main.adb") use "imo_gui_win32";
+               when others =>
+                  for Executable ("gui_main.adb") use "imo_gui";
+            end case;
+         when "sqlite" =>
+            case Backend is
+               when "win32" =>
+                  for Executable ("gui_sqlite_main.adb") use "imo_gui_win32_sqlite";
+               when others =>
+                  for Executable ("gui_sqlite_main.adb") use "imo_gui_sqlite";
+            end case;
       end case;
    end Builder;
 
-   package Linker renames NAT.Linker;
+   package Linker is
+      case Storage is
+         when "memory" =>
+            for Default_Switches ("Ada") use NAT.Linker'Default_Switches ("Ada");
+         when "sqlite" =>
+            for Default_Switches ("Ada") use NAT.Linker'Default_Switches ("Ada") & ("-lsqlite3");
+      end case;
+   end Linker;
 end GUI;

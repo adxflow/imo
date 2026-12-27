@@ -2,3 +2,13 @@
 /bin/
 /vendor/nat/obj/
 /vendor/nat/bin/
+
+# Local databases and SQLite sidecar files must not be committed.
+*.db
+*.db-*
+*.imo
+*.imo-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*

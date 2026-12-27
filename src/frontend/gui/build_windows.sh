@@ -41,5 +41,22 @@ if [[ -z ${NAT_WX_CXXFLAGS:-} || -z ${NAT_WX_LIBS:-} ]]; then
 fi
 export NAT_WX_CXXFLAGS NAT_WX_LIBS
 
-gprbuild -f -p -P gui.gpr -XNAT_BACKEND=wxwidgets "$@" -largs -mwindows
-bash ./deploy_windows.sh
+# GPR scenario selection is independent of wxWidgets. Keep the console
+# for the SQLite command-line filename and startup error diagnostics.
+storage=${IMO_STORAGE:-memory}
+for arg in "$@"; do
+    case "$arg" in -XIMO_STORAGE=*) storage=${arg#-XIMO_STORAGE=} ;; esac
+done
+
+if [[ "$storage" == sqlite ]]; then
+    if [[ ! -f /ucrt64/lib/libsqlite3.dll.a && ! -f /ucrt64/lib/libsqlite3.a ]]; then
+        echo 'SQLite library not found. Install mingw-w64-ucrt-x86_64-sqlite3 in MSYS2 UCRT64.' >&2
+        exit 1
+    fi
+    sqlite_lib=$(cygpath -m /ucrt64/lib)
+    gprbuild -f -p -P gui.gpr -XNAT_BACKEND=wxwidgets "$@" -largs "-L$sqlite_lib"
+    bash ./deploy_windows.sh imo_gui_sqlite.exe
+else
+    gprbuild -f -p -P gui.gpr -XNAT_BACKEND=wxwidgets "$@" -largs -mwindows
+    bash ./deploy_windows.sh
+fi

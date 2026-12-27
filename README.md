@@ -175,11 +175,11 @@ See `examples/meter.adb` and `tests/test_meters.adb`.
 - Invoices and costs
 - Meters and readings (implemented); consumption calculation (planned)
 - Operating-cost and heating-cost statements
-- Optional SQLite persistent backend and native desktop frontend (implemented independently; GUI still uses Memory)
+- Optional SQLite persistent backend and native desktop frontend (available with Memory or SQLite)
 
 ## Project status
 
-Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. The five metering entities extend this hierarchy using the same API and Memory backend. An optional NAT desktop frontend provides CRUD for the eight entities. Web and CLI entry points remain stubs. Optional SQLite persistence is implemented for all eight entities; MySQL, persistent GUI configuration, an HTTP server, CLI commands, a public transaction API, consumption calculation and further business modules remain future work.
+Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. The five metering entities extend this hierarchy using the same API and Memory backend. An optional NAT desktop frontend provides CRUD for the eight entities. Web and CLI entry points remain stubs. Optional SQLite persistence is implemented for all eight entities and can be selected independently of the desktop rendering backend; MySQL, an HTTP server, CLI commands, a public transaction API, consumption calculation and further business modules remain future work.
 
 ### Build and run
 
@@ -207,7 +207,7 @@ The build script uses the default Memory backend and forwards additional argumen
 ./build.sh -XIMO_ASSERTIONS=disabled
 ```
 
-Baseline verification (2026-12-26): the developer reported a warning-free build and all eight tests passing in both assertion modes at commit `673b9fe` (previous two-entity API). The eleven-test suite, including the generic Memory refactoring, requires a fresh build and run. GNAT/GPRbuild are unavailable in the editing environment; the new tests have not been executed here.
+Baseline verification (2026-12-27): the developer reported warning-free builds and all eleven Memory tests plus the SQLite integration test and separate-process persistence check passing in both assertion modes (26 successful test executions) at commit `977e6a4`. The new desktop composition and GUI integration test still require a fresh native build and run.
 
 Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
 
@@ -249,18 +249,14 @@ reopens a database in a separate process, in both assertion modes.
 One owning Ada task and one active context per process remain supported.
 Concurrent application writers and public multi-entity transactions are not
 supported by this initial implementation. Future schema versions and MySQL
-require separate driver-specific work. The native SQLite Ada build and test
-suite must be verified with GNAT/GPRbuild; they are not available in the
-editing environment. The GUI continues to use Memory until its composition
-and build are configured separately.
+require separate driver-specific work. The developer verified the native SQLite Ada build and both assertion modes at the baseline above. See the desktop frontend section for optional SQLite GUI configuration.
 
 ### Optional NAT desktop frontend
 
 The desktop frontend in `src/frontend/gui` uses only the public NAT and IMO APIs.
 The pure `GUI` package is a namespace. `GUI.Main` exposes only `Run` and owns the window and navigation; child packages `Style`,
 `Overview`, `Properties`, `Buildings`, `Units` and the five metering pages implement the common style
-and individual pages. `GUI_Main` is the executable entry point; the binary
-remains `bin/imo_gui`. Each page owns its own list snapshots and editor state.
+and individual pages. `GUI_Main` (Memory) and `GUI_SQLite_Main` (SQLite) initialize and shut down IMO around the same `GUI.Main.Run (Storage_Status)` call. The shell receives only the status text and has no storage selection or lifecycle logic. Each page owns its own list snapshots and editor state.
 `GUI.Utils` contains shared presentation types and general string conversions,
 and `GUI.Dialogs` confirmation dialogs bound to the shell's window. The
 reusable GUI controls are `GUI.Fields` (labelled text input and field errors),
@@ -276,8 +272,11 @@ records. Clicking a row loads its fields; + Neu resets the editor. Creating a ch
 child's parent cannot be reassigned. Failed saves keep the entered values,
 and deletion requires confirmation. All business validation remains in IMO.
 
-The frontend uses the Memory backend: records are not persisted across
-application restarts. The default application and tests do not depend on NAT.
+The default GUI uses Memory (no persistence between application restarts).
+SQLite is opt-in. The `IMO_STORAGE` GPR scenario (`memory` or `sqlite`) is
+independent of `NAT_BACKEND` (`gtk`, `wxwidgets`, `win32` or `mock`).
+The default GUI does not compile or link SQLite sources. The default
+application and tests do not depend on NAT.
 
 NAT is included as a full source snapshot under `vendor/nat` at upstream
 commit `e43bd34`, with documented local layout and GTK presentation extensions. No separate checkout, submodule, `NAT_DIR` or external
@@ -298,6 +297,28 @@ For wxWidgets (requires wx-config and wxWidgets development libraries):
 ./src/frontend/gui/build.sh wxwidgets
 ./bin/imo_gui
 ```
+
+For persistent SQLite storage, install the SQLite development library
+(e.g. `libsqlite3-dev` on Debian-based Linux), then choose either GTK or wxWidgets:
+
+```sh
+./src/frontend/gui/build.sh gtk sqlite
+./bin/imo_gui_sqlite demo.db
+# Alternatively:
+./src/frontend/gui/build.sh wxwidgets sqlite
+./bin/imo_gui_sqlite demo.db
+```
+
+The SQLite executable requires an explicit database filename. It opens an
+existing IMO database or creates one using the versioned schema. It displays
+the selected filename in the footer and does not fall back to Memory on an
+open error. Changes are persisted when the existing Save/Delete operations
+succeed. Close and reopen with the same filename to continue editing.
+Do not start concurrent writers; back up the database while the application
+is closed. Local database and SQLite sidecar files are ignored by Git.
+The Memory and SQLite binaries and object directories remain separate.
+For GNAT Studio, open `src/frontend/gui/gui.gpr` and choose the
+`IMO_STORAGE` and `NAT_BACKEND` scenarios.
 
 On Windows, the GUI uses wxWidgets (wxMSW) with MSYS2 UCRT64. From
 PowerShell in the repository root:
@@ -322,6 +343,19 @@ After linking, `deploy_windows.sh` recursively collects imported non-system
 runtime DLLs next to `bin/imo_gui.exe`, so the executable can be started without
 adding wxWidgets DLLs to PATH. No GTK installation is required for wxMSW.
 
+For the optional SQLite wxMSW build, install
+`mingw-w64-ucrt-x86_64-sqlite3` in the same MSYS2 UCRT64 environment,
+then run from PowerShell:
+
+```powershell
+.\src\frontend\gui\build_windows.bat -XIMO_STORAGE=sqlite
+.\bin\imo_gui_sqlite.exe demo.db
+```
+
+The script selects the SQLite executable for dependency collection and keeps
+a console for startup diagnostics. This new Windows SQLite combination
+requires verification on a Windows machine.
+
 ### Experimental native Windows GUI
 
 The bundled Ada-only Win32 adapter can now be selected for the IMO GUI.
@@ -333,6 +367,20 @@ console diagnostics. From the repository root in PowerShell:
 .\src\frontend\gui\build_win32.bat
 .\bin\imo_gui_win32.exe
 ```
+
+For the optional SQLite Win32 configuration, the same GPR scenario is
+available. With the MSYS2 UCRT64 SQLite package installed, a developer build
+using the default MSYS2 path can be started as follows (adjust the library
+and DLL paths if MSYS2 is installed elsewhere):
+
+```powershell
+.\src\frontend\gui\build_win32.bat -XIMO_STORAGE=sqlite -largs "-LC:\msys64\ucrt64\lib"
+$env:Path = "C:\msys64\ucrt64\bin;$env:Path"
+.\bin\imo_gui_win32_sqlite.exe demo.db
+```
+
+This optional Win32 SQLite build has not yet been verified or packaged for
+standalone distribution. The existing Memory Win32 build is unchanged.
 
 The developer confirmed the initial IMO/Win32 build running on Windows.
 The subsequent visual polish awaits a rebuild. The driver
@@ -361,7 +409,7 @@ The mock backend can be used to compile without native GUI libraries:
 ```
 
 A separate mock-backend smoke test exercises the field/selector components,
-identity mapping, and rebuilding and refreshing all eight populated pages.
+identity mapping, and rebuilding and refreshing the overview and all eight populated entity pages.
 It does not run the native desktop event loop.
 
 ```sh
@@ -369,12 +417,24 @@ It does not run the native desktop event loop.
 ./bin/test_gui_components
 ```
 
+Run the same page tests over Memory and SQLite, including reopen and
+persistence checks, with assertions enabled and disabled:
+
+```sh
+./tests/run-gui.sh
+```
+
+This requires the SQLite development library, but no native GUI libraries.
+The script uses fresh temporary databases and removes them on exit. The
+new test is supplied in source; GNAT/GPRbuild are not available in the
+editing environment for this change.
+
 Manual desktop smoke test: create a property, create a building using that
 property, create a unit using that building, edit each record, verify a
 blank name and invalid area are rejected, navigate back to the overview and
 verify the counts, total area and unit table, reset an edit using + Neu, reject deleting
 a parent with saved children, then delete the unit, building and property.
-Also create a Zählertyp, a building meter and a unit meter, and enter a reading for each. Check the table selections, red field-level validation, date/number input and restricted deletion. Confirm restarting the application starts with empty Memory storage.
+Also create a Zählertyp, a building meter and a unit meter, and enter a reading for each. Check the table selections, red field-level validation, date/number input and restricted deletion. Confirm restarting the Memory application starts empty, and restarting the SQLite application with the same database filename restores the saved entities.
 
 ### Optional Web and CLI stubs
 

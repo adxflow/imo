@@ -1,3 +1,3 @@
 package GUI.Main is
-   procedure Run;
+   procedure Run (Storage_Status : String);
 end GUI.Main;

@@ -9,6 +9,14 @@ if [ "$#" -gt 0 ]; then
     esac
 fi
 
+# Optional storage choice, independent of the native GUI backend.
+# Existing GPRbuild arguments (including -XIMO_STORAGE) are still accepted.
+if [ "$#" -gt 0 ]; then
+    case "$1" in
+        memory|sqlite) storage=$1; shift; set -- "-XIMO_STORAGE=$storage" "$@" ;;
+    esac
+fi
+
 case "$backend" in
     gtk)
         NAT_GTK_LIBS=$(pkg-config --libs gtk+-3.0)

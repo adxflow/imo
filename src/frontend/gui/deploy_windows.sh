@@ -3,12 +3,13 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 output=../../../bin
+executable=${1:-imo_gui.exe}
 objdump_tool=/ucrt64/bin/objdump.exe
 if [[ ! -x "$objdump_tool" ]]; then
     echo 'Install mingw-w64-ucrt-x86_64-binutils in MSYS2 UCRT64.' >&2
     exit 1
 fi
-if [[ ! -f "$output/imo_gui.exe" ]]; then
+if [[ ! -f "$output/$executable" ]]; then
     echo 'No IMO GUI executable found.' >&2
     exit 1
 fi
@@ -24,7 +25,7 @@ for tool in gnatmake gprbuild; do
     fi
 done
 system_dir="$(cygpath -u "${WINDIR:-C:\Windows}")/System32"
-queue=("$output/imo_gui.exe")
+queue=("$output/$executable")
 declare -A seen=()
 for ((i=0; i<${#queue[@]}; i++)); do
     binary=${queue[i]}

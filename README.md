@@ -244,6 +244,21 @@ For wxWidgets (requires wx-config and wxWidgets development libraries):
 ./bin/imo_gui
 ```
 
+On Windows, the batch file automatically selects wxWidgets (wxMSW):
+
+```bat
+src\frontend\gui\build_windows.bat
+bin\imo_gui.exe
+```
+
+Run these commands from the repository root in Command Prompt. GNAT, GPRbuild
+and a compatible MinGW C++ compiler and wxWidgets development libraries must
+already be installed. The script reads `wx-config` on PATH (also via Bash in
+an activated MSYS2 MinGW/UCRT environment), or accepts preconfigured
+`NAT_WX_CXXFLAGS` and `NAT_WX_LIBS` containing Windows-compatible build flags.
+For a shared wxWidgets build, make its runtime DLLs available on PATH.
+No GTK installation is required for wxMSW.
+
 The mock backend can be used to compile without native GUI libraries:
 
 ```sh

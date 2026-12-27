@@ -1,9 +1,11 @@
 with Ada.Containers.Vectors;
 with Ada.Exceptions;
+with Ada.Strings.Unbounded;
 with Ada.Strings.UTF_Encoding.Conversions;
 with Interfaces.C;
 with System;
 with System.Storage_Elements;
+with System.Address_To_Access_Conversions;
 with NAT.Core.Lifetime;
 
 package body NAT.Backend.Selected is
@@ -13,6 +15,7 @@ package body NAT.Backend.Selected is
    package UTF renames Ada.Strings.UTF_Encoding.Conversions;
    subtype HWND is System.Address;
    subtype Word is SSE.Integer_Address;
+   use type Ada.Containers.Count_Type;
    use type C.int;
    use type C.long;
    use type C.unsigned;
@@ -49,6 +52,69 @@ package body NAT.Backend.Selected is
       Position : Native_Point;
       Reserved : C.unsigned;
    end record with Convention => C;
+
+   type Common_Controls is record
+      Size, Classes : C.unsigned;
+   end record with Convention => C;
+
+   -- Win64 ABI layouts for the Unicode list-view messages.
+   type LV_Item is record
+      Mask : C.unsigned := 0;
+      Index, Subitem : C.int := 0;
+      State, State_Mask : C.unsigned := 0;
+      Text : System.Address := System.Null_Address;
+      Text_Max, Image : C.int := 0;
+      Param : Word := 0;
+      Indent, Group_Id : C.int := 0;
+      Columns : C.unsigned := 0;
+      Column_Ptr, Format_Ptr : System.Address := System.Null_Address;
+      Group_Index : C.int := 0;
+   end record with Convention => C;
+
+   type LV_Column is record
+      Mask : C.unsigned := 0;
+      Format, Width : C.int := 0;
+      Text : System.Address := System.Null_Address;
+      Text_Max, Subitem, Image, Order, Min_Width, Default_Width, Ideal_Width : C.int := 0;
+   end record with Convention => C;
+
+   type Notify_Header is record
+      Source : HWND;
+      Id : Word;
+      Code : C.unsigned;
+   end record with Convention => C;
+
+   type List_Notification is record
+      Header : Notify_Header;
+      Index, Subitem : C.int;
+      New_State, Old_State, Changed : C.unsigned;
+      Point : Native_Point;
+      Param : Word;
+   end record with Convention => C;
+   package Header_Access is new System.Address_To_Access_Conversions (Notify_Header);
+   package List_Access is new System.Address_To_Access_Conversions (List_Notification);
+
+   function Init_Controls (Item : access Common_Controls) return C.int
+     with Import, Convention => C, External_Name => "InitCommonControlsEx";
+   function Native_Create_Menu return System.Address
+     with Import, Convention => C, External_Name => "CreateMenu";
+   function Native_Create_Popup return System.Address
+     with Import, Convention => C, External_Name => "CreatePopupMenu";
+   function Native_Set_Menu (Target : HWND; Menu : System.Address) return C.int
+     with Import, Convention => C, External_Name => "SetMenu";
+   function Native_Draw_Menu (Target : HWND) return C.int
+     with Import, Convention => C, External_Name => "DrawMenuBar";
+   function Native_Append_Menu (Menu : System.Address; Flags : C.unsigned;
+      Id : Word; Text : System.Address) return C.int
+     with Import, Convention => C, External_Name => "AppendMenuW";
+   function Native_Destroy_Menu (Menu : System.Address) return C.int
+     with Import, Convention => C, External_Name => "DestroyMenu";
+   function Native_Delete_Menu (Menu : System.Address; Position, Flags : C.unsigned) return C.int
+     with Import, Convention => C, External_Name => "DeleteMenu";
+   function Native_Menu_Count (Menu : System.Address) return C.int
+     with Import, Convention => C, External_Name => "GetMenuItemCount";
+   function Native_Submenu (Menu : System.Address; Position : C.int) return System.Address
+     with Import, Convention => C, External_Name => "GetSubMenu";
 
    function Register_Class (Item : access Window_Class) return C.unsigned_short
      with Import, Convention => C, External_Name => "RegisterClassW";
@@ -102,6 +168,7 @@ package body NAT.Backend.Selected is
    WM_Close   : constant C.unsigned := 16#0010#;
    WM_Setfont : constant C.unsigned := 16#0030#;
    WM_Command : constant C.unsigned := 16#0111#;
+   WM_Notify  : constant C.unsigned := 16#004E#;
    WS_Child         : constant C.unsigned := 16#4000_0000#;
    WS_Visible       : constant C.unsigned := 16#1000_0000#;
    WS_Clipchildren  : constant C.unsigned := 16#0200_0000#;
@@ -109,6 +176,53 @@ package body NAT.Backend.Selected is
    WS_Overlapped    : constant C.unsigned := 16#00CF_0000#;
    WS_Ex_Clientedge : constant C.unsigned := 16#0000_0200#;
    ES_Autohscroll   : constant C.unsigned := 16#0080#;
+   WS_Vscroll       : constant C.unsigned := 16#0020_0000#;
+   BS_Autocheckbox  : constant C.unsigned := 3;
+   CBS_Dropdownlist : constant C.unsigned := 3;
+   LVS_Report       : constant C.unsigned := 1;
+   LVS_Singlesel    : constant C.unsigned := 4;
+   LVS_Showselalways : constant C.unsigned := 8;
+   LVS_EX_Fullrowselect : constant Word := 16#0020#;
+   LVS_EX_Doublebuffer  : constant Word := 16#0001_0000#;
+   BM_Getcheck : constant C.unsigned := 16#00F0#;
+   BM_Setcheck : constant C.unsigned := 16#00F1#;
+   CB_Addstring : constant C.unsigned := 16#0143#;
+   CB_Getcount : constant C.unsigned := 16#0146#;
+   CB_Getcursel : constant C.unsigned := 16#0147#;
+   CB_Resetcontent : constant C.unsigned := 16#014B#;
+   CB_Setcursel : constant C.unsigned := 16#014E#;
+   CBN_Selchange : constant Word := 1;
+   LVM_First : constant C.unsigned := 16#1000#;
+   LVM_Setbkcolor : constant C.unsigned := LVM_First + 1;
+   LVM_Getitemcount : constant C.unsigned := LVM_First + 4;
+   LVM_Deleteitem : constant C.unsigned := LVM_First + 8;
+   LVM_Deleteallitems : constant C.unsigned := LVM_First + 9;
+   LVM_Getnextitem : constant C.unsigned := LVM_First + 12;
+   LVM_Setcolumnwidth : constant C.unsigned := LVM_First + 30;
+   LVM_Getheader : constant C.unsigned := LVM_First + 31;
+   LVM_Settextcolor : constant C.unsigned := LVM_First + 36;
+   LVM_Settextbkcolor : constant C.unsigned := LVM_First + 38;
+   LVM_Setitemstate : constant C.unsigned := LVM_First + 43;
+   LVM_Setextendedstyle : constant C.unsigned := LVM_First + 54;
+   LVM_Insertitem : constant C.unsigned := LVM_First + 77;
+   LVM_Insertcolumn : constant C.unsigned := LVM_First + 97;
+   LVM_Getitemtext : constant C.unsigned := LVM_First + 115;
+   LVM_Setitemtext : constant C.unsigned := LVM_First + 116;
+   HDM_Getitemcount : constant C.unsigned := 16#1200#;
+   LVIF_Text : constant C.unsigned := 1;
+   LVIF_State : constant C.unsigned := 8;
+   LVIS_Focused : constant C.unsigned := 1;
+   LVIS_Selected : constant C.unsigned := 2;
+   LVNI_Selected : constant Word := 2;
+   LVCF_Width : constant C.unsigned := 2;
+   LVCF_Text : constant C.unsigned := 4;
+   LVN_Itemchanged : constant C.unsigned := 16#FFFF_FF9B#; -- -101
+   LVN_Itemactivate : constant C.unsigned := 16#FFFF_FF8E#; -- -114
+   MF_Popup : constant C.unsigned := 16#0010#;
+   MF_Separator : constant C.unsigned := 16#0800#;
+   MF_Byposition : constant C.unsigned := 16#0400#;
+   -- CB_ERR and list-view failure indices are negative native values.
+   No_Index : constant Word := Word'Last;
    BN_Clicked : constant Word := 0;
    EN_Change  : constant Word := 16#0300#;
    SW_Hide : constant C.int := 0;
@@ -122,7 +236,8 @@ package body NAT.Backend.Selected is
       Parent : Handle_Type;
       Kind : Kind_Type;
       Native : HWND := System.Null_Address;
-      Event : Event_Id := No_Event;
+      Event, Activation : Event_Id := No_Event;
+      Menu_Command : Word := 0;
       Orientation : Layout.Layout_Type := Layout.Vertical;
       Padding, Spacing : Natural := 4;
       Expand : Boolean := True;
@@ -132,6 +247,7 @@ package body NAT.Backend.Selected is
    Nodes : Node_Vectors.Vector;
    Events : Event_Vectors.Vector;
    Next_Handle : Handle_Type := No_Handle;
+   Next_Menu_Command : Word := 0;
    Running : Boolean := False;
    Silent : Boolean := False;
    Failed : Boolean := False;
@@ -149,7 +265,8 @@ package body NAT.Backend.Selected is
    begin
       if Target /= System.Null_Address then
          for I in 1 .. Natural (Nodes.Length) loop
-            if Nodes (I).Native = Target then return I; end if;
+            if Nodes (I).Kind not in Menu_Bar | Menu | Menu_Item
+              and then Nodes (I).Native = Target then return I; end if;
          end loop;
       end if;
       return 0;
@@ -162,6 +279,32 @@ package body NAT.Backend.Selected is
       return Nodes (I);
    end Get_Node;
 
+   function Menu_Window (Handle : Handle_Type) return HWND is
+      Current : Node := Get_Node (Handle);
+   begin
+      while Current.Kind /= Window loop
+         if Current.Parent = No_Handle then return System.Null_Address; end if;
+         Current := Get_Node (Current.Parent);
+      end loop;
+      return Current.Native;
+   end Menu_Window;
+
+   procedure Redraw_Menu (Handle : Handle_Type) is
+      Target : constant HWND := Menu_Window (Handle);
+      Ignored : C.int;
+      pragma Unreferenced (Ignored);
+   begin
+      if Target /= System.Null_Address then Ignored := Native_Draw_Menu (Target); end if;
+   end Redraw_Menu;
+
+   function Native_Count (Value : Word) return Natural is
+   begin
+      if Value > Word (Natural'Last) then
+         raise GUI_Error with "Win32 control count failed";
+      end if;
+      return Natural (Value);
+   end Native_Count;
+
    procedure Check_Callback is
    begin
       if Failed then
@@ -170,7 +313,24 @@ package body NAT.Backend.Selected is
       end if;
    end Check_Callback;
 
-   -- First milestone: box layout only. Native frame WM_SIZE relayouts the tree.
+   -- All native mutations use the same event-suppression boundary.
+   function Silent_Message (Target : HWND; Message : C.unsigned;
+                            W_Param, L_Param : Word) return Word is
+      Previous : constant Boolean := Silent;
+      Result : Word;
+   begin
+      Silent := True;
+      Result := Send_Message (Target, Message, W_Param, L_Param);
+      Silent := Previous;
+      Check_Callback;
+      return Result;
+   exception
+      when others =>
+         Silent := Previous;
+         raise;
+   end Silent_Message;
+
+   -- Box layout only. Native frame WM_SIZE relayouts the tree.
    procedure Arrange (Handle : Handle_Type) is
       P : constant Node := Get_Node (Handle);
       Area : aliased Rect;
@@ -185,7 +345,9 @@ package body NAT.Backend.Selected is
          case Item.Kind is
             when Label => return (if Vertical then 24 else 120);
             when Text_Entry => return (if Vertical then 30 else 180);
-            when Button => return (if Vertical then 32 else 120);
+            when Button | Checkbox => return (if Vertical then 32 else 120);
+            when Selector => return (if Vertical then 30 else 180);
+            when Table => return 160;
             when others => return 80;
          end case;
       end Preferred;
@@ -195,9 +357,9 @@ package body NAT.Backend.Selected is
       W := Integer'Max (0, Integer (Area.Right - Area.Left) - 2 * P.Padding);
       H := Integer'Max (0, Integer (Area.Bottom - Area.Top) - 2 * P.Padding);
       for Child of Nodes loop
-         if Child.Parent = Handle then
+         if Child.Parent = Handle and then Child.Kind not in Menu_Bar | Menu | Menu_Item then
             Count := Count + 1;
-            if Child.Kind = Panel and then Child.Expand then
+            if (Child.Kind = Panel and then Child.Expand) or else Child.Kind = Table then
                Flexible := Flexible + 1;
             else
                Fixed := Fixed + Preferred (Child);
@@ -208,16 +370,16 @@ package body NAT.Backend.Selected is
                                  - Integer'Max (0, Count - 1) * P.Spacing);
       Position := P.Padding;
       for Child of Nodes loop
-         if Child.Parent = Handle then
-            Size := (if Child.Kind = Panel and then Child.Expand
+         if Child.Parent = Handle and then Child.Kind not in Menu_Bar | Menu | Menu_Item then
+            Size := (if (Child.Kind = Panel and then Child.Expand) or else Child.Kind = Table
                      then Remaining / Integer'Max (1, Flexible)
                      else Preferred (Child));
             if Vertical then
                Ignored := Move_Window (Child.Native, C.int (P.Padding), C.int (Position),
-                                       C.int (W), C.int (Size), 1);
+                                       C.int (W), (if Child.Kind = Selector then 220 else C.int (Size)), 1);
             else
                Ignored := Move_Window (Child.Native, C.int (Position), C.int (P.Padding),
-                                       C.int (Size), C.int (H), 1);
+                                       C.int (Size), (if Child.Kind = Selector then 220 else C.int (H)), 1);
             end if;
             if Child.Kind = Panel then Arrange (Child.Handle); end if;
             Position := Position + Size + P.Spacing;
@@ -247,14 +409,60 @@ package body NAT.Backend.Selected is
             -- Capture the core event identity before leaving the native
             -- callback. Application code is dispatched later by Run.
             if Running and then not Silent then
-               I := Find_Native (SSE.To_Address (L_Param));
                Notification := (W_Param / 16#1_0000#) and 16#FFFF#;
-               if I /= 0 and then Nodes (I).Event /= No_Event
-                 and then ((Nodes (I).Kind = Button and then Notification = BN_Clicked)
-                   or else (Nodes (I).Kind = Text_Entry and then Notification = EN_Change))
-               then
-                  Events.Append (Nodes (I).Event);
+               if L_Param = 0 and then Notification = 0 then
+                  -- Menu command IDs are never reused; scope them to this frame.
+                  for Item of Nodes loop
+                     if Item.Kind = Menu_Item and then Item.Menu_Command = (W_Param and 16#FFFF#)
+                       and then Item.Activation /= No_Event
+                       and then Menu_Window (Item.Parent) = Target
+                     then
+                        Events.Append (Item.Activation);
+                        exit;
+                     end if;
+                  end loop;
+               else
+                  I := Find_Native (SSE.To_Address (L_Param));
+                  if I /= 0 and then Nodes (I).Event /= No_Event
+                    and then ((Nodes (I).Kind in Button | Checkbox and then Notification = BN_Clicked)
+                      or else (Nodes (I).Kind = Text_Entry and then Notification = EN_Change)
+                      or else (Nodes (I).Kind = Selector and then Notification = CBN_Selchange))
+                  then
+                     Events.Append (Nodes (I).Event);
+                  end if;
                end if;
+            end if;
+            return 0;
+         when WM_Notify =>
+            if Running and then not Silent and then L_Param /= 0 then
+               declare
+                  Header : constant Notify_Header :=
+                    Header_Access.To_Pointer (SSE.To_Address (L_Param)).all;
+               begin
+                  I := Find_Native (Header.Source);
+                  if I /= 0 and then Nodes (I).Kind = Table then
+                     if Header.Code = LVN_Itemchanged then
+                        declare
+                           Change : constant List_Notification :=
+                             List_Access.To_Pointer (SSE.To_Address (L_Param)).all;
+                           E : constant Event_Id := Nodes (I).Event;
+                        begin
+                           if (Change.Changed and LVIF_State) /= 0
+                             and then ((Change.New_State xor Change.Old_State) and LVIS_Selected) /= 0
+                             and then E /= No_Event and then not Events.Contains (E)
+                           then
+                              Events.Append (E);
+                           end if;
+                        end;
+                     elsif Header.Code = LVN_Itemactivate then
+                        if Nodes (I).Activation /= No_Event
+                          and then Send_Message (Header.Source, LVM_Getnextitem, No_Index, LVNI_Selected) /= No_Index
+                        then
+                           Events.Append (Nodes (I).Activation);
+                        end if;
+                     end if;
+                  end if;
+               end;
             end if;
             return 0;
          when WM_Close =>
@@ -276,8 +484,10 @@ package body NAT.Backend.Selected is
 
    procedure Ensure_Class is
       Item : aliased Window_Class;
+      Controls : aliased Common_Controls := (Size => 8, Classes => 1); -- ICC_LISTVIEW_CLASSES
    begin
       if Registered then return; end if;
+      if Init_Controls (Controls'Access) = 0 then raise GUI_Error with "InitCommonControlsEx failed"; end if;
       Instance := Module_Handle (System.Null_Address);
       if Instance = System.Null_Address then
          raise GUI_Error with "Cannot get Windows module handle";
@@ -303,6 +513,101 @@ package body NAT.Backend.Selected is
       end loop;
       return False;
    end Any_Visible_Window;
+
+   -- HMENU objects do not participate in the HWND layout tree. The core
+   -- destroys descendants first; separators are owned by their native menu.
+   function Create_Menu_Node (Kind : Kind_Type; Parent : Handle_Type;
+                              Text : String; Activation : Event_Id)
+      return Handle_Type is
+      P : constant Node := Get_Node (Parent);
+      Buffer : aliased constant C.wchar_array := C.To_C (UTF.Convert (Text));
+      Native : System.Address := System.Null_Address;
+      Command : Word := 0;
+      Position : C.int := 0;
+      Attached : Boolean := False;
+      Ignored : C.int;
+      pragma Unreferenced (Ignored);
+   begin
+      Nodes.Reserve_Capacity (Nodes.Length + 1);
+      case Kind is
+         when Menu_Bar =>
+            Native := Native_Create_Menu;
+            if Native = System.Null_Address then raise GUI_Error with "CreateMenu failed"; end if;
+            Attached := Native_Set_Menu (P.Native, Native) /= 0;
+         when Menu =>
+            Position := Native_Menu_Count (P.Native);
+            if Position < 0 then raise GUI_Error with "GetMenuItemCount failed"; end if;
+            Native := Native_Create_Popup;
+            if Native = System.Null_Address then raise GUI_Error with "CreatePopupMenu failed"; end if;
+            Attached := Native_Append_Menu (P.Native, MF_Popup, SSE.To_Integer (Native), Buffer'Address) /= 0;
+         when Menu_Item =>
+            if Next_Menu_Command = 65_534 then raise GUI_Error with "Win32 menu command IDs exhausted"; end if;
+            Next_Menu_Command := Next_Menu_Command + 1;
+            Command := Next_Menu_Command;
+            Attached := Native_Append_Menu (P.Native, 0, Command, Buffer'Address) /= 0;
+         when others => raise GUI_Error;
+      end case;
+      if not Attached then raise GUI_Error with "Win32 menu attachment failed"; end if;
+      Redraw_Menu (Parent);
+      Check_Callback;
+      Next_Handle := Next_Handle + 1;
+      Nodes.Append (Node'(Handle => Next_Handle, Parent => Parent, Kind => Kind,
+                          Native => Native, Activation => Activation, Menu_Command => Command,
+                          others => <>));
+      return Next_Handle;
+   exception
+      when others =>
+         if Attached then
+            case Kind is
+               when Menu_Bar =>
+                  Ignored := Native_Set_Menu (P.Native, System.Null_Address);
+                  Ignored := Native_Destroy_Menu (Native);
+               when Menu =>
+                  Ignored := Native_Delete_Menu (P.Native, C.unsigned (Position), MF_Byposition);
+               when Menu_Item =>
+                  Ignored := Native_Delete_Menu (P.Native, C.unsigned (Command), 0);
+               when others => null;
+            end case;
+            Redraw_Menu (Parent);
+         elsif Native /= System.Null_Address then
+            Ignored := Native_Destroy_Menu (Native);
+         end if;
+         raise;
+   end Create_Menu_Node;
+
+   procedure Destroy_Menu_Node (Item : Node) is
+      P : constant Node := Get_Node (Item.Parent);
+      Count, Ignored : C.int;
+      Removed : Boolean := False;
+      pragma Unreferenced (Ignored);
+   begin
+      case Item.Kind is
+         when Menu_Bar =>
+            if Native_Set_Menu (P.Native, System.Null_Address) = 0 then
+               raise GUI_Error with "SetMenu failed";
+            end if;
+            if Native_Destroy_Menu (Item.Native) = 0 then
+               Ignored := Native_Set_Menu (P.Native, Item.Native);
+               raise GUI_Error with "DestroyMenu failed";
+            end if;
+         when Menu =>
+            Count := Native_Menu_Count (P.Native);
+            if Count < 0 then raise GUI_Error with "GetMenuItemCount failed"; end if;
+            for Position in 0 .. Count - 1 loop
+               if Native_Submenu (P.Native, Position) = Item.Native then
+                  Removed := Native_Delete_Menu (P.Native, C.unsigned (Position), MF_Byposition) /= 0;
+                  exit;
+               end if;
+            end loop;
+            if not Removed then raise GUI_Error with "DeleteMenu submenu failed"; end if;
+         when Menu_Item =>
+            if Native_Delete_Menu (P.Native, C.unsigned (Item.Menu_Command), 0) = 0 then
+               raise GUI_Error with "DeleteMenu item failed";
+            end if;
+         when others => raise GUI_Error;
+      end case;
+      Redraw_Menu (Item.Parent);
+   end Destroy_Menu_Node;
 
    type Win32_Driver is new Driver_Type with null record;
    overriding function Create (Driver : in out Win32_Driver; Kind : Kind_Type;
@@ -353,14 +658,15 @@ package body NAT.Backend.Selected is
                     Parent : Handle_Type; Text : String;
                     Width, Height : Natural; Event, Activate_Event : Event_Id;
                     Expand : Boolean := True) return Handle_Type is
-      pragma Unreferenced (Driver, Activate_Event);
+      pragma Unreferenced (Driver);
       Native : HWND := System.Null_Address;
       Parent_Window : HWND := System.Null_Address;
       Text_Buffer : aliased constant C.wchar_array := C.To_C (UTF.Convert (Text));
       Class_Buffer : aliased constant C.wchar_array := C.To_C
         (Wide_String'(case Kind is
-           when Button => "BUTTON", when Label => "STATIC",
-           when Text_Entry => "EDIT", when others => "NAT.Win32"));
+           when Button | Checkbox => "BUTTON", when Label => "STATIC",
+           when Text_Entry => "EDIT", when Selector => "COMBOBOX",
+           when Table => "SysListView32", when others => "NAT.Win32"));
       Style : C.unsigned := WS_Child or WS_Visible;
       Extended_Style : C.unsigned := 0;
       X, Y : C.int := 0;
@@ -373,6 +679,10 @@ package body NAT.Backend.Selected is
       P : Node;
    begin
       if Next_Handle = Handle_Type'Last then raise GUI_Error with "Win32 handle exhausted"; end if;
+      if Kind in Menu_Bar | Menu | Menu_Item then
+         return Create_Menu_Node (Kind, Parent, Text, Activate_Event);
+      end if;
+      Nodes.Reserve_Capacity (Nodes.Length + 1);
       if Kind = Application then
          Ensure_Class;
          Events.Clear;
@@ -383,11 +693,18 @@ package body NAT.Backend.Selected is
             Style := WS_Overlapped or WS_Clipchildren;
             X := C.int'First; Y := C.int'First;
             W := C.int (Width); H := C.int (Height);
-         elsif Kind in Panel | Label | Button | Text_Entry then
+         elsif Kind in Panel | Label | Button | Text_Entry | Checkbox | Selector | Table then
             Parent_Window := P.Native;
             case Kind is
                when Panel => Style := Style or WS_Clipchildren;
                when Button => Style := Style or WS_Tabstop;
+               when Checkbox => Style := Style or WS_Tabstop or BS_Autocheckbox;
+               when Selector =>
+                  Style := Style or WS_Tabstop or WS_Vscroll or CBS_Dropdownlist;
+                  H := 220;
+               when Table =>
+                  Style := Style or WS_Tabstop or LVS_Report or LVS_Singlesel or LVS_Showselalways;
+                  Extended_Style := WS_Ex_Clientedge;
                when Text_Entry =>
                   Style := Style or WS_Tabstop or ES_Autohscroll;
                   Extended_Style := WS_Ex_Clientedge;
@@ -404,16 +721,24 @@ package body NAT.Backend.Selected is
          if Native = System.Null_Address then
             raise GUI_Error with "CreateWindowExW failed:" & C.unsigned'Image (Last_Error);
          end if;
-         if Kind in Label | Button | Text_Entry then
+         if Kind in Label | Button | Text_Entry | Checkbox | Selector | Table then
             Ignored := Send_Message (Native, WM_Setfont,
                                      SSE.To_Integer (Stock_Object (17)), 1);
+         end if;
+         if Kind = Checkbox then
+            Ignored := Send_Message (Native, BM_Setcheck, Word (Width), 0);
+         elsif Kind = Table then
+            Ignored := Send_Message (Native, LVM_Setextendedstyle,
+               LVS_EX_Fullrowselect or LVS_EX_Doublebuffer,
+               LVS_EX_Fullrowselect or LVS_EX_Doublebuffer);
          end if;
          Check_Callback;
       end if;
       Next_Handle := Next_Handle + 1;
       Id := Next_Handle;
       Nodes.Append (Node'(Handle => Id, Parent => Parent, Kind => Kind,
-                          Native => Native, Event => Event, Expand => Expand, others => <>));
+                          Native => Native, Event => Event, Activation => Activate_Event,
+                          Expand => Expand, others => <>));
       return Id;
    exception
       when others =>
@@ -430,6 +755,8 @@ package body NAT.Backend.Selected is
       if Item.Kind = Application then
          if Running then raise GUI_Error with "Win32 application is running"; end if;
          Events.Clear;
+      elsif Item.Kind in Menu_Bar | Menu | Menu_Item then
+         Destroy_Menu_Node (Item);
       elsif Destroy_Window (Item.Native) = 0 then
          raise GUI_Error with "DestroyWindow failed";
       end if;
@@ -533,15 +860,27 @@ package body NAT.Backend.Selected is
    end Get_Text;
 
    overriding procedure Set_Background (Driver : in out Win32_Driver; Handle : Handle_Type; Color : Styles.Color_Type) is
-      pragma Unreferenced (Driver, Handle, Color);
+      pragma Unreferenced (Driver);
+      Item : constant Node := Get_Node (Handle);
+      RGB : constant Word := Word (Color.Red) + 256 * Word (Color.Green) + 65_536 * Word (Color.Blue);
    begin
-      raise GUI_Error with "Win32 preview: Set_Background not implemented";
+      if Item.Kind /= Table then raise GUI_Error with "Win32 preview: background styling only for tables"; end if;
+      if Silent_Message (Item.Native, LVM_Setbkcolor, 0, RGB) = 0
+        or else Silent_Message (Item.Native, LVM_Settextbkcolor, 0, RGB) = 0
+      then
+         raise GUI_Error with "Win32 table background failed";
+      end if;
    end Set_Background;
 
    overriding procedure Set_Foreground (Driver : in out Win32_Driver; Handle : Handle_Type; Color : Styles.Color_Type) is
-      pragma Unreferenced (Driver, Handle, Color);
+      pragma Unreferenced (Driver);
+      Item : constant Node := Get_Node (Handle);
+      RGB : constant Word := Word (Color.Red) + 256 * Word (Color.Green) + 65_536 * Word (Color.Blue);
    begin
-      raise GUI_Error with "Win32 preview: Set_Foreground not implemented";
+      if Item.Kind /= Table then raise GUI_Error with "Win32 preview: foreground styling only for tables"; end if;
+      if Silent_Message (Item.Native, LVM_Settextcolor, 0, RGB) = 0 then
+         raise GUI_Error with "Win32 table foreground failed";
+      end if;
    end Set_Foreground;
 
    overriding procedure Set_Font_Size (Driver : in out Win32_Driver; Handle : Handle_Type; Size : Positive) is
@@ -557,111 +896,228 @@ package body NAT.Backend.Selected is
    end Set_Font_Weight;
 
    overriding procedure Set_Checked (Driver : in out Win32_Driver; Handle : Handle_Type; Checked : Boolean) is
-      pragma Unreferenced (Driver, Handle, Checked);
+      pragma Unreferenced (Driver);
+      Ignored : Word;
+      pragma Unreferenced (Ignored);
    begin
-      raise GUI_Error with "Win32 preview: Set_Checked not implemented";
+      Ignored := Silent_Message (Get_Node (Handle).Native, BM_Setcheck,
+                                 (if Checked then 1 else 0), 0);
    end Set_Checked;
 
    overriding function Is_Checked (Driver : in out Win32_Driver; Handle : Handle_Type) return Boolean is
-      pragma Unreferenced (Driver, Handle);
+      pragma Unreferenced (Driver);
    begin
-      return (raise GUI_Error with "Win32 preview: Is_Checked not implemented");
+      return Send_Message (Get_Node (Handle).Native, BM_Getcheck, 0, 0) = 1;
    end Is_Checked;
 
    overriding procedure Add_Item (Driver : in out Win32_Driver; Handle : Handle_Type; Text : String) is
-      pragma Unreferenced (Driver, Handle, Text);
+      pragma Unreferenced (Driver);
+      Buffer : aliased constant C.wchar_array := C.To_C (UTF.Convert (Text));
    begin
-      raise GUI_Error with "Win32 preview: Add_Item not implemented";
+      if Silent_Message (Get_Node (Handle).Native, CB_Addstring, 0,
+                         SSE.To_Integer (Buffer'Address)) > Word (Natural'Last)
+      then
+         raise GUI_Error with "CB_ADDSTRING failed";
+      end if;
    end Add_Item;
 
    overriding procedure Clear_Items (Driver : in out Win32_Driver; Handle : Handle_Type) is
-      pragma Unreferenced (Driver, Handle);
+      pragma Unreferenced (Driver);
+      Ignored : Word;
+      pragma Unreferenced (Ignored);
    begin
-      raise GUI_Error with "Win32 preview: Clear_Items not implemented";
+      Ignored := Silent_Message (Get_Node (Handle).Native, CB_Resetcontent, 0, 0);
    end Clear_Items;
 
    overriding procedure Set_Selected (Driver : in out Win32_Driver; Handle : Handle_Type; Index : Natural) is
-      pragma Unreferenced (Driver, Handle, Index);
+      pragma Unreferenced (Driver);
+      Target : constant HWND := Get_Node (Handle).Native;
+      Result : Word;
    begin
-      raise GUI_Error with "Win32 preview: Set_Selected not implemented";
+      if Index > Native_Count (Send_Message (Target, CB_Getcount, 0, 0)) then
+         raise GUI_Error with "Invalid selector index";
+      end if;
+      Result := Silent_Message (Target, CB_Setcursel, (if Index = 0 then No_Index else Word (Index - 1)), 0);
+      if Index /= 0 and then Result /= Word (Index - 1) then
+         raise GUI_Error with "CB_SETCURSEL failed";
+      end if;
    end Set_Selected;
 
    overriding function Get_Selected (Driver : in out Win32_Driver; Handle : Handle_Type) return Natural is
-      pragma Unreferenced (Driver, Handle);
+      pragma Unreferenced (Driver);
+      Result : constant Word := Send_Message (Get_Node (Handle).Native, CB_Getcursel, 0, 0);
    begin
-      return (raise GUI_Error with "Win32 preview: Get_Selected not implemented");
+      return (if Result = No_Index then 0 else Native_Count (Result) + 1);
    end Get_Selected;
 
-   overriding procedure Table_Add_Column (Driver : in out Win32_Driver; Handle : Handle_Type; Title : String; Width : Positive) is
-      pragma Unreferenced (Driver, Handle, Title, Width);
+   function Row_Count (Target : HWND) return Natural is
+     (Native_Count (Send_Message (Target, LVM_Getitemcount, 0, 0)));
+
+   function Column_Count (Target : HWND) return Natural is
+      Header : constant HWND := SSE.To_Address (Send_Message (Target, LVM_Getheader, 0, 0));
    begin
-      raise GUI_Error with "Win32 preview: Table_Add_Column not implemented";
+      return (if Header = System.Null_Address then 0
+              else Native_Count (Send_Message (Header, HDM_Getitemcount, 0, 0)));
+   end Column_Count;
+
+   function Selected_Row (Target : HWND) return Natural is
+      Result : constant Word := Send_Message (Target, LVM_Getnextitem, No_Index, LVNI_Selected);
+   begin
+      return (if Result = No_Index then 0 else Native_Count (Result) + 1);
+   end Selected_Row;
+
+   procedure Select_Row (Target : HWND; Row : Natural) is
+      Item : aliased LV_Item := (State_Mask => LVIS_Selected or LVIS_Focused, others => <>);
+   begin
+      if Row_Count (Target) = 0 then return; end if;
+      if Silent_Message (Target, LVM_Setitemstate, No_Index, SSE.To_Integer (Item'Address)) = 0 then
+         raise GUI_Error with "Win32 table deselection failed";
+      end if;
+      if Row /= 0 then
+         Item.State := LVIS_Selected or LVIS_Focused;
+         if Silent_Message (Target, LVM_Setitemstate, Word (Row - 1), SSE.To_Integer (Item'Address)) = 0 then
+            raise GUI_Error with "Win32 table selection failed";
+         end if;
+      end if;
+   end Select_Row;
+
+   procedure Set_Cell (Target : HWND; Row, Column : Positive; Text : String) is
+      Buffer : aliased constant C.wchar_array := C.To_C (UTF.Convert (Text));
+      Item : aliased LV_Item := (Subitem => C.int (Column - 1), Text => Buffer'Address, others => <>);
+   begin
+      if Silent_Message (Target, LVM_Setitemtext, Word (Row - 1), SSE.To_Integer (Item'Address)) = 0 then
+         raise GUI_Error with "LVM_SETITEMTEXTW failed";
+      end if;
+   end Set_Cell;
+
+   overriding procedure Table_Add_Column (Driver : in out Win32_Driver; Handle : Handle_Type; Title : String; Width : Positive) is
+      pragma Unreferenced (Driver);
+      Target : constant HWND := Get_Node (Handle).Native;
+      Buffer : aliased constant C.wchar_array := C.To_C (UTF.Convert (Title));
+      Column : aliased LV_Column := (Mask => LVCF_Width or LVCF_Text, Width => C.int (Width),
+                                   Text => Buffer'Address, others => <>);
+      Result : constant Word := Silent_Message (Target, LVM_Insertcolumn, Word (Column_Count (Target)),
+                                                SSE.To_Integer (Column'Address));
+   begin
+      if Result > Word (Natural'Last) then raise GUI_Error with "LVM_INSERTCOLUMNW failed"; end if;
    end Table_Add_Column;
 
    overriding procedure Table_Set_Column_Width (Driver : in out Win32_Driver; Handle : Handle_Type; Column, Width : Positive) is
-      pragma Unreferenced (Driver, Handle, Column, Width);
+      pragma Unreferenced (Driver);
    begin
-      raise GUI_Error with "Win32 preview: Table_Set_Column_Width not implemented";
+      if Silent_Message (Get_Node (Handle).Native, LVM_Setcolumnwidth,
+                         Word (Column - 1), Word (Width)) = 0
+      then
+         raise GUI_Error with "LVM_SETCOLUMNWIDTH failed";
+      end if;
    end Table_Set_Column_Width;
 
    overriding procedure Table_Add_Row (Driver : in out Win32_Driver; Handle : Handle_Type; Cells : Tables.Cell_Array) is
-      pragma Unreferenced (Driver, Handle, Cells);
+      pragma Unreferenced (Driver);
+      use Ada.Strings.Unbounded;
+      Target : constant HWND := Get_Node (Handle).Native;
+      Buffer : aliased constant C.wchar_array := C.To_C (UTF.Convert (To_String (Cells (Cells'First))));
+      Item : aliased LV_Item := (Mask => LVIF_Text, Index => C.int (Row_Count (Target)),
+                                Text => Buffer'Address, others => <>);
+      Index : Word := No_Index;
+      Ignored : Word;
+      pragma Unreferenced (Ignored);
    begin
-      raise GUI_Error with "Win32 preview: Table_Add_Row not implemented";
+      Index := Silent_Message (Target, LVM_Insertitem, 0, SSE.To_Integer (Item'Address));
+      if Index > Word (Natural'Last - 1) then raise GUI_Error with "LVM_INSERTITEMW failed"; end if;
+      for I in Cells'Range loop
+         if I /= Cells'First then
+            Set_Cell (Target, Positive (Index + 1), I - Cells'First + 1, To_String (Cells (I)));
+         end if;
+      end loop;
+   exception
+      when others =>
+         if Index <= Word (Natural'Last - 1) then
+            Ignored := Silent_Message (Target, LVM_Deleteitem, Index, 0);
+         end if;
+         raise;
    end Table_Add_Row;
 
    overriding procedure Table_Remove_Row (Driver : in out Win32_Driver; Handle : Handle_Type; Row : Positive) is
-      pragma Unreferenced (Driver, Handle, Row);
+      pragma Unreferenced (Driver);
+      Target : constant HWND := Get_Node (Handle).Native;
+      Previous : constant Natural := Selected_Row (Target);
+      Selection : constant Natural := (if Previous = Row then 0
+         elsif Previous > Row then Previous - 1 else Previous);
    begin
-      raise GUI_Error with "Win32 preview: Table_Remove_Row not implemented";
+      if Silent_Message (Target, LVM_Deleteitem, Word (Row - 1), 0) = 0 then
+         raise GUI_Error with "LVM_DELETEITEM failed";
+      end if;
+      if Selected_Row (Target) /= Selection then Select_Row (Target, Selection); end if;
    end Table_Remove_Row;
 
    overriding procedure Table_Set_Cell (Driver : in out Win32_Driver; Handle : Handle_Type; Row, Column : Positive; Text : String) is
-      pragma Unreferenced (Driver, Handle, Row, Column, Text);
+      pragma Unreferenced (Driver);
    begin
-      raise GUI_Error with "Win32 preview: Table_Set_Cell not implemented";
+      Set_Cell (Get_Node (Handle).Native, Row, Column, Text);
    end Table_Set_Cell;
 
    overriding function Table_Get_Cell (Driver : in out Win32_Driver; Handle : Handle_Type; Row, Column : Positive) return String is
-      pragma Unreferenced (Driver, Handle, Row, Column);
+      pragma Unreferenced (Driver);
+      Target : constant HWND := Get_Node (Handle).Native;
+      Capacity : C.int := 256;
    begin
-      return (raise GUI_Error with "Win32 preview: Table_Get_Cell not implemented");
+      loop
+         declare
+            Buffer : aliased C.wchar_array (0 .. C.size_t (Capacity - 1)) := (others => C.wide_nul);
+            Item : aliased LV_Item := (Subitem => C.int (Column - 1), Text => Buffer'Address,
+                                      Text_Max => Capacity, others => <>);
+            Copied : constant Word := Send_Message (Target, LVM_Getitemtext,
+               Word (Row - 1), SSE.To_Integer (Item'Address));
+         begin
+            if Copied < Word (Capacity - 1) then return UTF.Convert (C.To_Ada (Buffer)); end if;
+         end;
+         if Capacity > C.int'Last / 2 then raise GUI_Error with "Win32 table text too long"; end if;
+         Capacity := Capacity * 2;
+      end loop;
    end Table_Get_Cell;
 
    overriding procedure Table_Clear (Driver : in out Win32_Driver; Handle : Handle_Type) is
-      pragma Unreferenced (Driver, Handle);
+      pragma Unreferenced (Driver);
+      Target : constant HWND := Get_Node (Handle).Native;
    begin
-      raise GUI_Error with "Win32 preview: Table_Clear not implemented";
+      if Row_Count (Target) /= 0 and then Silent_Message (Target, LVM_Deleteallitems, 0, 0) = 0 then
+         raise GUI_Error with "LVM_DELETEALLITEMS failed";
+      end if;
    end Table_Clear;
 
    overriding function Table_Row_Count (Driver : in out Win32_Driver; Handle : Handle_Type) return Natural is
-      pragma Unreferenced (Driver, Handle);
+      pragma Unreferenced (Driver);
    begin
-      return (raise GUI_Error with "Win32 preview: Table_Row_Count not implemented");
+      return Row_Count (Get_Node (Handle).Native);
    end Table_Row_Count;
 
    overriding function Table_Column_Count (Driver : in out Win32_Driver; Handle : Handle_Type) return Natural is
-      pragma Unreferenced (Driver, Handle);
+      pragma Unreferenced (Driver);
    begin
-      return (raise GUI_Error with "Win32 preview: Table_Column_Count not implemented");
+      return Column_Count (Get_Node (Handle).Native);
    end Table_Column_Count;
 
    overriding procedure Table_Select_Row (Driver : in out Win32_Driver; Handle : Handle_Type; Row : Natural) is
-      pragma Unreferenced (Driver, Handle, Row);
+      pragma Unreferenced (Driver);
    begin
-      raise GUI_Error with "Win32 preview: Table_Select_Row not implemented";
+      Select_Row (Get_Node (Handle).Native, Row);
    end Table_Select_Row;
 
    overriding function Table_Selected_Row (Driver : in out Win32_Driver; Handle : Handle_Type) return Natural is
-      pragma Unreferenced (Driver, Handle);
+      pragma Unreferenced (Driver);
    begin
-      return (raise GUI_Error with "Win32 preview: Table_Selected_Row not implemented");
+      return Selected_Row (Get_Node (Handle).Native);
    end Table_Selected_Row;
 
    overriding procedure Menu_Add_Separator (Driver : in out Win32_Driver; Handle : Handle_Type) is
-      pragma Unreferenced (Driver, Handle);
+      pragma Unreferenced (Driver);
+      Item : constant Node := Get_Node (Handle);
    begin
-      raise GUI_Error with "Win32 preview: Menu_Add_Separator not implemented";
+      if Native_Append_Menu (Item.Native, MF_Separator, 0, System.Null_Address) = 0 then
+         raise GUI_Error with "AppendMenuW separator failed";
+      end if;
+      Redraw_Menu (Handle);
    end Menu_Add_Separator;
 
    overriding function Message_Dialog (Driver : in out Win32_Driver; Parent : Handle_Type;

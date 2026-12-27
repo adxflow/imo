@@ -30,9 +30,14 @@ GNAT/GPRbuild and the chosen native toolkit's system development libraries
 ## Experimental direct Win32 backend (IMO local preview)
 
 The additional `win32` build selection is a Windows x64, Ada-only NAT
-driver using Unicode Win32 calls. It supports the initial native frame,
-panel, label, button and single-line edit controls, deferred button/edit
-events and simple vertical/horizontal box layout. Unsupported widgets and
+driver using Unicode Win32 calls. It supports native frames, panels, labels, buttons, single-line edits,
+checkboxes (`BUTTON`/`BS_AUTOCHECKBOX`), selectors (`COMBOBOX`), tables
+(`SysListView32`, report mode) and native `HMENU` menu bars, items and
+separators. The core receives deferred user change, selection and activation
+events. Programmatic setters remain silent; native tables own their cells.
+Layout remains vertical/horizontal, with native system menu positioning
+and table-specific foreground/background styling. Grid, general styles,
+dialogs and tabs are not implemented. Unsupported widgets and
 required operations raise `NAT.GUI_Error`; optional presentation extensions
 retain their no-op defaults. This is not yet a backend for the full IMO GUI.
 
@@ -45,7 +50,15 @@ From the repository root in PowerShell:
 
 The launcher uses the existing Windows toolchain (or `NAT_TOOLCHAIN` on
 override). No wxWidgets or GTK development libraries are needed. The preview
-keeps the console subsystem so startup exceptions remain visible. Resize the
-window, edit the name, click the button and close the window. Verify
-Unicode text and event delivery. Native compilation and execution have not
-yet been performed in the editing environment.
+keeps the console subsystem so startup exceptions remain visible. Resize the window, edit the name, toggle the checkbox, select an item,
+select/double-click a table row and activate Datei > Info / Beenden.
+The status label shows the respective events. Run the five existing public
+API regression tests in both assertion modes:
+
+```powershell
+.\vendor\nat\tests\run-win32.bat
+```
+
+The initial basic window was confirmed working by the developer. The new
+controls, tests and native event delivery still require a Windows build and
+manual verification; the editing environment lacks GNAT/GPRbuild and Windows.

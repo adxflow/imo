@@ -275,8 +275,10 @@ Windows x64, separate from the complete IMO GUI:
 .\vendor\nat\bin\win32\win32_preview.exe
 ```
 
-It exercises a native window, panel, label, edit control and button.
-It does not yet support the complete IMO GUI. See
+It exercises native windows, panels, labels, edit controls, buttons,
+checkboxes, selectors, tables and real Windows menus. Run the five public
+API regression tests in both assertion modes with
+`.\vendor\nat\tests\run-win32.bat`. It does not yet support the complete IMO GUI. See
 [vendor/README.md](vendor/README.md) for its scope.
 
 The mock backend can be used to compile without native GUI libraries:

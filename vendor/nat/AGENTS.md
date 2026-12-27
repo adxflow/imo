@@ -284,4 +284,12 @@ and deferred events using core-issued identities. No new public API or
 core lifecycle changes. Unsupported abstract operations raise GUI_Error;
 do not silently simulate them. The preview is not a full conformance
 backend yet. Build with build-win32.bat and run bin/win32/win32_preview.exe.
-The native compilation and manual tests are pending.
+The developer confirmed the initial basic window working. The next local
+milestone adds native checkbox, selector, report-mode ListView and HMENU
+menu support. No change to public types, core dispatch or other adapters.
+Keep 1-based selection, native cell ownership, silent programmatic changes
+and deferred user events. Native menu bars remain at the system position.
+The shared checkbox, selector, table, cell and menu tests are built by
+build-win32.bat and run in both assertion modes by tests/run-win32.bat.
+The new controls and event paths await native Windows verification; general
+styling (except table colours), grid, dialogs and tabs remain unsupported.

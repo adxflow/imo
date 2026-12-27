@@ -580,7 +580,11 @@ extern "C" int nat_wx_layout(int handle, int mode, int padding, int spacing, int
         auto w = it->second.window;
         if (it->second.content->GetItemCount() != 0) return 0;
         std::unique_ptr<wxSizer> inner;
-        if (mode == 2) inner.reset(new wxFlexGridSizer(columns, spacing, spacing));
+        if (mode == 2) {
+            auto grid = std::make_unique<wxFlexGridSizer>(columns, spacing, spacing);
+            for (int col = 0; col < columns; ++col) grid->AddGrowableCol(col, 1);
+            inner = std::move(grid);
+        }
         else inner.reset(new wxBoxSizer(mode == 0 ? wxVERTICAL : wxHORIZONTAL));
         std::unique_ptr<wxBoxSizer> outer(new wxBoxSizer(wxVERTICAL));
         auto content = inner.get();
@@ -604,6 +608,12 @@ bool valid_rgb(int red, int green, int blue) {
 }
 void refresh_font(wxWindow* w) {
     w->InvalidateBestSize();
+    // Native controls can retain the minimum size of their original font.
+    if (dynamic_cast<wxStaticText*>(w) || dynamic_cast<wxButton*>(w)) {
+        w->SetMinSize(wxDefaultSize);
+        w->InvalidateBestSize();
+        w->SetMinSize(w->GetBestSize());
+    }
     for (auto parent = w->GetParent(); parent; parent = parent->GetParent()) {
         parent->InvalidateBestSize();
         // Do not lay out not-yet-shown notebook pages at zero size.
@@ -674,10 +684,7 @@ extern "C" int nat_wx_set_text(int handle, const char* text) {
         std::string plain_text(text);
         label->SetLabelText(wxString::FromUTF8(text));
         it->second.plain_text.swap(plain_text);
-        for (auto parent = label->GetParent(); parent; parent = parent->GetParent()) {
-            parent->InvalidateBestSize();
-            parent->Layout();
-        }
+        refresh_font(label);
         return 1;
     } catch (...) { return 0; }
 }

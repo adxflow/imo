@@ -49,7 +49,7 @@ package body IMO.Core is
    procedure Shutdown is
    begin
       if Is_Initialized then
-         Driver.all.Reset;
+         Driver.all.Shutdown;
          Storage := null;
          Owner := Null_Task_Id;
       end if;

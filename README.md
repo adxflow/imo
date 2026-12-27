@@ -23,7 +23,7 @@ Frontend (optional)
         |
       Backend
         ^
-   Memory / SQL (planned: SQLite, MySQL)
+   Memory / SQL (SQLite; MySQL planned)
 
 Public, Core, Backend
         |
@@ -36,11 +36,15 @@ IMO is the application, not its GUI or database. The default configuration uses 
 
 ### Backend organization
 
-- `IMO.Backend` — typed abstract interface, unchanged by the Memory refactoring.
+- `IMO.Backend` — typed abstract interface, with independent initialization and shutdown hooks.
 - `IMO.Backend.Memory` — eight typed vectors and one shared identity sequence.
 - `IMO.Backend.Memory_Storage` — private Ada generic implementing shared Find, Save, Get and Delete behavior using the existing Model vector packages. One instance per entity; no Model or Public API changes.
 
-A planned optional SQL backend will share typed entity mappings and generic SQL storage logic over interchangeable SQLite and MySQL drivers. Neither SQL nor its drivers are implemented or required for the default build.
+- `IMO.Backend.SQL` — optional persistent backend implementing the same typed operations.
+- `IMO.Backend.SQL_Storage` — private generic for prepared-statement CRUD, identity allocation and write transactions; one typed mapping per entity in `IMO.Backend.SQL.*`.
+- `IMO.Backend.SQL_Drivers` — internal connection and statement interface. The SQLite implementation calls the native SQLite C API directly from Ada. MySQL remains a future driver.
+
+No SQL library is required for the default build.
 
 ### Core organization
 
@@ -171,11 +175,11 @@ See `examples/meter.adb` and `tests/test_meters.adb`.
 - Invoices and costs
 - Meters and readings (implemented); consumption calculation (planned)
 - Operating-cost and heating-cost statements
-- Optional persistent backend and native desktop frontend
+- Optional SQLite persistent backend and native desktop frontend (implemented independently; GUI still uses Memory)
 
 ## Project status
 
-Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. The five metering entities extend this hierarchy using the same API and Memory backend. An optional NAT desktop frontend provides CRUD for the eight entities. Web and CLI entry points remain stubs. No HTTP server, CLI commands, external database, transaction API, consumption calculation or further business modules have been implemented.
+Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. The five metering entities extend this hierarchy using the same API and Memory backend. An optional NAT desktop frontend provides CRUD for the eight entities. Web and CLI entry points remain stubs. Optional SQLite persistence is implemented for all eight entities; MySQL, persistent GUI configuration, an HTTP server, CLI commands, a public transaction API, consumption calculation and further business modules remain future work.
 
 ### Build and run
 
@@ -206,6 +210,49 @@ The build script uses the default Memory backend and forwards additional argumen
 Baseline verification (2026-12-26): the developer reported a warning-free build and all eight tests passing in both assertion modes at commit `673b9fe` (previous two-entity API). The eleven-test suite, including the generic Memory refactoring, requires a fresh build and run. GNAT/GPRbuild are unavailable in the editing environment; the new tests have not been executed here.
 
 Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
+
+### Optional SQLite backend
+
+On Linux, install the SQLite development library (for example
+`libsqlite3-dev` on Debian-based distributions) in addition to GNAT and GPRbuild.
+The separate GPR project keeps SQLite out of the default build:
+
+```sh
+./build-sqlite.sh
+./tests/run-sqlite.sh
+./bin/sqlite_example demo.imo
+```
+
+Open an existing IMO database or create a new one:
+
+```ada
+with IMO.Application;
+with IMO.Application.SQLite;
+-- ... normal typed business packages ...
+
+-- In the executable's initialization:
+IMO.Application.SQLite.Initialize ("demo.imo");
+-- ... normal Create, Open, Save, Delete and list operations ...
+IMO.Application.Shutdown;
+```
+
+All successful saves and deletes are committed before returning. Shutdown
+closes the connection without erasing any data. The version-1 schema is
+embedded; an unrelated nonempty SQLite database or unsupported format is
+rejected rather than overwritten. The shared ID sequence is persisted and
+updated atomically with inserts. Area and reading values use scaled integers;
+calendar times retain their UTC date, time, fractional seconds and leap-second
+flag. Foreign keys supplement the same Core rules. The optional test runner
+uses temporary databases, exercises all eight mappings and rollback, and
+reopens a database in a separate process, in both assertion modes.
+
+One owning Ada task and one active context per process remain supported.
+Concurrent application writers and public multi-entity transactions are not
+supported by this initial implementation. Future schema versions and MySQL
+require separate driver-specific work. The native SQLite Ada build and test
+suite must be verified with GNAT/GPRbuild; they are not available in the
+editing environment. The GUI continues to use Memory until its composition
+and build are configured separately.
 
 ### Optional NAT desktop frontend
 

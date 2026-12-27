@@ -2,6 +2,7 @@ package IMO.Backend.Memory is
    type Memory_Type is new Backend_Type with private;
 
    overriding procedure Reset (Store : in out Memory_Type);
+   overriding procedure Shutdown (Store : in out Memory_Type);
 
    overriding procedure Save_Property
      (Store : in out Memory_Type; Item : in out Property_Record_Type);

@@ -39,7 +39,7 @@ The architecture follows the same principles as NAT (Native Ada Application Tool
              Model
 ```
 
-Arrows denote dependencies, not runtime call direction. Public bodies use Core services; Core uses the abstract backend contract. Memory implements that contract; planned persistent SQL storage will implement the same contract. A private composition point may select or construct the default Memory implementation; business logic must depend only on the contract. Frontends use the Public API, not Core or raw storage operations. Public, Core and Backend use the common Model directly. Model packages depend only on standard Ada, the minimal IMO root package and other Model packages. Core and Backend never depend on public business packages; the root package remains the shared Ada namespace and exception contract.
+Arrows denote dependencies, not runtime call direction. Public bodies use Core services; Core uses the abstract backend contract. Memory implements that contract; optional persistent SQL storage implements the same contract. A private composition point may select or construct the default Memory implementation; business logic must depend only on the contract. Frontends use the Public API, not Core or raw storage operations. Public, Core and Backend use the common Model directly. Model packages depend only on standard Ada, the minimal IMO root package and other Model packages. Core and Backend never depend on public business packages; the root package remains the shared Ada namespace and exception contract.
 
 The complete application must be usable without NAT, a database server, SQLite, a web server or any other external runtime library. The default Memory backend is real, functional storage, not merely a test double. A concrete persistent backend and a frontend can be added independently. The application must not require either.
 
@@ -69,7 +69,14 @@ imo/
 │   ├── backend/
 │   │   ├── imo-backend.ads
 │   │   ├── imo-backend-memory.ads / adb
-│   │   └── imo-backend-memory_storage.ads / adb
+│   │   ├── imo-backend-memory_storage.ads / adb
+│   │   └── sql/
+│   │       ├── imo-backend-sql.ads / adb
+│   │       ├── imo-backend-sql_storage.ads / adb
+│   │       ├── imo-backend-sql_values.ads / adb
+│   │       ├── imo-backend-sql_drivers.ads
+│   │       ├── imo-backend-sql-<entity>.ads / adb (eight mappings)
+│   │       └── sqlite/ (native driver, schema, composition)
 │   └── frontend/
 │       ├── gui/
 │       ├── web/
@@ -81,6 +88,7 @@ imo/
 ├── examples/
 ├── tests/
 ├── imo.gpr
+├── imo_sqlite.gpr
 ├── DESIGN.md
 ├── AGENTS.md
 └── README.md
@@ -333,7 +341,7 @@ Prefer one application owner task initially. Concurrent mutation or multi-user a
 Define a small, strongly typed, application-owned storage contract in IMO.Backend. Use Ada limited interfaces, abstract operations and dispatching where a genuine substitution point is needed.
 
 - Memory is the default backend, using standard Ada vectors.
-- SQL is the planned optional persistent backend, initially using SQLite and later MySQL if required.
+- SQL is the optional persistent backend, initially using SQLite. MySQL remains planned.
 - Other storage systems may follow if justified.
 - A mock/fault-injection implementation may be used for testing.
 
@@ -347,24 +355,26 @@ OOP (the limited Backend_Type interface) is the substitution boundary. Ada gener
 
 On insert, advance the shared identity sequence only after a successful append. On update, require the existing identity and replace its record without changing the sequence. A missing identity continues to raise Not_Found with the entity-specific message. Reset clears all vectors but retains Last_Id across Initialize/Shutdown sessions. Each instance operates only on the vector passed to it; it has no global storage, independent sequence or business validation. The all-entity Public API regression test exercises insert, update, lookup, deletion, detached snapshots and reset/identity behavior.
 
-### Persistent SQL direction (not implemented)
+### Persistent SQL backend
 
 ```text
 IMO.Backend (typed contract)
 ├── Memory
 │   └── Memory_Storage generic using Model vectors
-└── SQL (planned)
+└── SQL
     ├── SQL_Storage generic and typed entity mappings
-    └── Common database interface
+    └── SQL_Drivers (connection interface)
         ├── SQLite driver
-        └── MySQL driver
+        └── MySQL driver (planned)
 ```
 
-Keep SQL prepared-statement handling, CRUD logic and Record-to-column mappings behind the backend interface. Each entity can have its own small SQL mapping package when persistent storage is introduced. Share genuinely common SQL operations and mappings across database drivers; keep native connections, parameter binding implementations, dialects, schema migrations and transaction semantics driver-specific. Implement SQLite first and extract only proven common parts when introducing MySQL. Keep persistent backends optional and out of the default Memory build. In particular, persistent initialization/shutdown must never interpret Memory's Reset behavior as permission to erase persisted data; define the persistent lifecycle, durable global identity allocation and transactions before implementing a SQL driver.
+Keep SQL prepared-statement handling, CRUD logic and Record-to-column mappings behind the backend interface. The private SQL_Storage generic is instantiated once per entity. Its parameters are the existing Model record and vector package, trusted table/column metadata, typed ID accessors and record binding/reading subprograms. SQL_Values centralizes the exact conversion of Model values. SQL_Drivers owns the driver contract: one prepared statement at a time, parameter binding, row reading, matched-row counts and standalone write transactions. Drivers own native handles, transaction primitives, dialect-specific schema and migration handling. SQLite uses its native C API directly from Ada.
 
-Only the application composition/configuration boundary and backend extensions may need to know a concrete implementation. Ordinary clients should be able to use IMO.Application.Initialize with Memory or explicitly configure another backend at initialization without changing business operations. Runtime backend selection at initialization is the intended direction, unlike NAT's build-selected native driver. Changing backend on a live application is not promised.
+Only the application composition/configuration boundary and backend extensions know the concrete implementation. Ordinary clients use IMO.Application.Initialize for Memory or IMO.Application.SQLite.Initialize (Filename) in the optional SQLite project. Existing entity and list APIs are unchanged. Changing backend on a live application is not supported. Core calls the backend's internal Shutdown hook to end a session; Memory clears its vectors, while SQL closes its connection. SQL Reset at initialization releases pending statement resources, never persisted entities.
 
-Define ownership of backend resources, connection and transaction lifetimes, errors, identity and query semantics before implementing a persistent backend. Durable commits, migrations and recovery belong to persistent storage implementations. All conforming backends must preserve the same documented business semantics; backend-specific limitations must be explicit, not silently ignored.
+The embedded SQLite version-1 schema marks the application and schema version and rejects unrelated nonempty databases and unsupported versions. It uses foreign keys and indexes for relationships, exact scaled integers for Area_Type and Reading_Type, and canonical UTC text with a fractional-second and leap-second component for Time_Type. Text parameters preserve byte lengths. The common identity sequence is stored in one database row; allocation and insertion run in the same write transaction. Save and Delete commit before returning, roll back on failure, and report missing update/delete identities consistently with Memory. No new identity is assigned to the caller until commit succeeds. The existing Core rules remain authoritative; SQL constraints are additional protection. SQLite is not part of the default project or GUI build.
+
+The current implementation supports standalone atomic writes only. Concurrent application writers, explicit multi-entity transactions, multi-context operation, schema migration and MySQL are future work. The shared SQL generic assumes positional parameters and matched rows on updates; a future driver must implement that contract and supply its own schema initialization. Run the optional SQLite integration suite in both assertion modes, including separate-process reopen, before claiming backend conformance.
 
 ## 7. Frontend — Usability
 

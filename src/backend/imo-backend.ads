@@ -13,6 +13,7 @@ private package IMO.Backend is
    type Backend_Access is access all Backend_Type'Class;
 
    procedure Reset (Store : in out Backend_Type) is abstract;
+   procedure Shutdown (Store : in out Backend_Type) is abstract;
 
    procedure Save_Property
      (Store : in out Backend_Type; Item : in out Property_Record_Type) is abstract;

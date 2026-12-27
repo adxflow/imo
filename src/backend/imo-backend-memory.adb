@@ -15,6 +15,11 @@ package body IMO.Backend.Memory is
       -- Keep the ID sequence across application sessions.
    end Reset;
 
+   overriding procedure Shutdown (Store : in out Memory_Type) is
+   begin
+      Reset (Store);
+   end Shutdown;
+
    function Get_Id (Item : Property_Record_Type) return Id_Type is (Item.Id);
 
    procedure Set_Id (Item : in out Property_Record_Type; Id : Id_Type) is

@@ -244,19 +244,26 @@ For wxWidgets (requires wx-config and wxWidgets development libraries):
 ./bin/imo_gui
 ```
 
-On Windows, the batch file automatically selects wxWidgets (wxMSW):
+On Windows, the batch file automatically selects wxWidgets (wxMSW) using
+MSYS2 UCRT64, like the NAT Windows build. From PowerShell in the repository root:
 
-```bat
-src\frontend\gui\build_windows.bat
-bin\imo_gui.exe
+```powershell
+# Only needed if GNAT/GPRbuild is not already on PATH:
+# $env:NAT_TOOLCHAIN = 'C:\path\to\gnat\bin'
+.\src\frontend\gui\build_windows.bat
+$env:Path = "C:\msys64\ucrt64\bin;$env:Path"
+.\bin\imo_gui.exe
 ```
 
-Run these commands from the repository root in Command Prompt. GNAT, GPRbuild
-and a compatible MinGW C++ compiler and wxWidgets development libraries must
-already be installed. The script reads `wx-config` on PATH (also via Bash in
-an activated MSYS2 MinGW/UCRT environment), or accepts preconfigured
-`NAT_WX_CXXFLAGS` and `NAT_WX_LIBS` containing Windows-compatible build flags.
-For a shared wxWidgets build, make its runtime DLLs available on PATH.
+MSYS2 is expected at `C:\msys64` (set `MSYS2_ROOT` if installed elsewhere,
+and adjust the runtime DLL path above accordingly). Install the compatible
+GNAT/GPRbuild toolchain and the MSYS2 UCRT64 package
+`mingw-w64-ucrt-x86_64-wxwidgets3.2-msw`. The build script supports
+`NAT_TOOLCHAIN` (compiler bin directory), `WX_CONFIG` (default
+`/ucrt64/bin/wx-config`) and optional preconfigured
+`NAT_WX_CXXFLAGS` / `NAT_WX_LIBS`. It converts MSYS include/library
+paths to Windows paths before calling GPRbuild. If needed, also include the
+GNAT toolchain bin directory on PATH when starting the program.
 No GTK installation is required for wxMSW.
 
 The mock backend can be used to compile without native GUI libraries:

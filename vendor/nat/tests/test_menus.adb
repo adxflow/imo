@@ -74,10 +74,9 @@ begin
           and not Open_Item.Is_Alive and not About_Item.Is_Alive, "Bar destruction");
    Check (Other_Bar.Is_Alive and Label.Is_Alive, "Unrelated widget destroyed");
 
-   Bar.Create (Window, At_Top => False);
+   Bar.Create (Window);
    File_Menu.Create (Bar, "File");
    Open_Item.Create (File_Menu, "Open");
-   File_Menu.Add_Separator;
    Window.Destroy;
    Check (not Bar.Is_Alive and not File_Menu.Is_Alive and not Open_Item.Is_Alive
           and not Panel.Is_Alive and not Label.Is_Alive, "Window destruction");

@@ -1,4 +1,4 @@
-// Native geometry regression: dynamic labels, flat navigation and an embedded menu bar.
+// Native geometry regression: dynamic labels and flat navigation controls.
 #include "nat_wx.h"
 #include <wx/wx.h>
 #ifdef NAT_WX_GTK3
@@ -29,18 +29,6 @@ wxStaticText* find_label(const char* text) {
 }
 
 #ifdef NAT_WX_GTK3
-int menu_activations = 0;
-int on_menu_activate(long long event) {
-    require(event == 123, "unexpected menu event ID");
-    ++menu_activations;
-    return 0; // Exit the NAT loop after the deferred activation.
-}
-GtkWidget* first_child(GtkWidget* widget) {
-    GList* children = gtk_container_get_children(GTK_CONTAINER(widget));
-    auto result = children ? GTK_WIDGET(children->data) : nullptr;
-    g_list_free(children);
-    return result;
-}
 GtkWidget* native_label(GtkWidget* widget) {
     while (widget && !GTK_IS_LABEL(widget) && GTK_IS_BIN(widget))
         widget = gtk_bin_get_child(GTK_BIN(widget));
@@ -68,19 +56,6 @@ int main() {
     require(nat_wx_set_font_size(brand, 18), "header font");
     require(nat_wx_set_font_weight(brand, 1), "header weight");
 
-#ifdef NAT_WX_GTK3
-    const int bar = create(9, frame, "", 0, 0, 0);
-    require(nat_wx_set_minimum_size(bar, 0, 32), "menu bar minimum height");
-    require(nat_wx_set_native_style(bar,
-        "background-color: #ffffff; background-image: none; border-bottom: 1px solid #d5d9dc;"),
-        "menu bar CSS");
-    const int menu = create(10, bar, "File");
-    const int action = nat_wx_create(11, menu, "Open", 0, 0, 0, 123, on_menu_activate, 1);
-    require(action != 0, "menu item");
-    require(nat_wx_menu_add_separator(menu), "menu separator");
-    require(nat_wx_create(9, frame, "", 0, 0, 0, 0, nullptr, 1) == 0,
-            "duplicate menu bar accepted");
-#endif
     const int body = create(2, frame);
     require(nat_wx_layout(body, 1, 0, 0, 1), "body layout");
     const int sidebar = create(2, body, "", 0, 0, 0);
@@ -105,30 +80,6 @@ int main() {
     wxTheApp->Yield(true);
     check_fits(brand_label);
     check_fits(value_label);
-#ifdef NAT_WX_GTK3
-    auto header_window = brand_label->GetParent();
-    auto frame_window = header_window->GetParent();
-    auto sizer = frame_window->GetSizer();
-    require(sizer && sizer->GetItemCount() == 3, "menu not in frame layout");
-    auto menu_window = sizer->GetItem(static_cast<size_t>(1))->GetWindow();
-    auto body_window = sizer->GetItem(static_cast<size_t>(2))->GetWindow();
-    require(menu_window && body_window, "missing layout widgets");
-    require(dynamic_cast<wxMenuBar*>(menu_window) != nullptr, "embedded bar is not a wxMenuBar");
-    require(static_cast<wxFrame*>(frame_window)->GetMenuBar() == nullptr,
-            "embedded menu was also installed above the header");
-    require(menu_window->GetPosition().y >= header_window->GetPosition().y + header_window->GetSize().y &&
-            body_window->GetPosition().y >= menu_window->GetPosition().y + menu_window->GetSize().y,
-            "menu bar is not between header and body");
-    require(menu_window->GetSize().y >= 32, "menu bar height not applied");
-    auto native_bar = GTK_WIDGET(menu_window->GetHandle());
-    require(GTK_IS_MENU_BAR(native_bar), "embedded menu is not a native GTK menu bar");
-    auto menu_item = first_child(native_bar);
-    require(GTK_IS_MENU_ITEM(menu_item), "missing top-level menu");
-    auto submenu = gtk_menu_item_get_submenu(GTK_MENU_ITEM(menu_item));
-    require(GTK_IS_MENU(submenu), "missing submenu");
-    auto native_action = first_child(submenu);
-    require(GTK_IS_MENU_ITEM(native_action), "missing native menu action");
-#endif
     require(button->GetParent()->GetSize().x >= 250, "sidebar width not applied");
     require(button->GetSize().y >= 32, "navigation height not applied");
 #ifdef NAT_WX_GTK3
@@ -162,14 +113,6 @@ int main() {
     child = native_label(native);
     require(GTK_IS_LABEL(child) && gtk_label_get_xalign(GTK_LABEL(child)) == 0.0f,
             "navigation alignment lost after selection");
-#endif
-#ifdef NAT_WX_GTK3
-    // Exercise the real GTK signal, not only the backend's synthetic event queue.
-    wxTheApp->CallAfter([native_action]() { gtk_menu_item_activate(GTK_MENU_ITEM(native_action)); });
-    require(nat_wx_run(app), "embedded menu event loop");
-    require(menu_activations == 1, "embedded menu activation not delivered exactly once");
-    for (int handle : {action, menu, bar})
-        require(nat_wx_destroy(handle), "embedded menu destruction");
 #endif
     for (int handle : {value, content, nav, sidebar, body, right, spacer, brand, header, frame, app})
         require(nat_wx_destroy(handle), "destroy");

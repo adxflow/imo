@@ -122,14 +122,6 @@ void post_event(long long event, nat_click click) {
         deliver_event(event, click, generation);
     });
 }
-#ifdef NAT_WX_GTK3
-void refresh_geometry(Node& node);
-void refresh_menu_geometry(Node& node) noexcept {
-    if (!node.window) return;
-    try { refresh_geometry(node); }
-    catch (...) { std::fprintf(stderr, "NAT wxGTK menu relayout failed\n"); }
-}
-#endif
 struct Modal_Scope {
     explicit Modal_Scope(wxDialog* dialog, int custom = 0) {
         active_modal = dialog;
@@ -199,43 +191,11 @@ extern "C" int nat_wx_create(int kind_id, int parent, const char* text,
         auto p = nodes.find(parent);
         if (p == nodes.end()) return 0;
         const wxString label = wxString::FromUTF8(text);
-        // The default menu bar is frame-owned. A wxGTK3 menu bar can also
-        // be a normal child managed by the frame's content sizer.
+        // Menus are owned by their native frame/menu hierarchy, not by sizers.
         if (kind == Kind_Menu_Bar && p->second.kind == Kind_Window) {
             auto frame = static_cast<wxFrame*>(p->second.window);
             if (frame->GetMenuBar()) return 0;
-            for (const auto& pair : nodes)
-                if (pair.second.kind == Kind_Menu_Bar && pair.second.parent == parent) return 0;
             std::unique_ptr<wxMenuBar> bar(new wxMenuBar);
-#ifdef NAT_WX_GTK3
-            if (!expand) {
-                // wxMenuBar is already a wxWindow on wxGTK, including wx 3.0.
-                // Attach associates its menus with the frame (events/accelerators)
-                // without installing it as the frame's fixed top menu bar.
-                if (!bar->Reparent(frame)) return 0;
-                bar->Attach(frame);
-                try {
-                    nodes.emplace(id, Node{kind, bar.get(), 0, nullptr, 0, nullptr, 0, {},
-                                           false, false, 0, bar.get(), nullptr, nullptr, parent});
-                    if (!p->second.content->Add(bar.get(), 0, wxEXPAND)) {
-                        nodes.erase(id);
-                        bar->Reparent(nullptr);
-                        bar->Detach();
-                        return 0;
-                    }
-                    bar->Show();
-                    refresh_menu_geometry(nodes.at(id));
-                } catch (...) {
-                    p->second.content->Detach(bar.get());
-                    nodes.erase(id);
-                    bar->Reparent(nullptr);
-                    bar->Detach();
-                    throw;
-                }
-                bar.release();
-                return id;
-            }
-#endif
             nodes.emplace(id, Node{kind, nullptr, 0, nullptr, 0, nullptr, 0, {},
                                    false, false, 0, bar.get(), nullptr, nullptr, parent});
             try { frame->SetMenuBar(bar.get()); }
@@ -264,9 +224,6 @@ extern "C" int nat_wx_create(int kind_id, int parent, const char* text,
                 }
             } catch (...) { nodes.erase(id); throw; }
             menu.release();
-#ifdef NAT_WX_GTK3
-            refresh_menu_geometry(p->second);
-#endif
             return id;
         }
         if (kind == Kind_Menu_Item && p->second.kind == Kind_Menu) {
@@ -442,28 +399,11 @@ extern "C" int nat_wx_destroy(int handle) {
                 // Remove transfers ownership back to the caller.
                 if (bar->Remove(index) != n.menu) return 0;
                 delete n.menu;
-#ifdef NAT_WX_GTK3
-                refresh_menu_geometry(p->second);
-#endif
             } else {
                 auto frame = static_cast<wxFrame*>(p->second.window);
-#ifdef NAT_WX_GTK3
-                if (n.window) {
-                    if (n.bar->GetParent() != frame ||
-                        !p->second.content->Detach(n.bar)) return 0;
-                    // Reparent removes the wx child and GTK container link.
-                    // Detach then clears the separate wxMenuBar frame association.
-                    n.bar->Reparent(nullptr);
-                    n.bar->Detach();
-                    delete n.bar;
-                    frame->InvalidateBestSize();
-                } else
-#endif
-                {
-                    if (frame->GetMenuBar() != n.bar) return 0;
-                    frame->SetMenuBar(nullptr);
-                    delete n.bar;
-                }
+                if (frame->GetMenuBar() != n.bar) return 0;
+                frame->SetMenuBar(nullptr);
+                delete n.bar;
             }
             nodes.erase(it);
         } else {
@@ -730,14 +670,6 @@ void refresh_geometry(Node& node) {
 #endif
     }
     update_text_minimum(w, node.minimum);
-#ifdef NAT_WX_GTK3
-    if (node.kind == Kind_Menu_Bar) {
-        GtkRequisition natural;
-        gtk_widget_get_preferred_size(GTK_WIDGET(w->GetHandle()), nullptr, &natural);
-        w->SetMinSize(wxSize(std::max(node.minimum.x, natural.width),
-                             std::max(node.minimum.y, natural.height)));
-    }
-#endif
     // Invalidate all ancestors before laying out from the outside in.
     // Otherwise an inner sizer can be laid out using its old allocation.
     std::vector<wxWindow*> parents;
@@ -852,8 +784,8 @@ extern "C" int nat_wx_set_native_style(int handle, const char* rule) {
     try {
         auto it = nodes.find(handle);
         if (it == nodes.end() || !rule) return 0;
-        // Only a frame-owned menu bar is outside the content sizer.
-        if (it->second.kind == Kind_Menu_Bar && !it->second.window) return 1;
+        // A wxFrame menu bar is managed natively, outside the content sizer.
+        if (it->second.kind == Kind_Menu_Bar) return 1;
 #ifdef NAT_WX_GTK3
         auto w = it->second.window;
         if (!w || !apply_css(gtk_widget(w), native_style_key, rule,
@@ -878,7 +810,7 @@ extern "C" int nat_wx_set_minimum_size(int handle, int width, int height) {
     try {
         auto it = nodes.find(handle);
         if (it == nodes.end() || width < 0 || height < 0) return 0;
-        if (it->second.kind == Kind_Menu_Bar && !it->second.window) return 1;
+        if (it->second.kind == Kind_Menu_Bar) return 1;
         auto w = it->second.window;
         if (!w) return 0;
         const wxSize minimum(width, height);

@@ -291,5 +291,15 @@ Keep 1-based selection, native cell ownership, silent programmatic changes
 and deferred user events. Native menu bars remain at the system position.
 The shared checkbox, selector, table, cell and menu tests are built by
 build-win32.bat and run in both assertion modes by tests/run-win32.bat.
-The new controls and event paths await native Windows verification; general
-styling (except table colours), grid, dialogs and tabs remain unsupported.
+The new controls and event paths await native Windows verification.
+
+The IMO GUI trial adds content-based non-expanding panel sizing, uniform
+grid layout, minimum sizes, native fonts, GDI background brushes and label,
+entry and table foreground colours; release owned GDI resources on native
+destruction. Button/selector/checkbox colours follow the Windows theme.
+Native message and confirmation dialogs use MessageBoxW (No is default).
+File/custom dialogs and tabs remain unsupported; CSS and redraw batching
+retain no-op defaults. Keep public/core and GTK/wx/mock unchanged. The
+new src/frontend/gui/build_win32.bat target keeps IMO's diagnostic console
+and produces bin/imo_gui_win32.exe. Compilation and visual verification
+of this milestone remain pending on Windows.

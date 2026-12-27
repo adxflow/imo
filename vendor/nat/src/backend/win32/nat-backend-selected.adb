@@ -23,6 +23,7 @@ package body NAT.Backend.Selected is
    use type SSE.Integer_Address;
    use type System.Address;
    use type Layout.Layout_Type;
+   use type Styles.Font_Weight_Type;
 
    -- Native API imports (Unicode entry points).
    type Window_Procedure is access function
@@ -150,6 +151,35 @@ package body NAT.Backend.Selected is
    function Read_Window_Text
      (Target : HWND; Buffer : System.Address; Capacity : C.int) return C.int
      with Import, Convention => C, External_Name => "GetWindowTextW";
+   function Create_Brush (Color : C.unsigned) return System.Address
+     with Import, Convention => C, External_Name => "CreateSolidBrush";
+   function Delete_GDI_Object (Object : System.Address) return C.int
+     with Import, Convention => C, External_Name => "DeleteObject";
+   function System_Brush (Index : C.int) return System.Address
+     with Import, Convention => C, External_Name => "GetSysColorBrush";
+   function Paint_Rect (DC : System.Address; Area : access Rect; Brush : System.Address) return C.int
+     with Import, Convention => C, External_Name => "FillRect";
+   function Invalidate (Target, Area : System.Address; Erase : C.int) return C.int
+     with Import, Convention => C, External_Name => "InvalidateRect";
+   function Text_Color (DC : System.Address; Color : C.unsigned) return C.unsigned
+     with Import, Convention => C, External_Name => "SetTextColor";
+   function Background_Color (DC : System.Address; Color : C.unsigned) return C.unsigned
+     with Import, Convention => C, External_Name => "SetBkColor";
+   function Background_Mode (DC : System.Address; Mode : C.int) return C.int
+     with Import, Convention => C, External_Name => "SetBkMode";
+   function Create_Font
+     (Height, Width, Escapement, Orientation, Weight : C.int;
+      Italic, Underline, Strikeout, Charset, Out_Precision, Clip_Precision,
+      Quality, Pitch_And_Family : C.unsigned; Face : System.Address) return System.Address
+     with Import, Convention => C, External_Name => "CreateFontW";
+   function Native_Message_Box (Owner, Text, Caption : System.Address; Flags : C.unsigned) return C.int
+     with Import, Convention => C, External_Name => "MessageBoxW";
+
+   function Window_Style (Target : HWND; Index : C.int) return C.unsigned
+     with Import, Convention => C, External_Name => "GetWindowLongW";
+   function Change_Window_Style (Target : HWND; Index : C.int; Value : C.unsigned) return C.unsigned
+     with Import, Convention => C, External_Name => "SetWindowLongW";
+
    function Stock_Object (Index : C.int) return System.Address
      with Import, Convention => C, External_Name => "GetStockObject";
    function Send_Message
@@ -165,6 +195,9 @@ package body NAT.Backend.Selected is
      with Import, Convention => C, External_Name => "DispatchMessageW";
 
    WM_Size    : constant C.unsigned := 16#0005#;
+   WM_Erasebkgnd : constant C.unsigned := 16#0014#;
+   WM_Ctlcoloredit : constant C.unsigned := 16#0133#;
+   WM_Ctlcolorstatic : constant C.unsigned := 16#0138#;
    WM_Close   : constant C.unsigned := 16#0010#;
    WM_Setfont : constant C.unsigned := 16#0030#;
    WM_Command : constant C.unsigned := 16#0111#;
@@ -241,6 +274,13 @@ package body NAT.Backend.Selected is
       Orientation : Layout.Layout_Type := Layout.Vertical;
       Padding, Spacing : Natural := 4;
       Expand : Boolean := True;
+      Columns : Positive := 1;
+      Min_Width, Min_Height : Natural := 0;
+      Brush, Font : System.Address := System.Null_Address;
+      Background, Foreground : C.unsigned := 0;
+      Has_Foreground : Boolean := False;
+      Font_Size : Positive := 9;
+      Font_Weight : Styles.Font_Weight_Type := Styles.Normal;
    end record;
    package Node_Vectors is new Ada.Containers.Vectors (Positive, Node);
    package Event_Vectors is new Ada.Containers.Vectors (Positive, Event_Id);
@@ -330,58 +370,120 @@ package body NAT.Backend.Selected is
          raise;
    end Silent_Message;
 
-   -- Box layout only. Native frame WM_SIZE relayouts the tree.
+   function Layout_Child (Item : Node; Parent : Handle_Type) return Boolean is
+     (Item.Parent = Parent and then Item.Kind not in Menu_Bar | Menu | Menu_Item);
+
+   function Flexible (Item : Node) return Boolean is
+     ((Item.Kind = Panel and then Item.Expand) or else Item.Kind = Table);
+
+   -- At this stage the layout uses simple logical-pixel measurements.
+   -- Non-expanding panels derive their size from their actual content.
+   function Preferred (Item : Node; Vertical : Boolean) return Natural is
+      Count, Sum, Maximum, Value : Natural := 0;
+      Pixels : constant Natural := (Item.Font_Size * 4 + 2) / 3;
+      Caption_Width : Natural := 0;
+      Minimum : constant Natural := (if Vertical then Item.Min_Height else Item.Min_Width);
+   begin
+      if Item.Kind in Panel | Window then
+         for Child of Nodes loop
+            if Layout_Child (Child, Item.Handle) then
+               Count := Count + 1;
+               Value := Preferred (Child, Vertical);
+               Sum := Sum + Value;
+               Maximum := Natural'Max (Maximum, Value);
+            end if;
+         end loop;
+         if Item.Orientation = Layout.Grid then
+            Count := (if Vertical then (Count + Item.Columns - 1) / Item.Columns
+                      else Natural'Min (Count, Item.Columns));
+            Value := Count * Maximum + (if Count = 0 then 0 else Count - 1) * Item.Spacing;
+         elsif Vertical = (Item.Orientation = Layout.Vertical) then
+            Value := Sum + (if Count = 0 then 0 else Count - 1) * Item.Spacing;
+         else
+            Value := Maximum;
+         end if;
+         Value := Value + 2 * Item.Padding;
+      else
+         if not Vertical and then Item.Kind in Label | Button | Checkbox then
+            Caption_Width := Natural (Text_Length (Item.Native)) * Natural'Max (7, Pixels * 3 / 5);
+         end if;
+         case Item.Kind is
+            when Label =>
+               Value := (if Vertical then Natural'Max (20, Pixels + 8) else Caption_Width + 8);
+            when Text_Entry | Selector =>
+               Value := (if Vertical then Natural'Max (30, Pixels + 12) else 150);
+            when Button | Checkbox =>
+               Value := (if Vertical then Natural'Max (32, Pixels + 12)
+                         else Natural'Max (80, Caption_Width + 24));
+            when Table => Value := 160;
+            when others => Value := 0;
+         end case;
+      end if;
+      return Natural'Max (Minimum, Value);
+   end Preferred;
+
    procedure Arrange (Handle : Handle_Type) is
       P : constant Node := Get_Node (Handle);
       Area : aliased Rect;
-      Count, Flexible, Fixed, Remaining, Position : Integer := 0;
-      W, H, Size : Integer;
+      Count, Flex_Count, Fixed, Remaining, Position : Integer := 0;
+      W, H, Size, Available, Rows, Index, Cell_W, Cell_H : Integer;
       Vertical : constant Boolean := P.Orientation = Layout.Vertical;
-      Ignored : C.int;
-      pragma Unreferenced (Ignored);
 
-      function Preferred (Item : Node) return Integer is
+      procedure Place (Child : Node; X, Y, Width, Height : Integer) is
+         Ignored : C.int;
+         pragma Unreferenced (Ignored);
       begin
-         case Item.Kind is
-            when Label => return (if Vertical then 24 else 120);
-            when Text_Entry => return (if Vertical then 30 else 180);
-            when Button | Checkbox => return (if Vertical then 32 else 120);
-            when Selector => return (if Vertical then 30 else 180);
-            when Table => return 160;
-            when others => return 80;
-         end case;
-      end Preferred;
+         Ignored := Move_Window (Child.Native, C.int (X), C.int (Y), C.int (Width),
+            (if Child.Kind = Selector then C.int'Max (220, C.int (Height)) else C.int (Height)), 1);
+         if Child.Kind = Panel then Arrange (Child.Handle); end if;
+      end Place;
    begin
       if P.Kind not in Window | Panel then return; end if;
       if Client_Rect (P.Native, Area'Access) = 0 then return; end if;
       W := Integer'Max (0, Integer (Area.Right - Area.Left) - 2 * P.Padding);
       H := Integer'Max (0, Integer (Area.Bottom - Area.Top) - 2 * P.Padding);
       for Child of Nodes loop
-         if Child.Parent = Handle and then Child.Kind not in Menu_Bar | Menu | Menu_Item then
+         if Layout_Child (Child, Handle) then
             Count := Count + 1;
-            if (Child.Kind = Panel and then Child.Expand) or else Child.Kind = Table then
-               Flexible := Flexible + 1;
+            if Flexible (Child) then
+               Flex_Count := Flex_Count + 1;
             else
-               Fixed := Fixed + Preferred (Child);
+               Fixed := Fixed + Preferred (Child, Vertical);
             end if;
          end if;
       end loop;
-      Remaining := Integer'Max (0, (if Vertical then H else W) - Fixed
-                                 - Integer'Max (0, Count - 1) * P.Spacing);
+      if Count = 0 then return; end if;
+      if P.Orientation = Layout.Grid then
+         Rows := (Count + P.Columns - 1) / P.Columns;
+         Cell_W := Integer'Max (0, W - (P.Columns - 1) * P.Spacing) / P.Columns;
+         Cell_H := Integer'Max (0, H - (Rows - 1) * P.Spacing) / Rows;
+         Index := 0;
+         for Child of Nodes loop
+            if Layout_Child (Child, Handle) then
+               Place (Child, P.Padding + (Index mod P.Columns) * (Cell_W + P.Spacing),
+                      P.Padding + (Index / P.Columns) * (Cell_H + P.Spacing), Cell_W, Cell_H);
+               Index := Index + 1;
+            end if;
+         end loop;
+         return;
+      end if;
+      Available := (if Vertical then H else W);
+      Remaining := Integer'Max (0, Available - Fixed - (Count - 1) * P.Spacing);
       Position := P.Padding;
       for Child of Nodes loop
-         if Child.Parent = Handle and then Child.Kind not in Menu_Bar | Menu | Menu_Item then
-            Size := (if (Child.Kind = Panel and then Child.Expand) or else Child.Kind = Table
-                     then Remaining / Integer'Max (1, Flexible)
-                     else Preferred (Child));
-            if Vertical then
-               Ignored := Move_Window (Child.Native, C.int (P.Padding), C.int (Position),
-                                       C.int (W), (if Child.Kind = Selector then 220 else C.int (Size)), 1);
+         if Layout_Child (Child, Handle) then
+            if Flexible (Child) then
+               Size := Remaining / Flex_Count;
+               Remaining := Remaining - Size;
+               Flex_Count := Flex_Count - 1;
             else
-               Ignored := Move_Window (Child.Native, C.int (Position), C.int (P.Padding),
-                                       C.int (Size), (if Child.Kind = Selector then 220 else C.int (H)), 1);
+               Size := Preferred (Child, Vertical);
             end if;
-            if Child.Kind = Panel then Arrange (Child.Handle); end if;
+            if Vertical then
+               Place (Child, P.Padding, Position, W, Size);
+            else
+               Place (Child, Position, P.Padding, Size, H);
+            end if;
             Position := Position + Size + P.Spacing;
          end if;
       end loop;
@@ -404,6 +506,53 @@ package body NAT.Backend.Selected is
             I := Find_Native (Target);
             if I /= 0 and then Nodes (I).Kind = Window then
                Arrange (Nodes (I).Handle);
+            end if;
+         when WM_Erasebkgnd =>
+            I := Find_Native (Target);
+            if I /= 0 and then Nodes (I).Brush /= System.Null_Address then
+               declare
+                  Area : aliased Rect;
+               begin
+                  if Client_Rect (Target, Area'Access) /= 0 then
+                     if Paint_Rect (SSE.To_Address (W_Param), Area'Access, Nodes (I).Brush) /= 0 then
+                        return 1;
+                     end if;
+                  end if;
+               end;
+            end if;
+         when WM_Ctlcolorstatic | WM_Ctlcoloredit =>
+            I := Find_Native (SSE.To_Address (L_Param));
+            if I /= 0 then
+               declare
+                  Child : constant Node := Nodes (I);
+                  Parent_Index : constant Natural := Find_Native (Target);
+                  DC : constant System.Address := SSE.To_Address (W_Param);
+                  Brush : System.Address := Child.Brush;
+                  Color : C.unsigned := Child.Background;
+                  Ignored_Color : C.unsigned;
+                  pragma Unreferenced (Ignored_Color);
+               begin
+                  if Message = WM_Ctlcolorstatic and then Brush = System.Null_Address
+                    and then Parent_Index /= 0
+                  then
+                     Brush := Nodes (Parent_Index).Brush;
+                     Color := Nodes (Parent_Index).Background;
+                  end if;
+                  if Child.Has_Foreground or else Brush /= System.Null_Address then
+                     if Child.Has_Foreground then
+                        Ignored_Color := Text_Color (DC, Child.Foreground);
+                     end if;
+                     if Brush /= System.Null_Address then
+                        Ignored_Color := Background_Color (DC, Color);
+                     else
+                        Brush := System_Brush (5); -- COLOR_WINDOW (not owned)
+                     end if;
+                     if Message = WM_Ctlcolorstatic then
+                        Ignored := Background_Mode (DC, 1); -- TRANSPARENT
+                     end if;
+                     return SSE.To_Integer (Brush);
+                  end if;
+               end;
             end if;
          when WM_Command =>
             -- Capture the core event identity before leaving the native
@@ -621,6 +770,9 @@ package body NAT.Backend.Selected is
       Mode : Layout.Layout_Type; Padding, Spacing, Columns : Natural);
    overriding procedure Set_Background (Driver : in out Win32_Driver; Handle : Handle_Type; Color : Styles.Color_Type);
    overriding procedure Set_Foreground (Driver : in out Win32_Driver; Handle : Handle_Type; Color : Styles.Color_Type);
+   overriding procedure Set_Left_Aligned (Driver : in out Win32_Driver; Handle : Handle_Type);
+   overriding procedure Set_Minimum_Size (Driver : in out Win32_Driver; Handle : Handle_Type;
+                                          Width, Height : Natural);
    overriding procedure Set_Font_Size (Driver : in out Win32_Driver; Handle : Handle_Type; Size : Positive);
    overriding procedure Set_Font_Weight (Driver : in out Win32_Driver; Handle : Handle_Type; Weight : Styles.Font_Weight_Type);
    overriding procedure Set_Text (Driver : in out Win32_Driver; Handle : Handle_Type;
@@ -738,7 +890,9 @@ package body NAT.Backend.Selected is
       Id := Next_Handle;
       Nodes.Append (Node'(Handle => Id, Parent => Parent, Kind => Kind,
                           Native => Native, Event => Event, Activation => Activate_Event,
-                          Expand => Expand, others => <>));
+                          Expand => Expand,
+                          Padding => (if Kind = Window then 0 else 4),
+                          Spacing => (if Kind = Window then 0 else 4), others => <>));
       return Id;
    exception
       when others =>
@@ -751,6 +905,8 @@ package body NAT.Backend.Selected is
       pragma Unreferenced (Driver);
       I : constant Natural := Find (Handle);
       Item : constant Node := Get_Node (Handle);
+      Ignored : C.int;
+      pragma Unreferenced (Ignored);
    begin
       if Item.Kind = Application then
          if Running then raise GUI_Error with "Win32 application is running"; end if;
@@ -760,6 +916,8 @@ package body NAT.Backend.Selected is
       elsif Destroy_Window (Item.Native) = 0 then
          raise GUI_Error with "DestroyWindow failed";
       end if;
+      if Item.Brush /= System.Null_Address then Ignored := Delete_GDI_Object (Item.Brush); end if;
+      if Item.Font /= System.Null_Address then Ignored := Delete_GDI_Object (Item.Font); end if;
       Nodes.Delete (I);
    end Destroy;
 
@@ -814,13 +972,13 @@ package body NAT.Backend.Selected is
 
    overriding procedure Set_Layout (Driver : in out Win32_Driver; Handle : Handle_Type;
       Mode : Layout.Layout_Type; Padding, Spacing, Columns : Natural) is
-      pragma Unreferenced (Driver, Columns);
+      pragma Unreferenced (Driver);
       I : constant Natural := Find (Handle);
    begin
       if I = 0 then raise GUI_Error; end if;
-      if Nodes (I).Kind /= Panel or else Mode = Layout.Grid then
-         raise GUI_Error with "Win32 preview: only vertical/horizontal panel layouts";
-      end if;
+      if Nodes (I).Kind /= Panel then raise GUI_Error; end if;
+      if Mode = Layout.Grid and then Columns = 0 then raise GUI_Error; end if;
+      Nodes (I).Columns := Positive'Max (1, Columns);
       Nodes (I).Orientation := Mode;
       Nodes (I).Padding := Padding;
       Nodes (I).Spacing := Spacing;
@@ -861,38 +1019,108 @@ package body NAT.Backend.Selected is
 
    overriding procedure Set_Background (Driver : in out Win32_Driver; Handle : Handle_Type; Color : Styles.Color_Type) is
       pragma Unreferenced (Driver);
+      I : constant Natural := Find (Handle);
       Item : constant Node := Get_Node (Handle);
-      RGB : constant Word := Word (Color.Red) + 256 * Word (Color.Green) + 65_536 * Word (Color.Blue);
+      RGB : constant C.unsigned := C.unsigned (Color.Red) + 256 * C.unsigned (Color.Green)
+        + 65_536 * C.unsigned (Color.Blue);
+      Brush : System.Address;
+      Ignored : C.int;
+      pragma Unreferenced (Ignored);
    begin
-      if Item.Kind /= Table then raise GUI_Error with "Win32 preview: background styling only for tables"; end if;
-      if Silent_Message (Item.Native, LVM_Setbkcolor, 0, RGB) = 0
-        or else Silent_Message (Item.Native, LVM_Settextbkcolor, 0, RGB) = 0
-      then
-         raise GUI_Error with "Win32 table background failed";
+      if Item.Kind = Table then
+         if Silent_Message (Item.Native, LVM_Setbkcolor, 0, Word (RGB)) = 0
+           or else Silent_Message (Item.Native, LVM_Settextbkcolor, 0, Word (RGB)) = 0
+         then
+            raise GUI_Error with "Win32 table background failed";
+         end if;
+      elsif Item.Kind in Window | Panel | Label | Text_Entry then
+         Brush := Create_Brush (RGB);
+         if Brush = System.Null_Address then raise GUI_Error with "CreateSolidBrush failed"; end if;
+         Nodes (I).Brush := Brush;
+         Nodes (I).Background := RGB;
+         if Item.Brush /= System.Null_Address then Ignored := Delete_GDI_Object (Item.Brush); end if;
+         Ignored := Invalidate (Item.Native, System.Null_Address, 1);
       end if;
+      -- Theme-drawn controls (buttons, selectors, checkboxes) keep system colours.
    end Set_Background;
 
    overriding procedure Set_Foreground (Driver : in out Win32_Driver; Handle : Handle_Type; Color : Styles.Color_Type) is
       pragma Unreferenced (Driver);
+      I : constant Natural := Find (Handle);
       Item : constant Node := Get_Node (Handle);
-      RGB : constant Word := Word (Color.Red) + 256 * Word (Color.Green) + 65_536 * Word (Color.Blue);
+      RGB : constant C.unsigned := C.unsigned (Color.Red) + 256 * C.unsigned (Color.Green)
+        + 65_536 * C.unsigned (Color.Blue);
+      Ignored : C.int;
+      pragma Unreferenced (Ignored);
    begin
-      if Item.Kind /= Table then raise GUI_Error with "Win32 preview: foreground styling only for tables"; end if;
-      if Silent_Message (Item.Native, LVM_Settextcolor, 0, RGB) = 0 then
-         raise GUI_Error with "Win32 table foreground failed";
+      if Item.Kind = Table then
+         if Silent_Message (Item.Native, LVM_Settextcolor, 0, Word (RGB)) = 0 then
+            raise GUI_Error with "Win32 table foreground failed";
+         end if;
+      elsif Item.Kind in Label | Text_Entry then
+         Nodes (I).Foreground := RGB;
+         Nodes (I).Has_Foreground := True;
+         Ignored := Invalidate (Item.Native, System.Null_Address, 1);
       end if;
    end Set_Foreground;
 
-   overriding procedure Set_Font_Size (Driver : in out Win32_Driver; Handle : Handle_Type; Size : Positive) is
-      pragma Unreferenced (Driver, Handle, Size);
+   overriding procedure Set_Left_Aligned (Driver : in out Win32_Driver; Handle : Handle_Type) is
+      pragma Unreferenced (Driver);
+      Item : constant Node := Get_Node (Handle);
    begin
-      raise GUI_Error with "Win32 preview: Set_Font_Size not implemented";
+      -- STATIC labels are left-aligned by default. Keep other system controls native.
+      if Item.Kind = Button then
+         if Change_Window_Style (Item.Native, -16,
+              (Window_Style (Item.Native, -16) and not 16#0300#) or 16#0100#) = 0 then
+            raise GUI_Error with "SetWindowLongW alignment failed";
+         end if;
+      end if;
+   end Set_Left_Aligned;
+
+   overriding procedure Set_Minimum_Size (Driver : in out Win32_Driver; Handle : Handle_Type;
+                                          Width, Height : Natural) is
+      pragma Unreferenced (Driver);
+      I : constant Natural := Find (Handle);
+   begin
+      if I = 0 then raise GUI_Error; end if;
+      Nodes (I).Min_Width := Width;
+      Nodes (I).Min_Height := Height;
+   end Set_Minimum_Size;
+
+   procedure Apply_Font (Handle : Handle_Type; Size : Positive; Weight : Styles.Font_Weight_Type) is
+      I : constant Natural := Find (Handle);
+      Item : constant Node := Get_Node (Handle);
+      Face : aliased constant C.wchar_array := C.To_C (Wide_String'("Segoe UI"));
+      Font : System.Address;
+      Ignored : Word;
+      Deleted : C.int;
+      pragma Unreferenced (Ignored, Deleted);
+   begin
+      if Item.Font /= System.Null_Address and then Item.Font_Size = Size
+        and then Item.Font_Weight = Weight then return; end if;
+      -- The preview uses Windows logical 96-DPI units consistently with layout.
+      Font := Create_Font (-C.int ((Size * 4 + 2) / 3), 0, 0, 0,
+                           (if Weight = Styles.Bold then 700 else 400),
+                           0, 0, 0, 1, 0, 0, 0, 0, Face'Address);
+      if Font = System.Null_Address then raise GUI_Error with "CreateFontW failed"; end if;
+      Ignored := Send_Message (Item.Native, WM_Setfont, SSE.To_Integer (Font), 1);
+      Nodes (I).Font := Font;
+      Nodes (I).Font_Size := Size;
+      Nodes (I).Font_Weight := Weight;
+      if Item.Font /= System.Null_Address then Deleted := Delete_GDI_Object (Item.Font); end if;
+      Check_Callback;
+   end Apply_Font;
+
+   overriding procedure Set_Font_Size (Driver : in out Win32_Driver; Handle : Handle_Type; Size : Positive) is
+      pragma Unreferenced (Driver);
+   begin
+      Apply_Font (Handle, Size, Get_Node (Handle).Font_Weight);
    end Set_Font_Size;
 
    overriding procedure Set_Font_Weight (Driver : in out Win32_Driver; Handle : Handle_Type; Weight : Styles.Font_Weight_Type) is
-      pragma Unreferenced (Driver, Handle, Weight);
+      pragma Unreferenced (Driver);
    begin
-      raise GUI_Error with "Win32 preview: Set_Font_Weight not implemented";
+      Apply_Font (Handle, Get_Node (Handle).Font_Size, Weight);
    end Set_Font_Weight;
 
    overriding procedure Set_Checked (Driver : in out Win32_Driver; Handle : Handle_Type; Checked : Boolean) is
@@ -1122,9 +1350,23 @@ package body NAT.Backend.Selected is
 
    overriding function Message_Dialog (Driver : in out Win32_Driver; Parent : Handle_Type;
       Title, Text : String; Kind : Dialogs.Message_Kind_Type; Confirm : Boolean) return Dialogs.Dialog_Result_Type is
-      pragma Unreferenced (Driver, Parent, Title, Text, Kind, Confirm);
+      pragma Unreferenced (Driver);
+      Caption : aliased constant C.wchar_array := C.To_C (UTF.Convert (Title));
+      Buffer : aliased constant C.wchar_array := C.To_C (UTF.Convert (Text));
+      -- MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2; default to No for deletion.
+      Flags : constant C.unsigned :=
+        (if Confirm then 16#124# else
+           (case Kind is
+              when Dialogs.Information => 16#40#,
+              when Dialogs.Warning => 16#30#,
+              when Dialogs.Error => 16#10#));
+      Result : constant C.int := Native_Message_Box (Get_Node (Parent).Native, Buffer'Address,
+                                                     Caption'Address, Flags);
    begin
-      return (raise GUI_Error with "Win32 preview: Message_Dialog not implemented");
+      Check_Callback;
+      if Result = 0 then raise GUI_Error with "MessageBoxW failed"; end if;
+      return (if (Confirm and then Result = 6) or else (not Confirm and then Result = 1)
+              then Dialogs.Accepted else Dialogs.Cancelled);
    end Message_Dialog;
 
    overriding function File_Dialog (Driver : in out Win32_Driver; Parent : Handle_Type;

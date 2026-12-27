@@ -35,11 +35,34 @@ checkboxes (`BUTTON`/`BS_AUTOCHECKBOX`), selectors (`COMBOBOX`), tables
 (`SysListView32`, report mode) and native `HMENU` menu bars, items and
 separators. The core receives deferred user change, selection and activation
 events. Programmatic setters remain silent; native tables own their cells.
-Layout remains vertical/horizontal, with native system menu positioning
-and table-specific foreground/background styling. Grid, general styles,
-dialogs and tabs are not implemented. Unsupported widgets and
-required operations raise `NAT.GUI_Error`; optional presentation extensions
-retain their no-op defaults. This is not yet a backend for the full IMO GUI.
+The experimental IMO GUI build adds content-based vertical/horizontal box
+layout and uniform grid cells, minimum sizes, native system menu positioning,
+owned GDI brushes for window/panel/label/entry backgrounds, label/entry/table
+text colours, table backgrounds, native fonts and left-aligned buttons.
+Button/selector/checkbox colours retain Windows system rendering. Native
+CSS and redraw batching remain optional no-ops; standard information,
+warning, error and Yes/No confirmation dialogs use MessageBoxW (No is the
+default). File dialogs, custom dialogs and tabs remain unsupported.
+
+The identical IMO frontend is now buildable in principle without wxWidgets
+or GTK. Use the independent experimental target (keeps console diagnostics
+and does not overwrite the wxWidgets executable):
+
+```powershell
+.\src\frontend\gui\build_win32.bat
+.\bin\imo_gui_win32.exe
+```
+
+For the shared GUI component smoke test:
+
+```powershell
+.\src\frontend\gui\build_win32.bat test_gui_components.adb
+.\bin\test_gui_components.exe
+```
+
+These builds and the native UI have not yet been verified on Windows. The
+layout is intentionally simple and a first visual pass may reveal clipping
+or theme differences.
 
 From the repository root in PowerShell:
 
@@ -60,5 +83,5 @@ API regression tests in both assertion modes:
 ```
 
 The initial basic window was confirmed working by the developer. The new
-controls, tests and native event delivery still require a Windows build and
-manual verification; the editing environment lacks GNAT/GPRbuild and Windows.
+controls, IMO GUI, tests and native event delivery still require a Windows build
+and manual verification; the editing environment lacks GNAT/GPRbuild and Windows.

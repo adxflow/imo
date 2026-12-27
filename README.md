@@ -267,19 +267,34 @@ After linking, `deploy_windows.sh` recursively collects imported non-system
 runtime DLLs next to `bin/imo_gui.exe`, so the executable can be started without
 adding wxWidgets DLLs to PATH. No GTK installation is required for wxMSW.
 
-An experimental direct Win32 (Ada-only) NAT preview is also available on
-Windows x64, separate from the complete IMO GUI:
+### Experimental native Windows GUI
+
+The bundled Ada-only Win32 adapter can now be selected for the IMO GUI.
+The application and every entity page use the same public NAT API as GTK
+and wxWidgets. The experimental build keeps a separate executable and
+console diagnostics. From the repository root in PowerShell:
+
+```powershell
+.\src\frontend\gui\build_win32.bat
+.\bin\imo_gui_win32.exe
+```
+
+This first IMO/Win32 build is not yet verified on Windows. The driver
+supports box/grid layout, minimum sizes, basic native font and colour
+styling, table selection, system menus and MessageBoxW confirmations.
+Native theme-drawn controls retain system colours, and CSS and redraw
+batching are optional no-ops. File/custom dialogs and tabs remain
+unsupported. The default wxWidgets build is unchanged.
+
+For the standalone NAT preview:
 
 ```powershell
 .\vendor\nat\build-win32.bat
 .\vendor\nat\bin\win32\win32_preview.exe
+.\vendor\nat\tests\run-win32.bat
 ```
 
-It exercises native windows, panels, labels, edit controls, buttons,
-checkboxes, selectors, tables and real Windows menus. Run the five public
-API regression tests in both assertion modes with
-`.\vendor\nat\tests\run-win32.bat`. It does not yet support the complete IMO GUI. See
-[vendor/README.md](vendor/README.md) for its scope.
+See [vendor/README.md](vendor/README.md) for the scope of the local Win32 adapter.
 
 The mock backend can be used to compile without native GUI libraries:
 

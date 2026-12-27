@@ -1,26 +1,12 @@
-with IMO.Objects;
 with IMO.Core.Unit_Meter_Readings;
 with IMO.Core.Unit_Meters;
 
 package body IMO.Unit_Meter_Readings is
 
-   Empty_Record : constant Unit_Meter_Reading_Record_Type := (others => <>);
-
-   function Record_Id (Data : Unit_Meter_Reading_Record_Type) return Id_Type is (Data.Id);
-
-   package Objects is new IMO.Objects
-     (Record_Type   => Unit_Meter_Reading_Record_Type,
-      Empty_Record  => Empty_Record,
-      Entity_Name   => "Unit_Meter_Reading",
-      Record_Id     => Record_Id,
-      Get_Record    => Core.Unit_Meter_Readings.Get_Unit_Meter_Reading,
-      Save_Record   => Core.Unit_Meter_Readings.Save_Unit_Meter_Reading,
-      Delete_Record => Core.Unit_Meter_Readings.Delete_Unit_Meter_Reading);
-
    procedure Create (Item : in out Unit_Meter_Reading_Type; Unit_Meter : Unit_Meters.Unit_Meter_Type) is
       Session : constant Session_Type := Core.Session;
    begin
-      Objects.Require_Unbound (Item.Session);
+      Require_Unbound (Item);
       declare
          Unit_Meter_Id : constant Id_Type := Unit_Meter.Get_Id;
       begin
@@ -30,23 +16,24 @@ package body IMO.Unit_Meter_Readings is
       Item.Session := Session;
    end Create;
 
-   procedure Open (Item : in out Unit_Meter_Reading_Type; Id : Id_Type) is
-   begin
-      Objects.Open (Item.Session, Item.Data, Id);
-   end Open;
+   overriding function Stored_Id (Item : Unit_Meter_Reading_Type) return Id_Type is
+     (Item.Data.Id);
 
-   procedure Save (Item : in out Unit_Meter_Reading_Type) is
+   overriding procedure Do_Open (Item : in out Unit_Meter_Reading_Type; Id : Id_Type) is
    begin
-      Objects.Save (Item.Session, Item.Data);
-   end Save;
+      Item.Data := Core.Unit_Meter_Readings.Get_Unit_Meter_Reading (Id);
+   end Do_Open;
 
-   procedure Delete (Item : in out Unit_Meter_Reading_Type) is
+   overriding procedure Do_Save (Item : in out Unit_Meter_Reading_Type) is
    begin
-      Objects.Delete (Item.Session, Item.Data);
-   end Delete;
+      Core.Unit_Meter_Readings.Save_Unit_Meter_Reading (Item.Data);
+   end Do_Save;
 
-   function Get_Id (Item : Unit_Meter_Reading_Type) return Id_Type is
-     (Objects.Get_Id (Item.Session, Item.Data));
+   overriding procedure Do_Delete (Item : in out Unit_Meter_Reading_Type) is
+   begin
+      Core.Unit_Meter_Readings.Delete_Unit_Meter_Reading (Item.Data.Id);
+      Item.Data := (others => <>);
+   end Do_Delete;
 
    function Get_Unit_Meter_Id (Item : Unit_Meter_Reading_Type) return Id_Type is
      (Item.Data.Unit_Meter_Id);

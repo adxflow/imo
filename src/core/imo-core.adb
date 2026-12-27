@@ -27,6 +27,10 @@ package body IMO.Core is
       return Current;
    end Session;
 
+   function Is_Current (Id : Session_Type) return Boolean is
+     (Storage /= null and then Owner = Current_Task
+      and then Id /= No_Session and then Id = Current);
+
    procedure Require_Session (Id : Session_Type) is
    begin
       if Id /= Session then

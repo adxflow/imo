@@ -1,4 +1,3 @@
-with IMO.Types; use IMO.Types;
 with IMO.Model.Metertypes; use IMO.Model.Metertypes;
 
 package IMO.Metertypes is
@@ -7,14 +6,13 @@ package IMO.Metertypes is
    function "=" (Left, Right : Metertype_Record_Type) return Boolean
      renames Model.Metertypes."=";
 
-   type Metertype_Type is tagged limited private;
+   type Metertype_Type is new Object_Type with private;
 
-   procedure Create (Item : in out Metertype_Type);
-   procedure Open   (Item : in out Metertype_Type; Id : Id_Type);
-   procedure Save   (Item : in out Metertype_Type);
-   procedure Delete (Item : in out Metertype_Type);
+   procedure Create (Item : in out Metertype_Type)
+     with Pre'Class  => Is_Unbound (Item) or else
+                       raise State_Error with "Object is already bound",
+          Post'Class => Is_Current (Item) and then Get_Id (Item) = No_Id;
 
-   function Get_Id (Item : Metertype_Type) return Id_Type;
    function Get_Name (Item : Metertype_Type) return String;
    function Get_Unit (Item : Metertype_Type) return String;
 
@@ -28,8 +26,12 @@ package IMO.Metertypes is
    function Count (Item : Metertype_List_Type) return Natural;
 
 private
-   type Metertype_Type is tagged limited record
-      Session : Session_Type := No_Session;
-      Data    : Metertype_Record_Type;
+   type Metertype_Type is new Object_Type with record
+      Data : Metertype_Record_Type;
    end record;
+
+   overriding function Stored_Id (Item : Metertype_Type) return Id_Type;
+   overriding procedure Do_Open (Item : in out Metertype_Type; Id : Id_Type);
+   overriding procedure Do_Save (Item : in out Metertype_Type);
+   overriding procedure Do_Delete (Item : in out Metertype_Type);
 end IMO.Metertypes;

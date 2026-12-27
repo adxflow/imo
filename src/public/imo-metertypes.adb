@@ -1,47 +1,34 @@
-with IMO.Objects;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Core.Metertypes;
 
 package body IMO.Metertypes is
 
-   Empty_Record : constant Metertype_Record_Type := (others => <>);
-
-   function Record_Id (Data : Metertype_Record_Type) return Id_Type is (Data.Id);
-
-   package Objects is new IMO.Objects
-     (Record_Type   => Metertype_Record_Type,
-      Empty_Record  => Empty_Record,
-      Entity_Name   => "Metertype",
-      Record_Id     => Record_Id,
-      Get_Record    => Core.Metertypes.Get_Metertype,
-      Save_Record   => Core.Metertypes.Save_Metertype,
-      Delete_Record => Core.Metertypes.Delete_Metertype);
-
    procedure Create (Item : in out Metertype_Type) is
       Session : constant Session_Type := Core.Session;
    begin
-      Objects.Require_Unbound (Item.Session);
+      Require_Unbound (Item);
       Item.Data := (others => <>);
       Item.Session := Session;
    end Create;
 
-   procedure Open (Item : in out Metertype_Type; Id : Id_Type) is
-   begin
-      Objects.Open (Item.Session, Item.Data, Id);
-   end Open;
+   overriding function Stored_Id (Item : Metertype_Type) return Id_Type is
+     (Item.Data.Id);
 
-   procedure Save (Item : in out Metertype_Type) is
+   overriding procedure Do_Open (Item : in out Metertype_Type; Id : Id_Type) is
    begin
-      Objects.Save (Item.Session, Item.Data);
-   end Save;
+      Item.Data := Core.Metertypes.Get_Metertype (Id);
+   end Do_Open;
 
-   procedure Delete (Item : in out Metertype_Type) is
+   overriding procedure Do_Save (Item : in out Metertype_Type) is
    begin
-      Objects.Delete (Item.Session, Item.Data);
-   end Delete;
+      Core.Metertypes.Save_Metertype (Item.Data);
+   end Do_Save;
 
-   function Get_Id (Item : Metertype_Type) return Id_Type is
-     (Objects.Get_Id (Item.Session, Item.Data));
+   overriding procedure Do_Delete (Item : in out Metertype_Type) is
+   begin
+      Core.Metertypes.Delete_Metertype (Item.Data.Id);
+      Item.Data := (others => <>);
+   end Do_Delete;
 
    function Get_Name (Item : Metertype_Type) return String is
      (To_String (Item.Data.Name));

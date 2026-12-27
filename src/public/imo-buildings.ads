@@ -1,4 +1,3 @@
-with IMO.Types; use IMO.Types;
 with IMO.Model.Buildings; use IMO.Model.Buildings;
 with IMO.Properties; use IMO.Properties;
 
@@ -8,14 +7,13 @@ package IMO.Buildings is
    function "=" (Left, Right : Building_Record_Type) return Boolean
      renames Model.Buildings."=";
 
-   type Building_Type is tagged limited private;
+   type Building_Type is new Object_Type with private;
 
-   procedure Create (Item : in out Building_Type; Property : Property_Type);
-   procedure Open   (Item : in out Building_Type; Id : Id_Type);
-   procedure Save   (Item : in out Building_Type);
-   procedure Delete (Item : in out Building_Type);
+   procedure Create (Item : in out Building_Type; Property : Property_Type)
+     with Pre'Class  => Is_Unbound (Item) or else
+                       raise State_Error with "Object is already bound",
+          Post'Class => Is_Current (Item) and then Get_Id (Item) = No_Id;
 
-   function Get_Id          (Item : Building_Type) return Id_Type;
    function Get_Property_Id (Item : Building_Type) return Id_Type;
    function Get_Name        (Item : Building_Type) return String;
    function Get_Street      (Item : Building_Type) return String;
@@ -37,8 +35,12 @@ package IMO.Buildings is
    function Count (Item : Building_List_Type) return Natural;
 
 private
-   type Building_Type is tagged limited record
-      Session : Session_Type := No_Session;
-      Data    : Building_Record_Type;
+   type Building_Type is new Object_Type with record
+      Data : Building_Record_Type;
    end record;
+
+   overriding function Stored_Id (Item : Building_Type) return Id_Type;
+   overriding procedure Do_Open (Item : in out Building_Type; Id : Id_Type);
+   overriding procedure Do_Save (Item : in out Building_Type);
+   overriding procedure Do_Delete (Item : in out Building_Type);
 end IMO.Buildings;

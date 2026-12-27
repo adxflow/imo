@@ -2,7 +2,7 @@
 
 > Simple by design. Safe by construction. Built to last.
 
-**Status:** architecture proposal, not implemented or compiler-verified. This combines the business-oriented organization of [DESIGN_NEW2.md](DESIGN_NEW2.md) with the Ada object patterns examined in [Ada Web Server (AWS)](https://github.com/AdaCore/aws). It also builds on the simplicity of [DESIGN_EMD.md](DESIGN_EMD.md), the object experiments in [DESIGN_NEW3.md](DESIGN_NEW3.md), and the existing IMO and NAT implementations. The current DESIGN.md, AGENTS.md and application remain unchanged and authoritative until migration is explicitly approved.
+**Status:** architecture proposal, not implemented or compiler-verified. This combines the business-oriented organization of [DESIGN_NEW2.md](DESIGN_NEW2.md) with the Ada object patterns examined in [Ada Web Server (AWS)](https://github.com/AdaCore/aws). It also builds on the simplicity of [DESIGN_EMD.md](DESIGN_EMD.md), the object experiments in [DESIGN_NEW3.md](DESIGN_NEW3.md), and the existing IMO and NAT implementations. The initial object-contract migration has been approved; see [DESIGN_CONTRACT.md](DESIGN_CONTRACT.md) for the implemented source change and its verification requirements. The remaining package/storage reorganization is still a proposal. DESIGN.md and AGENTS.md are authoritative.
 
 ## 1. Design principles
 

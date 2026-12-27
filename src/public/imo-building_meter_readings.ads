@@ -8,14 +8,13 @@ package IMO.Building_Meter_Readings is
    function "=" (Left, Right : Building_Meter_Reading_Record_Type) return Boolean
      renames Model.Building_Meter_Readings."=";
 
-   type Building_Meter_Reading_Type is tagged limited private;
+   type Building_Meter_Reading_Type is new Object_Type with private;
 
-   procedure Create (Item : in out Building_Meter_Reading_Type; Building_Meter : Building_Meter_Type);
-   procedure Open   (Item : in out Building_Meter_Reading_Type; Id : Id_Type);
-   procedure Save   (Item : in out Building_Meter_Reading_Type);
-   procedure Delete (Item : in out Building_Meter_Reading_Type);
+   procedure Create (Item : in out Building_Meter_Reading_Type; Building_Meter : Building_Meter_Type)
+     with Pre'Class  => Is_Unbound (Item) or else
+                       raise State_Error with "Object is already bound",
+          Post'Class => Is_Current (Item) and then Get_Id (Item) = No_Id;
 
-   function Get_Id (Item : Building_Meter_Reading_Type) return Id_Type;
    function Get_Building_Meter_Id (Item : Building_Meter_Reading_Type) return Id_Type;
    function Get_Date (Item : Building_Meter_Reading_Type) return Time_Type;
    function Get_Value (Item : Building_Meter_Reading_Type) return Reading_Type;
@@ -32,8 +31,12 @@ package IMO.Building_Meter_Readings is
    function Count (Item : Building_Meter_Reading_List_Type) return Natural;
 
 private
-   type Building_Meter_Reading_Type is tagged limited record
-      Session : Session_Type := No_Session;
-      Data    : Building_Meter_Reading_Record_Type;
+   type Building_Meter_Reading_Type is new Object_Type with record
+      Data : Building_Meter_Reading_Record_Type;
    end record;
+
+   overriding function Stored_Id (Item : Building_Meter_Reading_Type) return Id_Type;
+   overriding procedure Do_Open (Item : in out Building_Meter_Reading_Type; Id : Id_Type);
+   overriding procedure Do_Save (Item : in out Building_Meter_Reading_Type);
+   overriding procedure Do_Delete (Item : in out Building_Meter_Reading_Type);
 end IMO.Building_Meter_Readings;

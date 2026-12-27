@@ -2,8 +2,40 @@ with Ada.Calendar;
 with Ada.Calendar.Formatting;
 
 package IMO.Model.Types is
-   type Id_Type is new Long_Long_Integer range 0 .. Long_Long_Integer'Last;
-   No_Id : constant Id_Type := 0;
+   subtype Id_Type is IMO.Id_Type;
+   No_Id : constant Id_Type := IMO.No_Id;
+
+   -- Preserve existing IMO.Types clients, including use-visible operators.
+   function "=" (Left, Right : Id_Type) return Boolean
+     renames IMO."=";
+   function "<" (Left, Right : Id_Type) return Boolean
+     renames IMO."<";
+   function "<=" (Left, Right : Id_Type) return Boolean
+     renames IMO."<=";
+   function ">" (Left, Right : Id_Type) return Boolean
+     renames IMO.">";
+   function ">=" (Left, Right : Id_Type) return Boolean
+     renames IMO.">=";
+   function "+" (Left, Right : Id_Type) return Id_Type
+     renames IMO."+";
+   function "-" (Left, Right : Id_Type) return Id_Type
+     renames IMO."-";
+   function "*" (Left, Right : Id_Type) return Id_Type
+     renames IMO."*";
+   function "/" (Left, Right : Id_Type) return Id_Type
+     renames IMO."/";
+   function "mod" (Left, Right : Id_Type) return Id_Type
+     renames IMO."mod";
+   function "rem" (Left, Right : Id_Type) return Id_Type
+     renames IMO."rem";
+   function "**" (Left : Id_Type; Right : Natural) return Id_Type
+     renames IMO."**";
+   function "+" (Right : Id_Type) return Id_Type
+     renames IMO."+";
+   function "-" (Right : Id_Type) return Id_Type
+     renames IMO."-";
+   function "abs" (Right : Id_Type) return Id_Type
+     renames IMO."abs";
 
    type Area_Type is delta 0.01 digits 12;
    type Reading_Type is delta 0.000_1 digits 18;

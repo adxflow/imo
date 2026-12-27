@@ -10,14 +10,13 @@ package IMO.Units is
    function "=" (Left, Right : Unit_Record_Type) return Boolean
      renames Model.Units."=";
 
-   type Unit_Type is tagged limited private;
+   type Unit_Type is new Object_Type with private;
 
-   procedure Create (Item : in out Unit_Type; Building : Building_Type);
-   procedure Open   (Item : in out Unit_Type; Id : Id_Type);
-   procedure Save   (Item : in out Unit_Type);
-   procedure Delete (Item : in out Unit_Type);
+   procedure Create (Item : in out Unit_Type; Building : Building_Type)
+     with Pre'Class  => Is_Unbound (Item) or else
+                       raise State_Error with "Object is already bound",
+          Post'Class => Is_Current (Item) and then Get_Id (Item) = No_Id;
 
-   function Get_Id          (Item : Unit_Type) return Id_Type;
    function Get_Building_Id (Item : Unit_Type) return Id_Type;
    function Get_Name        (Item : Unit_Type) return String;
    function Get_Area        (Item : Unit_Type) return Area_Type;
@@ -39,8 +38,12 @@ package IMO.Units is
    function Count (Item : Unit_List_Type) return Natural;
 
 private
-   type Unit_Type is tagged limited record
-      Session : Session_Type := No_Session;
-      Data    : Unit_Record_Type;
+   type Unit_Type is new Object_Type with record
+      Data : Unit_Record_Type;
    end record;
+
+   overriding function Stored_Id (Item : Unit_Type) return Id_Type;
+   overriding procedure Do_Open (Item : in out Unit_Type; Id : Id_Type);
+   overriding procedure Do_Save (Item : in out Unit_Type);
+   overriding procedure Do_Delete (Item : in out Unit_Type);
 end IMO.Units;

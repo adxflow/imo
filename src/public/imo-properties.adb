@@ -1,25 +1,11 @@
-with IMO.Objects;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Core.Properties;
 
 package body IMO.Properties is
 
-   Empty_Record : constant Property_Record_Type := (others => <>);
-
-   function Record_Id (Data : Property_Record_Type) return Id_Type is (Data.Id);
-
-   package Objects is new IMO.Objects
-     (Record_Type   => Property_Record_Type,
-      Empty_Record  => Empty_Record,
-      Entity_Name   => "Property",
-      Record_Id     => Record_Id,
-      Get_Record    => Core.Properties.Get_Property,
-      Save_Record   => Core.Properties.Save_Property,
-      Delete_Record => Core.Properties.Delete_Property);
-
    procedure Create (Item : in out Property_Type) is
    begin
-      Objects.Require_Unbound (Item.Session);
+      Require_Unbound (Item);
       declare
          Session : constant Session_Type := Core.Session;
       begin
@@ -28,23 +14,24 @@ package body IMO.Properties is
       end;
    end Create;
 
-   procedure Open (Item : in out Property_Type; Id : Id_Type) is
-   begin
-      Objects.Open (Item.Session, Item.Data, Id);
-   end Open;
+   overriding function Stored_Id (Item : Property_Type) return Id_Type is
+     (Item.Data.Id);
 
-   procedure Save (Item : in out Property_Type) is
+   overriding procedure Do_Open (Item : in out Property_Type; Id : Id_Type) is
    begin
-      Objects.Save (Item.Session, Item.Data);
-   end Save;
+      Item.Data := Core.Properties.Get_Property (Id);
+   end Do_Open;
 
-   procedure Delete (Item : in out Property_Type) is
+   overriding procedure Do_Save (Item : in out Property_Type) is
    begin
-      Objects.Delete (Item.Session, Item.Data);
-   end Delete;
+      Core.Properties.Save_Property (Item.Data);
+   end Do_Save;
 
-   function Get_Id (Item : Property_Type) return Id_Type is
-     (Objects.Get_Id (Item.Session, Item.Data));
+   overriding procedure Do_Delete (Item : in out Property_Type) is
+   begin
+      Core.Properties.Delete_Property (Item.Data.Id);
+      Item.Data := (others => <>);
+   end Do_Delete;
 
    function Get_Name (Item : Property_Type) return String is (To_String (Item.Data.Name));
 

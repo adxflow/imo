@@ -23,11 +23,32 @@ procedure Test_Object_API is
       end if;
    end Check;
 
+   procedure Check_State
+     (Item : IMO.Object_Type'Class;
+      Unbound, Current, Saved : Boolean)
+   is
+   begin
+      Check (Item.Has_Valid_State, "structural invariant");
+      Check (Item.Is_Unbound = Unbound, "unbound state");
+      Check (Item.Is_Current = Current, "current session state");
+      Check (Item.Is_Saved = Saved, "saved state");
+   end Check_State;
+
+   procedure Save_Through_Base (Item : in out IMO.Object_Type'Class) is
+   begin
+      Item.Save;
+   end Save_Through_Base;
+
 begin
+   Check_State (Root_Property, True, False, False);
+   Check_State (Building, True, False, False);
+   Check_State (Unit, True, False, False);
    IMO.Application.Initialize;
    Root_Property.Create;
+   Check_State (Root_Property, False, True, False);
    Root_Property.Set_Name ("Property A");
-   Root_Property.Save;
+   Save_Through_Base (Root_Property);
+   Check_State (Root_Property, False, True, True);
 
    begin
       Building.Save;
@@ -55,7 +76,19 @@ begin
       when IMO.Not_Found => null;
    end;
 
+   Check_State (Reader, True, False, False);
+   Check_State (W_Reader, True, False, False);
+
    Building.Create (Root_Property);
+   Check_State (Building, False, True, False);
+   begin
+      Save_Through_Base (Building);
+      raise Program_Error with "invalid Building saved through base type";
+   exception
+      when IMO.Data_Error => null;
+   end;
+   Check_State (Building, False, True, False);
+   Check (Building.Get_Id = No_Id, "failed Save preserves draft identity");
    Building.Set_Name ("Building A");
    Building.Set_Street ("Testweg 1");
    Building.Set_Postal_Code ("79098");
@@ -74,13 +107,15 @@ begin
       when IMO.State_Error => null;
    end;
 
-   Building.Save;
+   Save_Through_Base (Building);
+   Check_State (Building, False, True, True);
    Building_Id := Building.Get_Id;
    Building.Save;
    Check (Building.Get_Id = Building_Id and Building_Id /= No_Id, "repeated Save retains ID");
    Buildings.Load;
    Check (Buildings.Count = 1, "repeated Save does not insert");
    Reader.Open (Building_Id);
+   Check_State (Reader, False, True, True);
    Check (Reader.Get_Name = "Building A" and Reader.Get_Street = "Testweg 1",
           "all Building properties persisted");
    Check (Reader.Get_Postal_Code = "79098" and Reader.Get_City = "Freiburg",
@@ -102,7 +137,8 @@ begin
    exception
       when IMO.State_Error => null;
    end;
-   Unit.Save;
+   Save_Through_Base (Unit);
+   Check_State (Unit, False, True, True);
    Unit_Id := Unit.Get_Id;
    Unit.Save;
    Units.Load;
@@ -141,7 +177,16 @@ begin
    Check (Buildings.Count = 1 and Units.Count = 1, "scope exit does not insert");
    Check (To_String (Units.First_Element.Name) = "Unit A", "scope exit does not save");
 
-   Unit.Delete;
+   begin
+      IMO.Delete (IMO.Object_Type'Class (Building));
+      raise Program_Error with "referenced Building deleted through base type";
+   exception
+      when IMO.Data_Error => null;
+   end;
+   Check_State (Building, False, True, True);
+
+   IMO.Delete (IMO.Object_Type'Class (Unit));
+   Check_State (Unit, True, False, False);
    Check (Unit.Get_Name = "" and Unit.Get_Area = 0.0, "Delete clears local data");
    begin
       Check (Unit.Get_Id = No_Id, "deleted Unit identity");
@@ -175,6 +220,9 @@ begin
    Units.Load;
    Check (Buildings.Is_Empty and Units.Is_Empty, "explicit deletions complete");
    IMO.Application.Shutdown;
+   Check_State (Root_Property, False, False, False);
+   Check_State (Reader, False, False, False);
+   Check_State (Unit, True, False, False);
    Put_Line ("PASS: test_object_api");
 exception
    when others =>

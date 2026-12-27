@@ -6,6 +6,7 @@ private package IMO.Core is
    procedure Shutdown;
    function Is_Initialized return Boolean;
    function Session return Session_Type;
+   function Is_Current (Id : Session_Type) return Boolean;
    procedure Require_Session (Id : Session_Type);
 
 private

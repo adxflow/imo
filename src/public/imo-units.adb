@@ -1,27 +1,13 @@
-with IMO.Objects;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Core.Units;
 with IMO.Core.Buildings;
 
 package body IMO.Units is
 
-   Empty_Record : constant Unit_Record_Type := (others => <>);
-
-   function Record_Id (Data : Unit_Record_Type) return Id_Type is (Data.Id);
-
-   package Objects is new IMO.Objects
-     (Record_Type   => Unit_Record_Type,
-      Empty_Record  => Empty_Record,
-      Entity_Name   => "Unit",
-      Record_Id     => Record_Id,
-      Get_Record    => Core.Units.Get_Unit,
-      Save_Record   => Core.Units.Save_Unit,
-      Delete_Record => Core.Units.Delete_Unit);
-
    procedure Create (Item : in out Unit_Type; Building : Buildings.Building_Type) is
       Session : constant Session_Type := Core.Session;
    begin
-      Objects.Require_Unbound (Item.Session);
+      Require_Unbound (Item);
       declare
          Building_Id : constant Id_Type := Building.Get_Id;
       begin
@@ -31,23 +17,24 @@ package body IMO.Units is
       Item.Session := Session;
    end Create;
 
-   procedure Open (Item : in out Unit_Type; Id : Id_Type) is
-   begin
-      Objects.Open (Item.Session, Item.Data, Id);
-   end Open;
+   overriding function Stored_Id (Item : Unit_Type) return Id_Type is
+     (Item.Data.Id);
 
-   procedure Save (Item : in out Unit_Type) is
+   overriding procedure Do_Open (Item : in out Unit_Type; Id : Id_Type) is
    begin
-      Objects.Save (Item.Session, Item.Data);
-   end Save;
+      Item.Data := Core.Units.Get_Unit (Id);
+   end Do_Open;
 
-   procedure Delete (Item : in out Unit_Type) is
+   overriding procedure Do_Save (Item : in out Unit_Type) is
    begin
-      Objects.Delete (Item.Session, Item.Data);
-   end Delete;
+      Core.Units.Save_Unit (Item.Data);
+   end Do_Save;
 
-   function Get_Id (Item : Unit_Type) return Id_Type is
-     (Objects.Get_Id (Item.Session, Item.Data));
+   overriding procedure Do_Delete (Item : in out Unit_Type) is
+   begin
+      Core.Units.Delete_Unit (Item.Data.Id);
+      Item.Data := (others => <>);
+   end Do_Delete;
 
    function Get_Building_Id (Item : Unit_Type) return Id_Type is
      (Item.Data.Building_Id);

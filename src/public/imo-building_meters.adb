@@ -1,4 +1,3 @@
-with IMO.Objects;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Core.Building_Meters;
 with IMO.Core.Buildings;
@@ -6,23 +5,10 @@ with IMO.Core.Metertypes;
 
 package body IMO.Building_Meters is
 
-   Empty_Record : constant Building_Meter_Record_Type := (others => <>);
-
-   function Record_Id (Data : Building_Meter_Record_Type) return Id_Type is (Data.Id);
-
-   package Objects is new IMO.Objects
-     (Record_Type   => Building_Meter_Record_Type,
-      Empty_Record  => Empty_Record,
-      Entity_Name   => "Building_Meter",
-      Record_Id     => Record_Id,
-      Get_Record    => Core.Building_Meters.Get_Building_Meter,
-      Save_Record   => Core.Building_Meters.Save_Building_Meter,
-      Delete_Record => Core.Building_Meters.Delete_Building_Meter);
-
    procedure Create (Item : in out Building_Meter_Type; Building : Buildings.Building_Type; Metertype : Metertypes.Metertype_Type) is
       Session : constant Session_Type := Core.Session;
    begin
-      Objects.Require_Unbound (Item.Session);
+      Require_Unbound (Item);
       declare
          Building_Id : constant Id_Type := Building.Get_Id;
          Metertype_Id : constant Id_Type := Metertype.Get_Id;
@@ -34,23 +20,24 @@ package body IMO.Building_Meters is
       Item.Session := Session;
    end Create;
 
-   procedure Open (Item : in out Building_Meter_Type; Id : Id_Type) is
-   begin
-      Objects.Open (Item.Session, Item.Data, Id);
-   end Open;
+   overriding function Stored_Id (Item : Building_Meter_Type) return Id_Type is
+     (Item.Data.Id);
 
-   procedure Save (Item : in out Building_Meter_Type) is
+   overriding procedure Do_Open (Item : in out Building_Meter_Type; Id : Id_Type) is
    begin
-      Objects.Save (Item.Session, Item.Data);
-   end Save;
+      Item.Data := Core.Building_Meters.Get_Building_Meter (Id);
+   end Do_Open;
 
-   procedure Delete (Item : in out Building_Meter_Type) is
+   overriding procedure Do_Save (Item : in out Building_Meter_Type) is
    begin
-      Objects.Delete (Item.Session, Item.Data);
-   end Delete;
+      Core.Building_Meters.Save_Building_Meter (Item.Data);
+   end Do_Save;
 
-   function Get_Id (Item : Building_Meter_Type) return Id_Type is
-     (Objects.Get_Id (Item.Session, Item.Data));
+   overriding procedure Do_Delete (Item : in out Building_Meter_Type) is
+   begin
+      Core.Building_Meters.Delete_Building_Meter (Item.Data.Id);
+      Item.Data := (others => <>);
+   end Do_Delete;
 
    function Get_Building_Id (Item : Building_Meter_Type) return Id_Type is
      (Item.Data.Building_Id);

@@ -9,14 +9,13 @@ package IMO.Unit_Meters is
    function "=" (Left, Right : Unit_Meter_Record_Type) return Boolean
      renames Model.Unit_Meters."=";
 
-   type Unit_Meter_Type is tagged limited private;
+   type Unit_Meter_Type is new Object_Type with private;
 
-   procedure Create (Item : in out Unit_Meter_Type; Unit : Unit_Type; Metertype : Metertype_Type);
-   procedure Open   (Item : in out Unit_Meter_Type; Id : Id_Type);
-   procedure Save   (Item : in out Unit_Meter_Type);
-   procedure Delete (Item : in out Unit_Meter_Type);
+   procedure Create (Item : in out Unit_Meter_Type; Unit : Unit_Type; Metertype : Metertype_Type)
+     with Pre'Class  => Is_Unbound (Item) or else
+                       raise State_Error with "Object is already bound",
+          Post'Class => Is_Current (Item) and then Get_Id (Item) = No_Id;
 
-   function Get_Id (Item : Unit_Meter_Type) return Id_Type;
    function Get_Unit_Id (Item : Unit_Meter_Type) return Id_Type;
    function Get_Metertype_Id (Item : Unit_Meter_Type) return Id_Type;
    function Get_Number (Item : Unit_Meter_Type) return String;
@@ -38,8 +37,12 @@ package IMO.Unit_Meters is
    function Count (Item : Unit_Meter_List_Type) return Natural;
 
 private
-   type Unit_Meter_Type is tagged limited record
-      Session : Session_Type := No_Session;
-      Data    : Unit_Meter_Record_Type;
+   type Unit_Meter_Type is new Object_Type with record
+      Data : Unit_Meter_Record_Type;
    end record;
+
+   overriding function Stored_Id (Item : Unit_Meter_Type) return Id_Type;
+   overriding procedure Do_Open (Item : in out Unit_Meter_Type; Id : Id_Type);
+   overriding procedure Do_Save (Item : in out Unit_Meter_Type);
+   overriding procedure Do_Delete (Item : in out Unit_Meter_Type);
 end IMO.Unit_Meters;

@@ -1,27 +1,13 @@
-with IMO.Objects;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Core.Buildings;
 with IMO.Core.Properties;
 
 package body IMO.Buildings is
 
-   Empty_Record : constant Building_Record_Type := (others => <>);
-
-   function Record_Id (Data : Building_Record_Type) return Id_Type is (Data.Id);
-
-   package Objects is new IMO.Objects
-     (Record_Type   => Building_Record_Type,
-      Empty_Record  => Empty_Record,
-      Entity_Name   => "Building",
-      Record_Id     => Record_Id,
-      Get_Record    => Core.Buildings.Get_Building,
-      Save_Record   => Core.Buildings.Save_Building,
-      Delete_Record => Core.Buildings.Delete_Building);
-
    procedure Create (Item : in out Building_Type; Property : Properties.Property_Type) is
       Session : constant Session_Type := Core.Session;
    begin
-      Objects.Require_Unbound (Item.Session);
+      Require_Unbound (Item);
       declare
          Property_Id : constant Id_Type := Property.Get_Id;
       begin
@@ -31,23 +17,24 @@ package body IMO.Buildings is
       Item.Session := Session;
    end Create;
 
-   procedure Open (Item : in out Building_Type; Id : Id_Type) is
-   begin
-      Objects.Open (Item.Session, Item.Data, Id);
-   end Open;
+   overriding function Stored_Id (Item : Building_Type) return Id_Type is
+     (Item.Data.Id);
 
-   procedure Save (Item : in out Building_Type) is
+   overriding procedure Do_Open (Item : in out Building_Type; Id : Id_Type) is
    begin
-      Objects.Save (Item.Session, Item.Data);
-   end Save;
+      Item.Data := Core.Buildings.Get_Building (Id);
+   end Do_Open;
 
-   procedure Delete (Item : in out Building_Type) is
+   overriding procedure Do_Save (Item : in out Building_Type) is
    begin
-      Objects.Delete (Item.Session, Item.Data);
-   end Delete;
+      Core.Buildings.Save_Building (Item.Data);
+   end Do_Save;
 
-   function Get_Id (Item : Building_Type) return Id_Type is
-     (Objects.Get_Id (Item.Session, Item.Data));
+   overriding procedure Do_Delete (Item : in out Building_Type) is
+   begin
+      Core.Buildings.Delete_Building (Item.Data.Id);
+      Item.Data := (others => <>);
+   end Do_Delete;
 
    function Get_Property_Id (Item : Building_Type) return Id_Type is
      (Item.Data.Property_Id);

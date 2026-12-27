@@ -267,6 +267,18 @@ After linking, `deploy_windows.sh` recursively collects imported non-system
 runtime DLLs next to `bin/imo_gui.exe`, so the executable can be started without
 adding wxWidgets DLLs to PATH. No GTK installation is required for wxMSW.
 
+An experimental direct Win32 (Ada-only) NAT preview is also available on
+Windows x64, separate from the complete IMO GUI:
+
+```powershell
+.\vendor\nat\build-win32.bat
+.\vendor\nat\bin\win32\win32_preview.exe
+```
+
+It exercises a native window, panel, label, edit control and button.
+It does not yet support the complete IMO GUI. See
+[vendor/README.md](vendor/README.md) for its scope.
+
 The mock backend can be used to compile without native GUI libraries:
 
 ```sh

@@ -26,3 +26,26 @@ Compilation and visual verification of this local extension are pending.
 
 GNAT/GPRbuild and the chosen native toolkit's system development libraries
 (GTK 3 or wxWidgets) are still required for the native GUI. wxGTK3 builds also require `pkg-config` and the GTK 3 development headers/libraries (`libgtk-3-dev` on Debian/Ubuntu). The shared `vendor/nat/wx-env.sh` supplies the GTK flags only for wxGTK3. The wx native regression verifies sidebar dimensions, text alignment and flat button borders before and after navigation selection.
+
+## Experimental direct Win32 backend (IMO local preview)
+
+The additional `win32` build selection is a Windows x64, Ada-only NAT
+driver using Unicode Win32 calls. It supports the initial native frame,
+panel, label, button and single-line edit controls, deferred button/edit
+events and simple vertical/horizontal box layout. Unsupported widgets and
+required operations raise `NAT.GUI_Error`; optional presentation extensions
+retain their no-op defaults. This is not yet a backend for the full IMO GUI.
+
+From the repository root in PowerShell:
+
+```powershell
+.\vendor\nat\build-win32.bat
+.\vendor\nat\bin\win32\win32_preview.exe
+```
+
+The launcher uses the existing Windows toolchain (or `NAT_TOOLCHAIN` on
+override). No wxWidgets or GTK development libraries are needed. The preview
+keeps the console subsystem so startup exceptions remain visible. Resize the
+window, edit the name, click the button and close the window. Verify
+Unicode text and event delivery. Native compilation and execution have not
+yet been performed in the editing environment.

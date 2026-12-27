@@ -1,7 +1,7 @@
 project NAT is
    type Assertion_Mode is ("enabled", "disabled");
    Assertions : Assertion_Mode := external ("NAT_ASSERTIONS", "enabled");
-   type Backend_Mode is ("mock", "wxwidgets", "gtk");
+   type Backend_Mode is ("mock", "wxwidgets", "gtk", "win32");
    Backend : Backend_Mode := external ("NAT_BACKEND", "mock");
    type Sanitizer_Mode is ("disabled", "address");
    Sanitizer : Sanitizer_Mode := external ("NAT_SANITIZER", "disabled");
@@ -20,6 +20,9 @@ project NAT is
       when "gtk" =>
          for Languages use ("Ada");
          for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/gtk", "examples", "tests");
+      when "win32" =>
+         for Languages use ("Ada");
+         for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/win32", "examples/win32");
       when "wxwidgets" =>
          for Languages use ("Ada", "C++");
          for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/wxwidgets", "examples", "tests");
@@ -29,10 +32,19 @@ project NAT is
          for Excluded_Source_Files use ("test_native_events.adb", "test_native_queue.adb");
       when "gtk" | "wxwidgets" =>
          for Excluded_Source_Files use ("nat-test_faults.adb", "nat-test_events.adb", "nat-test_dialogs.adb");
+      when "win32" => null;
    end case;
-   for Object_Dir use "obj";
-   for Exec_Dir use "bin";
    case Backend is
+      when "win32" =>
+         for Object_Dir use "obj/win32";
+         for Exec_Dir use "bin/win32";
+      when others =>
+         for Object_Dir use "obj";
+         for Exec_Dir use "bin";
+   end case;
+   case Backend is
+      when "win32" =>
+         for Main use ("win32_preview.adb");
       when "mock" =>
    for Main use ("hello.adb", "layout.adb", "labels.adb", "entries.adb", "checkboxes.adb", "selectors.adb", "tables.adb", "menus.adb", "dialogs.adb", "tabs.adb", "styles.adb", "test_styles.adb", "test_dialogs.adb", "test_menus.adb", "test_table_cells.adb", "test_tables.adb", "test_selectors.adb", "test_checkboxes.adb", "test_entries.adb", "test_labels.adb", "test_lifetime.adb",
                  "test_ownership.adb", "test_exceptions.adb",
@@ -55,6 +67,8 @@ project NAT is
             for Default_Switches ("Ada") use Wx_Libs & ("-lstdc++") & San_Flags;
          when "gtk" =>
             for Default_Switches ("Ada") use Gtk_Libs & San_Flags;
+         when "win32" =>
+            for Default_Switches ("Ada") use ("-luser32", "-lgdi32", "-lkernel32") & San_Flags;
          when "mock" =>
             for Default_Switches ("Ada") use San_Flags;
       end case;

@@ -275,3 +275,13 @@ style test and native wx presentation regression cover the new calls,
 nested updates, page replacement and destruction with a pending lock.
 GNAT/GPRbuild and native development headers are unavailable in the editing
 environment; actual compile and visual checks remain pending.
+
+## Local Win32 preview
+
+The additional build selection is intentionally isolated: Windows x64,
+direct Unicode Win32 C imports from Ada, native basic widgets, box layout
+and deferred events using core-issued identities. No new public API or
+core lifecycle changes. Unsupported abstract operations raise GUI_Error;
+do not silently simulate them. The preview is not a full conformance
+backend yet. Build with build-win32.bat and run bin/win32/win32_preview.exe.
+The native compilation and manual tests are pending.

@@ -1,4 +1,3 @@
-with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Model.Properties; use IMO.Model.Properties;
 with IMO.Model.Buildings; use IMO.Model.Buildings;
 with IMO.Model.Units; use IMO.Model.Units;

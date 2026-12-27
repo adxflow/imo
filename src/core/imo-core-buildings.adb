@@ -1,3 +1,4 @@
+with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Core.Properties;
 with IMO.Model.Units; use IMO.Model.Units;
 

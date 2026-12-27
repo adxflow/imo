@@ -1,3 +1,4 @@
+with IMO.Model.Types; use IMO.Model.Types;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 

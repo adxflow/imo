@@ -1,4 +1,3 @@
-with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Model.Metertypes; use IMO.Model.Metertypes;
 
 package IMO.Core.Metertypes is

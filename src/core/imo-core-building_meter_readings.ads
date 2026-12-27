@@ -1,4 +1,3 @@
-with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Model.Building_Meter_Readings; use IMO.Model.Building_Meter_Readings;
 
 package IMO.Core.Building_Meter_Readings is

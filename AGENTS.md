@@ -67,3 +67,5 @@ If requirements conflict with DESIGN.md or require an architectural deviation, e
 ## 6. Initial baseline
 
 The Memory-backed Property, Building and Unit hierarchy is implemented in source with examples and tests. The developer reported all eleven Memory tests and both SQLite integration/persistence checks passing in both assertion modes with no compiler warnings at baseline `977e6a4` (26 test executions). The new optional desktop SQLite configuration requires a fresh GUI build and smoke test. Rebuild and rerun tests after every relevant change. The five metering modules are implemented in source; consumption calculations and other business modules remain design targets.
+
+The developer reported all eleven Memory/Public API tests passing in both assertion modes at contract-upgrade commit `7aeddd5` (22 test executions). GNAT reported unused Model.Types imports; the subsequent import cleanup changes no business behavior. Rebuild and rerun Memory, SQLite and GUI tests before claiming the cleaned-up revision has been verified. SQLite and GUI results for the contract upgrade have not yet been reported.

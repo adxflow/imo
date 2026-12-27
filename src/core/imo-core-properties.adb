@@ -1,3 +1,4 @@
+with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Model.Buildings; use IMO.Model.Buildings;
 
 package body IMO.Core.Properties is

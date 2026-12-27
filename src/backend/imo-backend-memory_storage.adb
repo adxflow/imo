@@ -1,3 +1,5 @@
+with IMO.Model.Types; use IMO.Model.Types;
+
 package body IMO.Backend.Memory_Storage is
    function Find (Items : Vectors.Vector; Id : Id_Type) return Positive is
    begin

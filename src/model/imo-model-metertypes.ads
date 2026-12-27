@@ -1,6 +1,5 @@
 with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
-with IMO.Model.Types; use IMO.Model.Types;
 
 package IMO.Model.Metertypes is
    type Metertype_Record_Type is record

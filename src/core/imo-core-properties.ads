@@ -1,4 +1,3 @@
-with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Model.Properties; use IMO.Model.Properties;
 
 package IMO.Core.Properties is

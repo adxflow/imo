@@ -37,7 +37,7 @@ IMO is the application, not its GUI or database. The default configuration uses 
 ### Backend organization
 
 - `IMO.Backend` — typed abstract interface, with independent initialization and shutdown hooks.
-- `IMO.Backend.Memory` — eight typed vectors and one shared identity sequence.
+- `IMO.Backend.Memory` — nine typed vectors and one shared identity sequence.
 - `IMO.Backend.Memory_Storage` — private Ada generic implementing shared Find, Save, Get and Delete behavior using the existing Model vector packages. One instance per entity; no Model or Public API changes.
 
 - `IMO.Backend.SQL` — optional persistent backend implementing the same typed operations.
@@ -61,6 +61,7 @@ The public application interface is independent of this internal organization.
 ```text
 Property (Liegenschaft / Verwaltungsobjekt)
 └── Building (Gebäude)
+    ├── Invoice
     ├── Building_Meter
     │   └── Building_Meter_Reading
     └── Unit (Nutzungseinheit)
@@ -167,19 +168,46 @@ Readings.Load (Building_Meter);
 
 See `examples/meter.adb` and `tests/test_meters.adb`.
 
+## Invoices
+
+`IMO.Invoices` uses the same editable Object API and native List API.
+Each incoming invoice belongs to exactly one saved Building.
+
+```ada
+Invoice.Create (Building);
+Invoice.Set_Number ("RE-2026-001");
+Invoice.Set_Date (Invoice_Date);
+Invoice.Set_Supplier ("Example supplier");
+Invoice.Set_Amount (123.45);
+Invoice.Save;
+
+Invoices.Load (Building);
+```
+
+The invoice number, supplier, date and positive amount in euros are required.
+The due date is optional and must not precede the invoice date; Info is optional.
+Amounts use decimal fixed-point `Amount_Type` (delta 0.01, digits 18), stored
+as exact integer cents in SQLite. Building assignment cannot change after
+creation; a building with invoices cannot be deleted. Invoices are editable
+records, not yet posted accounting entries. Credit notes, payments, posting
+and cost allocation remain future features.
+
+The desktop page is **Finanzen → Rechnungen** in both navigation menus.
+See `examples/invoice.adb` and `tests/test_invoices.adb`.
+
 ## Planned capabilities
 
 - Properties, buildings and usage units (initial implementation)
 - Tenants and rental agreements
 - Rent and payments
-- Invoices and costs
+- Incoming invoices (implemented); costs (planned)
 - Meters and readings (implemented); consumption calculation (planned)
 - Operating-cost and heating-cost statements
 - Optional SQLite persistent backend and native desktop frontend (available with Memory or SQLite)
 
 ## Project status
 
-Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. The five metering entities extend this hierarchy using the same API and Memory backend. An optional NAT desktop frontend provides CRUD for the eight entities. Web and CLI entry points remain stubs. Optional SQLite persistence is implemented for all eight entities and can be selected independently of the desktop rendering backend; MySQL, an HTTP server, CLI commands, a public transaction API, consumption calculation and further business modules remain future work.
+Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. The five metering entities and incoming invoices extend this hierarchy using the same API and Memory backend. An optional NAT desktop frontend provides CRUD for the nine entities. Web and CLI entry points remain stubs. Optional SQLite persistence is implemented for all nine entities and can be selected independently of the desktop rendering backend; MySQL, an HTTP server, CLI commands, a public transaction API, consumption calculation and further business modules remain future work.
 
 ### Build and run
 
@@ -191,6 +219,7 @@ Requires GNAT and GPRbuild:
 ./bin/building
 ./bin/unit
 ./bin/meter
+./bin/invoice
 ```
 
 Run all tests with assertions enabled and disabled:
@@ -199,7 +228,7 @@ Run all tests with assertions enabled and disabled:
 ./tests/run.sh
 ```
 
-The test runner includes the model, three entity and five Public API suites: application context, object lifecycle, validation and failed writes, list snapshots and relationship integrity. The metering suite covers both separate meter and reading paths. The new `test_memory_backend` exercises all eight generic storage instances through the Public API, including insertion, replacement of nonfirst vector elements, lookup after deletion, missing IDs, snapshots, and the shared monotonic ID sequence across application sessions. The Public API suites require no direct Model, Core or Backend access.
+The test runner includes the model, three entity and five Public API suites: application context, object lifecycle, validation and failed writes, list snapshots and relationship integrity. The metering suite covers both separate meter and reading paths. The `test_invoices` suite covers CRUD, typed parent filtering, required fields and restricted deletion. The `test_memory_backend` baseline exercises the original eight generic storage instances through the Public API, including insertion, replacement of nonfirst vector elements, lookup after deletion, missing IDs, snapshots, and the shared monotonic ID sequence across application sessions. The Public API suites require no direct Model, Core or Backend access.
 
 The build script uses the default Memory backend and forwards additional arguments to GPRbuild. For example, to build with assertions disabled:
 
@@ -237,14 +266,19 @@ IMO.Application.Shutdown;
 ```
 
 All successful saves and deletes are committed before returning. Shutdown
-closes the connection without erasing any data. The version-1 schema is
+closes the connection without erasing any data. The version-2 schema and version-1 migration are
 embedded; an unrelated nonempty SQLite database or unsupported format is
 rejected rather than overwritten. The shared ID sequence is persisted and
-updated atomically with inserts. Area and reading values use scaled integers;
+updated atomically with inserts. Area, reading and monetary values use scaled integers;
 calendar times retain their UTC date, time, fractional seconds and leap-second
 flag. Foreign keys supplement the same Core rules. The optional test runner
-uses temporary databases, exercises all eight mappings and rollback, and
-reopens a database in a separate process, in both assertion modes.
+uses temporary databases, exercises all nine mappings and rollback,
+migrates a populated version-1 file, and reopens a database in a separate
+process, in both assertion modes.
+
+**Existing database:** back up the file with all applications closed before
+opening it with the updated executable. The migration adds the invoice table
+and index without rewriting existing data or identities. See [migration/README.md](migration/README.md).
 
 One owning Ada task and one active context per process remain supported.
 Concurrent application writers and public multi-entity transactions are not
@@ -255,7 +289,7 @@ require separate driver-specific work. The developer verified the native SQLite 
 
 The desktop frontend in `src/frontend/gui` uses only the public NAT and IMO APIs.
 The pure `GUI` package is a namespace. `GUI.Main` exposes only `Run` and owns the window and navigation; child packages `Style`,
-`Overview`, `Properties`, `Buildings`, `Units` and the five metering pages implement the common style
+`Overview`, `Properties`, `Buildings`, `Units` and the five metering pages and `Invoices` implement the common style
 and individual pages. `GUI_Main` (Memory) and `GUI_SQLite_Main` (SQLite) initialize and shut down IMO around the same `GUI.Main.Run (Storage_Status)` call. The shell receives only the status text and has no storage selection or lifecycle logic. Each page owns its own list snapshots and editor state.
 `GUI.Utils` contains shared presentation types and general string conversions,
 and `GUI.Dialogs` confirmation dialogs bound to the shell's window. The
@@ -409,7 +443,7 @@ The mock backend can be used to compile without native GUI libraries:
 ```
 
 A separate mock-backend smoke test exercises the field/selector components,
-identity mapping, and rebuilding and refreshing the overview and all eight populated entity pages.
+identity mapping, and rebuilding and refreshing the overview and all nine populated entity pages.
 It does not run the native desktop event loop.
 
 ```sh

@@ -39,6 +39,7 @@ package IMO.Model.Types is
      renames IMO_Identity."abs";
 
    type Area_Type is delta 0.01 digits 12;
+   type Amount_Type is delta 0.01 digits 18;
    type Reading_Type is delta 0.000_1 digits 18;
 
    type Time_Type is new Ada.Calendar.Time;

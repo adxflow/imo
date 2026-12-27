@@ -55,4 +55,14 @@
         <field name="Date" type="Time_Type" label="Ablesedatum" />
         <field name="Value" type="Reading_Type" label="Zählerstand" />
     </record>
+    <record name="Invoice" label="Rechnungen" new_label="Neue Rechnung" description="Erfassung und Verwaltung von Rechnungen">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Building_Id" type="Id_Type" label="Gebäude" />
+        <field name="Number" type="Unbounded_String" label="Rechnungsnummer" />
+        <field name="Date" type="Time_Type" label="Rechnungsdatum" />
+        <field name="Due_Date" type="Time_Type" label="Fälligkeitsdatum" />
+        <field name="Supplier" type="Unbounded_String" label="Lieferant" />
+        <field name="Amount" type="Amount_Type" label="Betrag (€)" />
+        <field name="Info" type="Unbounded_String" label="Info" />
+    </record>
 </schema>

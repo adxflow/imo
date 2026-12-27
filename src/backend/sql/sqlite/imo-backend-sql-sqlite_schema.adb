@@ -66,6 +66,17 @@ package body IMO.Backend.SQL.SQLite_Schema is
      " CHECK(typeof(reading_value_units) = 'integer' AND reading_value_units >= 0)," &
      " UNIQUE(unit_meter_id, reading_date));";
 
+   -- Migration 1 -> 2: add invoices without modifying existing records.
+   Invoice_SQL : constant String :=
+     "CREATE TABLE invoices (" &
+     " id INTEGER PRIMARY KEY CHECK(id > 0)," &
+     " building_id INTEGER NOT NULL REFERENCES buildings(id) ON DELETE RESTRICT," &
+     " invoice_number TEXT NOT NULL, invoice_date TEXT NOT NULL," &
+     " due_date TEXT NOT NULL, supplier TEXT NOT NULL," &
+     " amount_centi INTEGER NOT NULL CHECK(typeof(amount_centi) = 'integer' AND amount_centi > 0)," &
+     " info TEXT NOT NULL);" &
+     "CREATE INDEX invoices_building ON invoices(building_id);";
+
    function Read_Number (DB : in out Connection_Type'Class; Command : String) return Long_Long_Integer is
       Result : Long_Long_Integer;
    begin
@@ -97,9 +108,12 @@ package body IMO.Backend.SQL.SQLite_Schema is
             end if;
             DB.Execute (Schema_SQL);
             DB.Execute ("PRAGMA application_id = 1229803313");
-            DB.Execute ("PRAGMA user_version = 1");
-         elsif File_Id /= Application_Id or else Version /= 1 then
+            Version := 1;
+         elsif File_Id /= Application_Id or else Version not in 1 .. 2 then
             raise Data_Error with "Unsupported IMO SQLite database format";
+         end if;
+         if Version = 1 then
+            DB.Execute (Invoice_SQL);
          end if;
          if Read_Number (DB, "SELECT last_id FROM imo_identity WHERE singleton = 1") < 0 then
             raise Data_Error with "Invalid IMO identity sequence";
@@ -107,6 +121,9 @@ package body IMO.Backend.SQL.SQLite_Schema is
          DB.Prepare ("PRAGMA foreign_key_check");
          if DB.Step /= Done then raise Data_Error with "IMO SQLite relationship integrity check failed"; end if;
          DB.Release;
+         if Version = 1 then
+            DB.Execute ("PRAGMA user_version = 2");
+         end if;
          DB.Commit_Write;
       exception
          when others =>

@@ -69,6 +69,14 @@ package IMO.Backend.SQL is
    overriding function Get_Unit_Meter_Reading_List
      (Store : SQL_Type) return Unit_Meter_Reading_Vectors.Vector;
 
+   overriding procedure Save_Invoice
+     (Store : in out SQL_Type; Item : in out Invoice_Record_Type);
+   overriding function Get_Invoice
+     (Store : SQL_Type; Id : Id_Type) return Invoice_Record_Type;
+   overriding procedure Delete_Invoice (Store : in out SQL_Type; Id : Id_Type);
+   overriding function Get_Invoice_List
+     (Store : SQL_Type) return Invoice_Vectors.Vector;
+
 private
    type SQL_Type is new Backend_Type with record
       DB : SQL_Drivers.Connection_Access := null;

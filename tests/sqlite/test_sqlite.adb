@@ -18,6 +18,8 @@ with IMO.Building_Meter_Readings; use IMO.Building_Meter_Readings;
 with IMO.Unit_Meters; use IMO.Unit_Meters;
 with IMO.Unit_Meter_Readings; use IMO.Unit_Meter_Readings;
 
+with IMO.Invoices;
+
 procedure Test_SQLite is
    package C renames Interfaces.C;
    use type C.int;
@@ -41,6 +43,8 @@ procedure Test_SQLite is
    BR, BR2 : Building_Meter_Reading_Type;
    UM, UM2 : Unit_Meter_Type;
    UR, UR2 : Unit_Meter_Reading_Type;
+   Invoice, Invoice_2 : IMO.Invoices.Invoice_Type;
+   Invoice_Id : Id_Type;
    Snapshot : Property_List_Type;
    Properties : Property_List_Type;
    P_Id, B_Id, U_Id, M_Id, BM_Id, BR_Id, UM_Id, UR_Id : Id_Type;
@@ -78,7 +82,23 @@ procedure Test_SQLite is
       Check (Exec_Code = 0 and Close_Code = 0, "Test native SQL failed");
    end Raw_Execute;
 
-   procedure Check_Lists (Expected : Natural) is
+   function Read_File (Filename : String) return String is
+      File : File_Type;
+      Content : Unbounded_String;
+   begin
+      Open (File, In_File, Filename);
+      while not End_Of_File (File) loop
+         Append (Content, Get_Line (File) & ASCII.LF);
+      end loop;
+      Close (File);
+      return To_String (Content);
+   exception
+      when others =>
+         if Is_Open (File) then Close (File); end if;
+         raise;
+   end Read_File;
+
+   procedure Check_Lists (Expected : Natural; Include_Invoices : Boolean := True) is
       Buildings : Building_List_Type;
       Units : Unit_List_Type;
       Types : Metertype_List_Type;
@@ -86,6 +106,7 @@ procedure Test_SQLite is
       BRs : Building_Meter_Reading_List_Type;
       UMs : Unit_Meter_List_Type;
       URs : Unit_Meter_Reading_List_Type;
+      Invoices : IMO.Invoices.Invoice_List_Type;
    begin
       Properties.Load;
       Buildings.Load;
@@ -95,9 +116,11 @@ procedure Test_SQLite is
       BRs.Load;
       UMs.Load;
       URs.Load;
+      Invoices.Load;
       Check (Properties.Count = Expected and Buildings.Count = Expected and Units.Count = Expected
              and Types.Count = Expected and BMs.Count = Expected and BRs.Count = Expected
-             and UMs.Count = Expected and URs.Count = Expected, "Unexpected SQL list count");
+             and UMs.Count = Expected and URs.Count = Expected and Invoices.Count = (if Include_Invoices then Expected else 0),
+             "Unexpected SQL list count");
    end Check_Lists;
 
 begin
@@ -105,11 +128,57 @@ begin
    declare
       Path : constant String := Ada.Command_Line.Argument (1);
    begin
-      if Ada.Command_Line.Argument_Count = 2 then
+      if Ada.Command_Line.Argument_Count = 2 and then
+        Ada.Command_Line.Argument (2) = "migrate"
+      then
+         Check (not Ada.Directories.Exists (Path), "Migration fixture must be new");
+         Raw_Execute (Path, Read_File ("migration/sqlite/001_initial.sql"));
+         Raw_Execute (Path, Read_File ("tests/sqlite/fixtures/v1_data.sql"));
+         IMO.Application.SQLite.Initialize (Path);
+         Check_Lists (1, Include_Invoices => False);
+         P.Open (1); B.Open (2); U.Open (3); M.Open (4);
+         BM.Open (5); BR.Open (6); UM.Open (7); UR.Open (8);
+         Check (P.Get_Name = "Legacy property" and B.Get_Name = "Legacy building"
+                and B.Get_Postal_Code = "01234" and U.Get_Area = 85.50
+                and U.Get_Floor = -1 and M.Get_Unit = "m3"
+                and BM.Get_Number = "B-1" and BR.Get_Value = 12.3456
+                and UM.Get_Number = "U-1" and UR.Get_Value = 4.5678,
+                "Migration modified legacy data");
+         Invoice.Create (B);
+         Invoice.Set_Number ("Migrated"); Invoice.Set_Supplier ("Supplier");
+         Invoice.Set_Date (Installed); Invoice.Set_Amount (0.01); Invoice.Save;
+         Check (Invoice.Get_Id = 43, "Migration reset identity sequence");
+         IMO.Application.Shutdown;
+         IMO.Application.SQLite.Initialize (Path);
+         Check_Lists (1);
+         Invoice_2.Open (43);
+         Check (Invoice_2.Get_Amount = 0.01 and Invoice_2.Get_Due_Date = No_Time,
+                "Migrated database did not persist invoice");
+         IMO.Application.Shutdown;
+         -- Try a migration with a broken legacy foreign key. Its DDL and
+         -- version must roll back so a repaired version-1 file can migrate.
+         Check (not Ada.Directories.Exists (Path & ".broken"), "Broken fixture must be new");
+         Raw_Execute (Path & ".broken", Read_File ("migration/sqlite/001_initial.sql"));
+         Raw_Execute (Path & ".broken", Read_File ("tests/sqlite/fixtures/v1_data.sql"));
+         Raw_Execute (Path & ".broken", "PRAGMA foreign_keys = OFF; UPDATE units SET building_id=999");
+         begin
+            IMO.Application.SQLite.Initialize (Path & ".broken");
+            raise Program_Error with "Broken legacy database migrated";
+         exception
+            when IMO.Data_Error => null;
+         end;
+         Check (not IMO.Application.Is_Initialized, "Failed migration left context active");
+         Raw_Execute (Path & ".broken", "UPDATE units SET building_id=2");
+         IMO.Application.SQLite.Initialize (Path & ".broken");
+         Check_Lists (1, Include_Invoices => False);
+         IMO.Application.Shutdown;
+         Put_Line ("PASS: test_sqlite version 1 migration");
+         return;
+      elsif Ada.Command_Line.Argument_Count = 2 then
          Check (Ada.Command_Line.Argument (2) = "verify", "Unknown test mode");
          IMO.Application.SQLite.Initialize (Path);
          Properties.Load;
-         Check (Properties.Count = 1 and then Properties.First_Element.Id = 10
+         Check (Properties.Count = 1 and then Properties.First_Element.Id = 11
                 and then To_String (Properties.First_Element.Name) = "Final",
                 "Committed data missing in a separate process");
          IMO.Application.Shutdown;
@@ -140,6 +209,10 @@ begin
       BR.Create (BM); BR.Set_Date (Reading_Date); BR.Set_Value (1.0); BR.Save;
       UM.Create (U, M); UM.Set_Number ("U-1"); UM.Set_Installed_At (Installed); UM.Save;
       UR.Create (UM); UR.Set_Date (Reading_Date); UR.Set_Value (2.0); UR.Save;
+      Invoice.Create (B); Invoice.Set_Number ("RE-1");
+      Invoice.Set_Date (Installed); Invoice.Set_Supplier ("Supplier");
+      Invoice.Set_Amount (12.34); Invoice.Save; Invoice_Id := Invoice.Get_Id;
+      Check (Invoice_Id = 9, "Invoice identity not global");
       P_Id := P.Get_Id; B_Id := B.Get_Id; U_Id := U.Get_Id; M_Id := M.Get_Id;
       BM_Id := BM.Get_Id; BR_Id := BR.Get_Id; UM_Id := UM.Get_Id; UR_Id := UR.Get_Id;
       Check (P_Id = 1 and B_Id = 2 and U_Id = 3 and M_Id = 4 and BM_Id = 5
@@ -157,6 +230,9 @@ begin
       BR.Set_Value (Exact_Reading); BR.Save;
       UM.Set_Info ("Unit info"); UM.Save;
       UR.Set_Value (12.3456); UR.Save;
+      Invoice.Set_Amount (9999999999999999.99);
+      Invoice.Set_Info (Info); Invoice.Set_Due_Date (Reading_Date); Invoice.Save;
+      Check (Invoice.Get_Id = Invoice_Id, "Invoice update changed ID");
       Check_Lists (1);
       Check (P.Get_Id = P_Id and B.Get_Id = B_Id and U.Get_Id = U_Id and M.Get_Id = M_Id
              and BM.Get_Id = BM_Id and BR.Get_Id = BR_Id and UM.Get_Id = UM_Id
@@ -179,6 +255,12 @@ begin
 
       P2.Open (P_Id); B2.Open (B_Id); U2.Open (U_Id); M2.Open (M_Id);
       BM2.Open (BM_Id); BR2.Open (BR_Id); UM2.Open (UM_Id); UR2.Open (UR_Id);
+      Invoice_2.Open (Invoice_Id);
+      Check (Invoice_2.Get_Building_Id = B_Id and Invoice_2.Get_Number = "RE-1"
+             and Invoice_2.Get_Supplier = "Supplier" and Invoice_2.Get_Date = Installed
+             and Invoice_2.Get_Due_Date = Reading_Date
+             and Invoice_2.Get_Amount = 9999999999999999.99 and Invoice_2.Get_Info = Info,
+             "Invoice SQL round trip lost values");
       Check (P2.Get_Name = "O'Brien" and B2.Get_Property_Id = P_Id
              and B2.Get_Postal_Code = "01234" and B2.Get_City = "Test city"
              and U2.Get_Building_Id = B_Id and U2.Get_Area = 1234567890.12
@@ -206,7 +288,7 @@ begin
       Check_Lists (1);
       Retry.Set_Name ("Retried");
       Retry.Save;
-      Check (Retry.Get_Id = 9, "Failed transaction consumed an ID");
+      Check (Retry.Get_Id = 10, "Failed transaction consumed an ID");
       Properties.Load;
       Check (Properties.Count = 2, "Retry did not insert exactly one property");
 
@@ -217,7 +299,14 @@ begin
          when IMO.Data_Error => null;
       end;
       UR2.Delete; UM2.Delete; BR2.Delete; BM2.Delete;
-      U2.Delete; B2.Delete; P2.Delete; M2.Delete; Retry.Delete;
+      U2.Delete;
+      begin
+         B2.Delete;
+         raise Program_Error with "Building with invoice deleted";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      Invoice_2.Delete; B2.Delete; P2.Delete; M2.Delete; Retry.Delete;
       Check_Lists (0);
       begin
          P2.Open (P_Id);
@@ -237,7 +326,7 @@ begin
       Final_Property.Create;
       Final_Property.Set_Name ("Final");
       Final_Property.Save;
-      Check (Final_Property.Get_Id = 10, "Deleted persistent IDs were reused");
+      Check (Final_Property.Get_Id = 11, "Deleted persistent IDs were reused");
       IMO.Application.Shutdown;
       Check (not IMO.Application.Is_Initialized, "SQL shutdown left context active");
    end;

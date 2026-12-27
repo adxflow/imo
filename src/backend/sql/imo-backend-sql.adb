@@ -1,3 +1,4 @@
+with IMO.Backend.SQL.Invoices;
 with Ada.Finalization;
 with IMO.Backend.SQL.Properties;
 with IMO.Backend.SQL.Buildings;
@@ -337,4 +338,35 @@ package body IMO.Backend.SQL is
    begin
       return SQL.Unit_Meter_Readings.Get_List (Connection (Store).all);
    end Get_Unit_Meter_Reading_List;
+
+   overriding procedure Save_Invoice
+     (Store : in out SQL_Type; Item : in out Invoice_Record_Type)
+   is
+      Guard : Lock_Guard_Type;
+      pragma Unreferenced (Guard);
+   begin
+      SQL.Invoices.Save (Connection (Store).all, Item);
+   end Save_Invoice;
+
+   overriding function Get_Invoice
+     (Store : SQL_Type; Id : Id_Type) return Invoice_Record_Type is
+      Guard : Lock_Guard_Type;
+      pragma Unreferenced (Guard);
+   begin
+      return SQL.Invoices.Get (Connection (Store).all, Id);
+   end Get_Invoice;
+
+   overriding procedure Delete_Invoice (Store : in out SQL_Type; Id : Id_Type) is
+      Guard : Lock_Guard_Type;
+      pragma Unreferenced (Guard);
+   begin
+      SQL.Invoices.Delete (Connection (Store).all, Id);
+   end Delete_Invoice;
+
+   overriding function Get_Invoice_List (Store : SQL_Type) return Invoice_Vectors.Vector is
+      Guard : Lock_Guard_Type;
+      pragma Unreferenced (Guard);
+   begin
+      return SQL.Invoices.Get_List (Connection (Store).all);
+   end Get_Invoice_List;
 end IMO.Backend.SQL;

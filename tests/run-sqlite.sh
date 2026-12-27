@@ -8,4 +8,5 @@ for mode in enabled disabled; do
     ./build-sqlite.sh -XIMO_ASSERTIONS="$mode"
     ./bin/test_sqlite "$work/$mode.imo"
     ./bin/test_sqlite "$work/$mode.imo" verify
+    ./bin/test_sqlite "$work/$mode-v1.imo" migrate
 done

@@ -8,6 +8,8 @@ with IMO.Building_Meters; use IMO.Building_Meters;
 with IMO.Unit_Meters; use IMO.Unit_Meters;
 with IMO.Building_Meter_Readings; use IMO.Building_Meter_Readings;
 with IMO.Unit_Meter_Readings; use IMO.Unit_Meter_Readings;
+with IMO.Invoices;
+with GUI.Invoices;
 with NAT.Application;
 with NAT.Layout;
 with NAT.Windows;
@@ -47,6 +49,7 @@ procedure Test_GUI_Pages is
       UM : Unit_Meter_Type;
       BR : Building_Meter_Reading_Type;
       UR : Unit_Meter_Reading_Type;
+      Invoice : IMO.Invoices.Invoice_Type;
       Date : constant Time_Type :=
         Time_Type (Ada.Calendar.Formatting.Value
           ("2026-01-01 00:00:00", Time_Zone => 0));
@@ -81,6 +84,12 @@ procedure Test_GUI_Pages is
       UR.Set_Date (Date);
       UR.Set_Value (4.25);
       UR.Save;
+      Invoice.Create (Building);
+      Invoice.Set_Number ("RE-001");
+      Invoice.Set_Supplier ("Example supplier");
+      Invoice.Set_Date (Date);
+      Invoice.Set_Amount (123.45);
+      Invoice.Save;
    end Seed;
 
    procedure Check_Page
@@ -165,6 +174,7 @@ begin
    Check_Page (GUI.Unit_Meters.Build'Access, GUI.Unit_Meters.Refresh'Access);
    Check_Page (GUI.Building_Meter_Readings.Build'Access, GUI.Building_Meter_Readings.Refresh'Access);
    Check_Page (GUI.Unit_Meter_Readings.Build'Access, GUI.Unit_Meter_Readings.Refresh'Access);
+   Check_Page (GUI.Invoices.Build'Access, GUI.Invoices.Refresh'Access);
    Window.Destroy;
 exception
    when others =>

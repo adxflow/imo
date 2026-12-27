@@ -6,7 +6,7 @@ Read [DESIGN.md](DESIGN.md) before changing architecture or public interfaces. I
 
 IMO is an independent Ada application library for property management. Follow the design philosophy of NAT and the common ADX application architecture intended for IMO, WAWI and future applications.
 
-The initial implementation consists of the application foundation, typed Memory backend, optional SQLite persistence, properties, buildings, units and the five metering entities, list iteration, a GPR project, examples and focused tests. The optional NAT desktop client provides CRUD for all eight implemented entities; keep its build separate from the default application and the dependency-free Web and CLI stubs. Do not introduce additional business modules, database drivers, frontends or code generators until requested.
+The initial implementation consists of the application foundation, typed Memory backend, optional SQLite persistence, properties, buildings, units, the five metering entities and incoming invoices, list iteration, a GPR project, examples and focused tests. The optional NAT desktop client provides CRUD for all nine implemented entities; keep its build separate from the default application and the dependency-free Web and CLI stubs. Do not introduce additional business modules, database drivers, frontends or code generators until requested.
 
 ## 2. Mandatory dependency boundaries
 
@@ -45,6 +45,8 @@ Use src/public, src/model, src/core, src/backend and src/frontend. Keep frontend
 - Express mandatory relationships through typed Create parameters (e.g. Property.Create, Building.Create (Property), Unit.Create (Building), or the planned Lease.Create (Unit, Tenant)). A required parent must not be optional. Validate saved identity and the active context at runtime and revalidate at Save. Use typed identities internally, not the lifetime of an Ada parent reference.
 - Treat Property as the independent economic management object. Each Building requires exactly one saved Property and each Unit exactly one saved Building; both child types retain parent identity, and parent deletion is restricted while saved children exist. Use Name on Property, address on Building and positive Area on Unit. Do not add a separate cadastral or ownership model until requested.
 - Keep building and unit meters and readings separate; share configurable Metertypes. Apply date, reading and restricted-deletion rules from DESIGN.md in the matching Core packages.
+- Keep Invoice attached to one saved Building. Validate required number, supplier, date, optional due date and positive exact-cent amount in Core. Restrict Building deletion while invoices exist. Keep payments, credits and posting separate until requested.
+- Keep versioned SQLite migrations transactional, preserve existing data/IDs and update the accompanying SQL in migration/.
 - Use explicit Save for validated changes and explicit Delete for deliberate removal where business rules allow it. Never attach automatic deletion semantics to ordinary object nesting.
 - Reject storage operations outside an initialized context and invalid, stale or cross-application references. Use the small session identifier only for editable objects at identity and storage boundaries. Local non-identity getters/setters, records and lists do not perform session checks.
 - Keep business rules in Core, and preserve relevant historical data. Do not derive financial identities or amounts from display strings.

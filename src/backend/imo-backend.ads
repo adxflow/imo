@@ -6,6 +6,7 @@ with IMO.Model.Building_Meters; use IMO.Model.Building_Meters;
 with IMO.Model.Building_Meter_Readings; use IMO.Model.Building_Meter_Readings;
 with IMO.Model.Unit_Meters; use IMO.Model.Unit_Meters;
 with IMO.Model.Unit_Meter_Readings; use IMO.Model.Unit_Meter_Readings;
+with IMO.Model.Invoices; use IMO.Model.Invoices;
 
 private package IMO.Backend is
    type Backend_Type is limited interface;
@@ -85,4 +86,12 @@ private package IMO.Backend is
      (Store : in out Backend_Type; Id : Id_Type) is abstract;
    function Get_Unit_Meter_Reading_List
      (Store : Backend_Type) return Unit_Meter_Reading_Vectors.Vector is abstract;
+   procedure Save_Invoice
+     (Store : in out Backend_Type; Item : in out Invoice_Record_Type) is abstract;
+   function Get_Invoice
+     (Store : Backend_Type; Id : Id_Type) return Invoice_Record_Type is abstract;
+   procedure Delete_Invoice
+     (Store : in out Backend_Type; Id : Id_Type) is abstract;
+   function Get_Invoice_List
+     (Store : Backend_Type) return Invoice_Vectors.Vector is abstract;
 end IMO.Backend;

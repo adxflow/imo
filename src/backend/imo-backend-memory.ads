@@ -66,6 +66,14 @@ package IMO.Backend.Memory is
    overriding function Get_Unit_Meter_Reading_List
      (Store : Memory_Type) return Unit_Meter_Reading_Vectors.Vector;
 
+   overriding procedure Save_Invoice
+     (Store : in out Memory_Type; Item : in out Invoice_Record_Type);
+   overriding function Get_Invoice
+     (Store : Memory_Type; Id : Id_Type) return Invoice_Record_Type;
+   overriding procedure Delete_Invoice (Store : in out Memory_Type; Id : Id_Type);
+   overriding function Get_Invoice_List
+     (Store : Memory_Type) return Invoice_Vectors.Vector;
+
 private
    type Memory_Type is new Backend_Type with record
       Properties : Property_Vectors.Vector;
@@ -76,6 +84,7 @@ private
       Building_Meter_Readings : Building_Meter_Reading_Vectors.Vector;
       Unit_Meters : Unit_Meter_Vectors.Vector;
       Unit_Meter_Readings : Unit_Meter_Reading_Vectors.Vector;
+      Invoices : Invoice_Vectors.Vector;
       Last_Id    : Id_Type := No_Id;
    end record;
 end IMO.Backend.Memory;

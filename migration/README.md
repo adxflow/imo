@@ -2,13 +2,29 @@
 
 SQLite migrations are kept in `sqlite/` and numbered by target schema version.
 
-The current application uses schema version 1 (PRAGMA user_version), with
-application_id 1229803313. The original schema is embedded in
-src/backend/sql/sqlite/imo-backend-sql-sqlite_schema.adb.
+The current application uses schema version 2 (PRAGMA user_version), with
+application_id 1229803313. The schema and migration are embedded in
+`src/backend/sql/sqlite/imo-backend-sql-sqlite_schema.adb`.
 
-For the Invoice implementation, add `sqlite/002_add_invoices.sql` together
-with the matching embedded Ada migration and tests. Do not apply a version 2
-migration until the application supports it.
+| Version | SQL | Purpose |
+| --- | --- | --- |
+| 1 | `sqlite/001_initial.sql` | Original schema; reproducible test fixture |
+| 2 | `sqlite/002_add_invoices.sql` | Add invoices and their building index |
+
+Close all running IMO instances and back up your existing database before
+opening it with the updated application. On Initialize, IMO automatically
+migrates a valid version-1 file to version 2; new files reach the same schema.
+The migration adds only the invoice table and index, checks foreign key
+integrity, and updates the version atomically. Existing rows and the common
+identity sequence are not rewritten. Version-1 executables reject version-2
+files; retain the backup for rollback to the old executable.
+
+Do not run the SQL fragments manually against a live IMO database. The Ada
+initializer owns the transaction, application/version checks and version bump;
+the files here document and reproduce the DDL. SQL-only verification:
+`python3 tests/sqlite/test_migration.py`. The native Ada integration tests
+(`./tests/run-sqlite.sh`) also open a version-1 fixture, migrate it and test
+reopen and failure recovery in both assertion modes.
 
 Migration rules:
 

@@ -27,6 +27,11 @@ package body IMO.Backend.SQL_Values is
       DB.Bind_Integer (Index, Long_Long_Integer (Value / Model.Types.Area_Type'(0.01)));
    end Bind;
 
+   procedure Bind (DB : in out Connection_Type'Class; Index : Positive; Value : Model.Types.Amount_Type) is
+   begin
+      DB.Bind_Integer (Index, Long_Long_Integer (Value / Model.Types.Amount_Type'(0.01)));
+   end Bind;
+
    procedure Bind (DB : in out Connection_Type'Class; Index : Positive; Value : Reading_Type) is
    begin
       DB.Bind_Integer (Index, Long_Long_Integer (Value / Reading_Type'(0.0001)));
@@ -81,6 +86,15 @@ package body IMO.Backend.SQL_Values is
       return Model.Types.Area_Type (Value / 100) +
         Model.Types.Area_Type (Value rem 100) / 100;
    end Read_Area;
+
+   function Read_Amount (DB : Connection_Type'Class; Column : Natural) return Model.Types.Amount_Type is
+      Value : constant Long_Long_Integer := DB.Get_Integer (Column);
+   begin
+      -- Split before converting, so a scaled value cannot overflow the
+      -- intermediate fixed-point subtype.
+      return Model.Types.Amount_Type (Value / 100) +
+        Model.Types.Amount_Type (Value rem 100) / 100;
+   end Read_Amount;
 
    function Read_Reading (DB : Connection_Type'Class; Column : Natural) return Reading_Type is
       Value : constant Long_Long_Integer := DB.Get_Integer (Column);

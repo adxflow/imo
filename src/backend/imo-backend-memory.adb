@@ -10,6 +10,7 @@ package body IMO.Backend.Memory is
       Store.Unit_Meters.Clear;
       Store.Metertypes.Clear;
       Store.Units.Clear;
+      Store.Invoices.Clear;
       Store.Buildings.Clear;
       Store.Properties.Clear;
       -- Keep the ID sequence across application sessions.
@@ -283,4 +284,37 @@ package body IMO.Backend.Memory is
 
    overriding function Get_Unit_Meter_Reading_List (Store : Memory_Type) return Unit_Meter_Reading_Vectors.Vector is
      (Store.Unit_Meter_Readings);
+
+   function Get_Id (Item : Invoice_Record_Type) return Id_Type is (Item.Id);
+
+   procedure Set_Id (Item : in out Invoice_Record_Type; Id : Id_Type) is
+   begin
+      Item.Id := Id;
+   end Set_Id;
+
+   package Invoice_Storage is new IMO.Backend.Memory_Storage
+     (Record_Type => Invoice_Record_Type,
+      Vectors     => Invoice_Vectors,
+      Get_Id      => Get_Id,
+      Set_Id      => Set_Id,
+      Entity_Name => "Invoice");
+
+   overriding procedure Save_Invoice
+     (Store : in out Memory_Type; Item : in out Invoice_Record_Type)
+   is
+   begin
+      Invoice_Storage.Save (Store.Invoices, Item, Store.Last_Id);
+   end Save_Invoice;
+
+   overriding function Get_Invoice
+     (Store : Memory_Type; Id : Id_Type) return Invoice_Record_Type is
+     (Invoice_Storage.Get (Store.Invoices, Id));
+
+   overriding procedure Delete_Invoice (Store : in out Memory_Type; Id : Id_Type) is
+   begin
+      Invoice_Storage.Delete (Store.Invoices, Id);
+   end Delete_Invoice;
+
+   overriding function Get_Invoice_List (Store : Memory_Type) return Invoice_Vectors.Vector is
+     (Store.Invoices);
 end IMO.Backend.Memory;

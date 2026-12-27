@@ -44,6 +44,11 @@ package body IMO.Core.Buildings is
             raise Data_Error with "Building still contains meters";
          end if;
       end loop;
+      for Invoice of Driver.all.Get_Invoice_List loop
+         if Invoice.Building_Id = Id then
+            raise Data_Error with "Building still contains invoices";
+         end if;
+      end loop;
       Driver.all.Delete_Building (Id);
    end Delete_Building;
 

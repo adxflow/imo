@@ -19,6 +19,7 @@ with GUI.Building_Meters;
 with GUI.Building_Meter_Readings;
 with GUI.Unit_Meters;
 with GUI.Unit_Meter_Readings;
+with GUI.Invoices;
 
 package body GUI.Main is
    Window : aliased NAT.Windows.Window_Type;
@@ -27,14 +28,15 @@ package body GUI.Main is
       type Page_Kind is
         (Overview_Page, Property_Page, Building_Page, Unit_Page,
          Metertype_Page, Building_Meter_Page, Building_Meter_Reading_Page,
-         Unit_Meter_Page, Unit_Meter_Reading_Page);
-      type Section_Kind is (General_Section, Data_Section, Consumption_Section);
+         Unit_Meter_Page, Unit_Meter_Reading_Page, Invoice_Page);
+      type Section_Kind is (General_Section, Data_Section, Consumption_Section, Finance_Section);
 
       function Section_Title (Section : Section_Kind) return String is
         (case Section is
             when General_Section     => "Allgemein",
             when Data_Section        => "Stammdaten",
-            when Consumption_Section => "Verbrauchserfassung");
+            when Consumption_Section => "Verbrauchserfassung",
+            when Finance_Section     => "Finanzen");
 
       type Build_Handler is not null access procedure (Parent : in out NAT.Panels.Panel_Type);
       type Refresh_Handler is not null access procedure;
@@ -93,7 +95,10 @@ package body GUI.Main is
                      GUI.Unit_Meters.Build'Access, GUI.Unit_Meters.Refresh'Access),
          Unit_Meter_Reading_Page =>
            Describe (Consumption_Section, "Zählerstände Einheiten", "Verbrauchserfassung", "▤",
-                     GUI.Unit_Meter_Readings.Build'Access, GUI.Unit_Meter_Readings.Refresh'Access));
+                     GUI.Unit_Meter_Readings.Build'Access, GUI.Unit_Meter_Readings.Refresh'Access),
+         Invoice_Page =>
+           Describe (Finance_Section, "Rechnungen", "Erfassung und Verwaltung von Rechnungen", "▤",
+                     GUI.Invoices.Build'Access, GUI.Invoices.Refresh'Access));
 
       App : NAT.Application.Application_Type;
       Header, Header_Spacer, Body_Panel, Sidebar, Page, Footer : NAT.Panels.Panel_Type;

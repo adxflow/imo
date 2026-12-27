@@ -44,6 +44,12 @@ package body NAT.Backend.Selected is
      with Import, Convention => C, External_Name => "nat_wx_set_font_size";
    function Native_Font_Weight (Handle, Weight : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_set_font_weight";
+   function Native_Style (Handle : C.int; Rule : C.char_array) return C.int
+     with Import, Convention => C, External_Name => "nat_wx_set_native_style";
+   function Native_Left_Aligned (Handle : C.int) return C.int
+     with Import, Convention => C, External_Name => "nat_wx_set_left_aligned";
+   function Native_Minimum_Size (Handle, Width, Height : C.int) return C.int
+     with Import, Convention => C, External_Name => "nat_wx_set_minimum_size";
    function Native_Set_Text (Handle : C.int; Text : C.Strings.chars_ptr) return C.int
      with Import, Convention => C, External_Name => "nat_wx_set_text";
    function Native_Get_Text (Handle : C.int) return C.Strings.chars_ptr
@@ -132,6 +138,9 @@ package body NAT.Backend.Selected is
    overriding procedure Set_Foreground (Driver : in out Wx_Driver; Handle : Handle_Type; Color : Styles.Color_Type);
    overriding procedure Set_Font_Size (Driver : in out Wx_Driver; Handle : Handle_Type; Size : Positive);
    overriding procedure Set_Font_Weight (Driver : in out Wx_Driver; Handle : Handle_Type; Weight : Styles.Font_Weight_Type);
+   overriding procedure Set_Native_Style (Driver : in out Wx_Driver; Handle : Handle_Type; Rule : String);
+   overriding procedure Set_Left_Aligned (Driver : in out Wx_Driver; Handle : Handle_Type);
+   overriding procedure Set_Minimum_Size (Driver : in out Wx_Driver; Handle : Handle_Type; Width, Height : Natural);
    overriding procedure Set_Layout (Driver : in out Wx_Driver; Handle : Handle_Type;
       Mode : Layout.Layout_Type; Padding, Spacing, Columns : Natural);
    overriding function Create (Driver : in out Wx_Driver; Kind : Kind_Type;
@@ -249,6 +258,30 @@ package body NAT.Backend.Selected is
          raise GUI_Error with "wxWidgets font weight failed";
       end if;
    end Set_Font_Weight;
+
+   overriding procedure Set_Native_Style (Driver : in out Wx_Driver; Handle : Handle_Type; Rule : String) is
+      pragma Unreferenced (Driver);
+   begin
+      if Native_Style (C.int (Handle), C.To_C (Rule)) = 0 then
+         raise GUI_Error with "wxWidgets native style failed";
+      end if;
+   end Set_Native_Style;
+
+   overriding procedure Set_Left_Aligned (Driver : in out Wx_Driver; Handle : Handle_Type) is
+      pragma Unreferenced (Driver);
+   begin
+      if Native_Left_Aligned (C.int (Handle)) = 0 then
+         raise GUI_Error with "wxWidgets alignment failed";
+      end if;
+   end Set_Left_Aligned;
+
+   overriding procedure Set_Minimum_Size (Driver : in out Wx_Driver; Handle : Handle_Type; Width, Height : Natural) is
+      pragma Unreferenced (Driver);
+   begin
+      if Native_Minimum_Size (C.int (Handle), C.int (Width), C.int (Height)) = 0 then
+         raise GUI_Error with "wxWidgets minimum size failed";
+      end if;
+   end Set_Minimum_Size;
 
    overriding procedure Set_Text (Driver : in out Wx_Driver; Handle : Handle_Type; Text : String) is
       pragma Unreferenced (Driver);

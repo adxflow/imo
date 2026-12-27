@@ -15,9 +15,7 @@ case "$backend" in
         export NAT_GTK_LIBS
         ;;
     wxwidgets)
-        NAT_WX_CXXFLAGS=$(wx-config --cxxflags)
-        NAT_WX_LIBS=$(wx-config --libs)
-        export NAT_WX_CXXFLAGS NAT_WX_LIBS
+        . ../../../vendor/nat/wx-env.sh
         ;;
     mock) ;;
 esac

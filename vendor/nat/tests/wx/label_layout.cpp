@@ -1,6 +1,9 @@
-// Native geometry regression: plain text, font changes and dynamic labels.
+// Native geometry regression: dynamic labels and flat navigation controls.
 #include "nat_wx.h"
 #include <wx/wx.h>
+#ifdef NAT_WX_GTK3
+#include <gtk/gtk.h>
+#endif
 #include <cstdlib>
 #include <iostream>
 #include <initializer_list>
@@ -8,13 +11,13 @@
 namespace {
 void require(bool ok, const char* message) {
     if (!ok) {
-        std::cerr << "wx label layout: " << message << '\n';
+        std::cerr << "wx presentation: " << message << '\n';
         std::exit(EXIT_FAILURE);
     }
 }
 
-int create(int kind, int parent, const char* text = "", int width = 0, int height = 0) {
-    const int handle = nat_wx_create(kind, parent, text, width, height, 0, 0, nullptr, 1);
+int create(int kind, int parent, const char* text = "", int width = 0, int height = 0, int expand = 1) {
+    const int handle = nat_wx_create(kind, parent, text, width, height, 0, 0, nullptr, expand);
     require(handle != 0, "create");
     return handle;
 }
@@ -24,6 +27,14 @@ wxStaticText* find_label(const char* text) {
     require(label != nullptr, "find label");
     return label;
 }
+
+#ifdef NAT_WX_GTK3
+GtkWidget* native_label(GtkWidget* widget) {
+    while (widget && !GTK_IS_LABEL(widget) && GTK_IS_BIN(widget))
+        widget = gtk_bin_get_child(GTK_BIN(widget));
+    return widget;
+}
+#endif
 
 void check_fits(wxStaticText* label) {
     const wxSize extent = label->GetTextExtent(label->GetLabelText());
@@ -46,7 +57,21 @@ int main() {
     require(nat_wx_set_font_weight(brand, 1), "header weight");
 
     const int body = create(2, frame);
-    const int value = create(4, body, "0");
+    require(nat_wx_layout(body, 1, 0, 0, 1), "body layout");
+    const int sidebar = create(2, body, "", 0, 0, 0);
+    require(nat_wx_layout(sidebar, 0, 10, 5, 1), "sidebar layout");
+    require(nat_wx_set_minimum_size(sidebar, 250, 0), "sidebar width");
+    const int nav = create(3, sidebar, "Navigation");
+    auto button = dynamic_cast<wxButton*>(wxWindow::FindWindowByLabel("Navigation"));
+    require(button != nullptr, "find navigation button");
+    require(nat_wx_set_background(nav, 247, 249, 250), "navigation background");
+    require(nat_wx_set_native_style(nav,
+        "border: none; box-shadow: none; background-image: none; border-radius: 3px;"
+        " padding: 6px 12px; min-height: 20px;"), "navigation CSS");
+    require(nat_wx_set_left_aligned(nav), "navigation alignment");
+    require(nat_wx_set_minimum_size(nav, 0, 32), "navigation minimum height");
+    const int content = create(2, body);
+    const int value = create(4, content, "0");
     auto value_label = find_label("0");
     require(nat_wx_set_font_size(value, 24), "metric font");
     require(nat_wx_set_font_weight(value, 1), "metric weight");
@@ -55,6 +80,22 @@ int main() {
     wxTheApp->Yield(true);
     check_fits(brand_label);
     check_fits(value_label);
+    require(button->GetParent()->GetSize().x >= 250, "sidebar width not applied");
+    require(button->GetSize().y >= 32, "navigation height not applied");
+#ifdef NAT_WX_GTK3
+    auto native = GTK_WIDGET(button->GetHandle());
+    require(GTK_IS_BUTTON(native), "native GTK button");
+    auto child = native_label(native);
+    require(GTK_IS_LABEL(child) && gtk_label_get_xalign(GTK_LABEL(child)) == 0.0f,
+            "navigation text is not left-aligned");
+    auto context = gtk_widget_get_style_context(native);
+    GtkBorder border;
+    gtk_style_context_get_border(context, GTK_STATE_FLAG_NORMAL, &border);
+    require(border.left == 0 && border.right == 0 && border.top == 0 && border.bottom == 0,
+            "navigation button still has a native border");
+#endif
+    require(nat_wx_set_background(nav, 219, 234, 248), "selected navigation color");
+    require(nat_wx_set_font_weight(nav, 1), "selected navigation weight");
 
     require(nat_wx_set_text(value, "1234.56 m²"), "metric text");
     require(nat_wx_set_font_size(value, 30), "larger metric font");
@@ -63,7 +104,17 @@ int main() {
     check_fits(brand_label);
     check_fits(value_label);
 
-    for (int handle : {value, body, right, spacer, brand, header, frame, app})
+    require(button->GetSize().y >= 32, "navigation minimum lost after font change");
+#ifdef NAT_WX_GTK3
+    // State updates must retain the scoped flat style and alignment.
+    gtk_style_context_get_border(context, GTK_STATE_FLAG_NORMAL, &border);
+    require(border.left == 0 && border.right == 0 && border.top == 0 && border.bottom == 0,
+            "navigation style lost after selection");
+    child = native_label(native);
+    require(GTK_IS_LABEL(child) && gtk_label_get_xalign(GTK_LABEL(child)) == 0.0f,
+            "navigation alignment lost after selection");
+#endif
+    for (int handle : {value, content, nav, sidebar, body, right, spacer, brand, header, frame, app})
         require(nat_wx_destroy(handle), "destroy");
-    std::cout << "wx label layout test passed\n";
+    std::cout << "wx presentation test passed\n";
 }

@@ -8,6 +8,9 @@
 #include <wx/filedlg.h>
 #include <wx/dirdlg.h>
 #include <wx/msgdlg.h>
+#ifdef NAT_WX_GTK3
+#include <gtk/gtk.h>
+#endif
 #include <algorithm>
 #include <vector>
 #include <map>
@@ -44,6 +47,9 @@ enum Widget_Kind : int {
 };
 struct Node { Widget_Kind kind; wxWindow* window; long long event; nat_click click; int spacing; wxSizer* content; int mode; std::string plain_text; bool updating; bool selection_pending; long long activation;
     wxMenuBar* bar; wxMenu* menu; wxMenuItem* item; int parent; wxSizer* actions;
+    wxSize minimum;
+    bool background_set;
+    bool left_aligned;
 };
 std::map<int, Node> nodes;
 int last = 0;
@@ -128,7 +134,7 @@ struct Modal_Scope {
 };
 // On wxGTK the native best-size cache can still describe the previous text
 // or font. Measure the actual label using its current font before sizing it.
-void update_text_minimum(wxWindow* w) {
+void update_text_minimum(wxWindow* w, const wxSize& requested = wxSize(0, 0)) {
     w->InvalidateBestSize();
     auto label = dynamic_cast<wxStaticText*>(w);
     if (!label && !dynamic_cast<wxButton*>(w)) return;
@@ -155,6 +161,8 @@ void update_text_minimum(wxWindow* w) {
         minimum.x = std::max(minimum.x, width);
         minimum.y = std::max(minimum.y, height);
     }
+    minimum.x = std::max(minimum.x, requested.x);
+    minimum.y = std::max(minimum.y, requested.y);
     w->SetMinSize(minimum);
 }
 
@@ -624,6 +632,7 @@ extern "C" int nat_wx_layout(int handle, int mode, int padding, int spacing, int
         std::unique_ptr<wxBoxSizer> outer(new wxBoxSizer(wxVERTICAL));
         auto content = inner.get();
         outer->Add(content, 1, wxEXPAND | wxALL, padding);
+        outer->SetMinSize(it->second.minimum);
         inner.release();
         w->SetSizer(outer.release());
         it->second.content = content;
@@ -641,8 +650,26 @@ wxWindow* style_window(int handle) {
 bool valid_rgb(int red, int green, int blue) {
     return red >= 0 && red <= 255 && green >= 0 && green <= 255 && blue >= 0 && blue <= 255;
 }
-void refresh_font(wxWindow* w) {
-    update_text_minimum(w);
+void refresh_geometry(Node& node) {
+    auto w = node.window;
+    // Keep alignment when the selected button's font weight changes.
+    if (node.left_aligned) {
+#ifdef NAT_WX_GTK3
+        auto widget = w->GetHandle() ? GTK_WIDGET(w->GetHandle()) : nullptr;
+        while (widget && !GTK_IS_LABEL(widget) && GTK_IS_BIN(widget)) {
+            widget = gtk_bin_get_child(GTK_BIN(widget));
+            if (widget) gtk_widget_set_halign(widget, GTK_ALIGN_FILL);
+        }
+        if (widget && GTK_IS_LABEL(widget)) {
+            gtk_widget_set_halign(widget, GTK_ALIGN_FILL);
+            gtk_label_set_xalign(GTK_LABEL(widget), 0.0f);
+        }
+#else
+        if (node.kind == Kind_Button && !(w->GetWindowStyleFlag() & wxBU_LEFT))
+            w->SetWindowStyleFlag((w->GetWindowStyleFlag() & ~wxBU_RIGHT) | wxBU_LEFT);
+#endif
+    }
+    update_text_minimum(w, node.minimum);
     // Invalidate all ancestors before laying out from the outside in.
     // Otherwise an inner sizer can be laid out using its old allocation.
     std::vector<wxWindow*> parents;
@@ -655,6 +682,50 @@ void refresh_font(wxWindow* w) {
     }
     w->Refresh();
 }
+#ifdef NAT_WX_GTK3
+// wxGTK uses real GTK widgets. Scope CSS to the native widget's context;
+// never register it on the screen, where it could restyle unrelated controls.
+constexpr const char* native_style_key = "nat-wx-native-style";
+constexpr const char* background_style_key = "nat-wx-background";
+GtkWidget* gtk_widget(wxWindow* w) {
+    return w && w->GetHandle() ? GTK_WIDGET(w->GetHandle()) : nullptr;
+}
+bool apply_css(GtkWidget* widget, const char* key, const std::string& rule,
+               guint priority = GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1) {
+    if (!widget) return false;
+    const std::string css = rule.find('{') == std::string::npos
+        ? "* { " + rule + " }" : rule;
+    GtkCssProvider* provider = gtk_css_provider_new();
+    GError* error = nullptr;
+    if (!gtk_css_provider_load_from_data(provider, css.c_str(), -1, &error)) {
+        if (error) {
+            std::fprintf(stderr, "NAT wxGTK CSS: %s\n", error->message);
+            g_error_free(error);
+        }
+        g_object_unref(provider);
+        return false;
+    }
+    GtkStyleContext* context = gtk_widget_get_style_context(widget);
+    auto previous = static_cast<GtkCssProvider*>(g_object_get_data(G_OBJECT(widget), key));
+    gtk_style_context_add_provider(context, GTK_STYLE_PROVIDER(provider),
+                                   priority);
+    if (previous) gtk_style_context_remove_provider(context, GTK_STYLE_PROVIDER(previous));
+    // The widget owns our provider reference; GTK owns the context reference.
+    g_object_set_data_full(G_OBJECT(widget), key, provider, g_object_unref);
+    gtk_widget_queue_resize(widget);
+    return true;
+}
+bool apply_button_background(wxWindow* w) {
+    auto widget = gtk_widget(w);
+    if (!widget || !GTK_IS_BUTTON(widget) ||
+        !g_object_get_data(G_OBJECT(widget), native_style_key)) return true;
+    const wxColour color = w->GetBackgroundColour();
+    if (!color.IsOk()) return true;
+    return apply_css(widget, background_style_key,
+        "background-color: rgb(" + std::to_string(color.Red()) + "," +
+        std::to_string(color.Green()) + "," + std::to_string(color.Blue()) + ");");
+}
+#endif
 wxFont current_font(wxWindow* w) {
     wxFont font = w->GetFont();
     if (!font.IsOk()) font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
@@ -667,6 +738,10 @@ extern "C" int nat_wx_set_background(int handle, int red, int green, int blue) {
         if (!w || !valid_rgb(red, green, blue)) return 0;
         // Native controls may retain theme-specific rendering.
         w->SetBackgroundColour(wxColour(red, green, blue));
+        nodes.at(handle).background_set = true;
+#ifdef NAT_WX_GTK3
+        if (!apply_button_background(w)) return 0;
+#endif
         w->Refresh();
         return 1;
     } catch (...) { return 0; }
@@ -688,7 +763,7 @@ extern "C" int nat_wx_set_font_size(int handle, int size) {
         if (!font.IsOk()) return 0;
         font.SetPointSize(size);
         w->SetFont(font);
-        refresh_font(w);
+        refresh_geometry(nodes.at(handle));
         return 1;
     } catch (...) { return 0; }
 }
@@ -700,7 +775,51 @@ extern "C" int nat_wx_set_font_weight(int handle, int weight) {
         if (!font.IsOk()) return 0;
         font.SetWeight(weight == 1 ? wxFONTWEIGHT_BOLD : wxFONTWEIGHT_NORMAL);
         w->SetFont(font);
-        refresh_font(w);
+        refresh_geometry(nodes.at(handle));
+        return 1;
+    } catch (...) { return 0; }
+}
+
+extern "C" int nat_wx_set_native_style(int handle, const char* rule) {
+    try {
+        auto it = nodes.find(handle);
+        if (it == nodes.end() || !rule) return 0;
+        // A wxFrame menu bar is managed natively, outside the content sizer.
+        if (it->second.kind == Kind_Menu_Bar) return 1;
+#ifdef NAT_WX_GTK3
+        auto w = it->second.window;
+        if (!w || !apply_css(gtk_widget(w), native_style_key, rule,
+                             GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 2)) return 0;
+        if (it->second.kind == Kind_Button && it->second.background_set &&
+            !apply_button_background(w)) return 0;
+        refresh_geometry(it->second);
+#endif
+        return 1;
+    } catch (...) { return 0; }
+}
+extern "C" int nat_wx_set_left_aligned(int handle) {
+    try {
+        auto it = nodes.find(handle);
+        if (it == nodes.end() || (it->second.kind != Kind_Button && it->second.kind != Kind_Label)) return 0;
+        it->second.left_aligned = true;
+        refresh_geometry(it->second);
+        return 1;
+    } catch (...) { return 0; }
+}
+extern "C" int nat_wx_set_minimum_size(int handle, int width, int height) {
+    try {
+        auto it = nodes.find(handle);
+        if (it == nodes.end() || width < 0 || height < 0) return 0;
+        if (it->second.kind == Kind_Menu_Bar) return 1;
+        auto w = it->second.window;
+        if (!w) return 0;
+        const wxSize minimum(width, height);
+        it->second.minimum = minimum;
+        // A container's requested floor must not override its children's minima.
+        if (auto sizer = w->GetSizer()) sizer->SetMinSize(minimum);
+        else if (it->second.kind != Kind_Button && it->second.kind != Kind_Label)
+            w->SetMinSize(wxSize(width ? width : -1, height ? height : -1));
+        refresh_geometry(it->second);
         return 1;
     } catch (...) { return 0; }
 }
@@ -718,7 +837,7 @@ extern "C" int nat_wx_set_text(int handle, const char* text) {
         std::string plain_text(text);
         label->SetLabelText(wxString::FromUTF8(text));
         it->second.plain_text.swap(plain_text);
-        refresh_font(label);
+        refresh_geometry(it->second);
         return 1;
     } catch (...) { return 0; }
 }

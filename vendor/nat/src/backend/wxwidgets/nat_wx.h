@@ -37,6 +37,9 @@ int nat_wx_set_background(int handle, int red, int green, int blue);
 int nat_wx_set_foreground(int handle, int red, int green, int blue);
 int nat_wx_set_font_size(int handle, int size);
 int nat_wx_set_font_weight(int handle, int weight);
+int nat_wx_set_native_style(int handle, const char* rule);
+int nat_wx_set_left_aligned(int handle);
+int nat_wx_set_minimum_size(int handle, int width, int height);
 int nat_wx_set_text(int handle, const char* text);
 const char* nat_wx_get_text(int handle);
 #ifdef __cplusplus

@@ -331,3 +331,13 @@ unrelated frames, nested batches, page replacement, final native geometry,
 close during update and destruction with pending update. The test scripts
 include it in both assertion modes. Native compilation and flicker testing
 remain pending in the Windows environment.
+
+### Win32 selector presentation
+
+At ef1d92e the developer reported seven passing Win32 tests in both assertion
+modes. Keep the native COMBOBOX and shared selector API; empty Win32 selectors
+are disabled until populated, and the popup height follows the native font
+and number of items up to ten rows. A Windows-only test covers enable/disable,
+geometry before and after layout/font changes, and preserving selection. Run
+it through tests/run-win32.bat in both assertion modes. Native verification
+of the new regression remains pending.

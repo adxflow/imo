@@ -150,6 +150,17 @@ package body NAT.Backend.Selected is
      with Import, Convention => C, External_Name => "IsWindowVisible";
    function Client_Rect (Target : HWND; Area : access Rect) return C.int
      with Import, Convention => C, External_Name => "GetClientRect";
+   function Window_Rect (Target : HWND; Area : access Rect) return C.int
+     with Import, Convention => C, External_Name => "GetWindowRect";
+   function Is_Window_Enabled (Target : HWND) return C.int
+     with Import, Convention => C, External_Name => "IsWindowEnabled";
+   function Enable_Window (Target : HWND; Enabled : C.int) return C.int
+     with Import, Convention => C, External_Name => "EnableWindow";
+   function System_Metric (Index : C.int) return C.int
+     with Import, Convention => C, External_Name => "GetSystemMetrics";
+   function Set_Window_Pos
+     (Target, After : HWND; X, Y, Width, Height : C.int; Flags : C.unsigned) return C.int
+     with Import, Convention => C, External_Name => "SetWindowPos";
    function Move_Window
      (Target : HWND; X, Y, Width, Height, Repaint : C.int) return C.int
      with Import, Convention => C, External_Name => "MoveWindow";
@@ -235,6 +246,7 @@ package body NAT.Backend.Selected is
    WM_Notify  : constant C.unsigned := 16#004E#;
    WS_Child         : constant C.unsigned := 16#4000_0000#;
    WS_Visible       : constant C.unsigned := 16#1000_0000#;
+   WS_Disabled      : constant C.unsigned := 16#0800_0000#;
    WS_Clipchildren  : constant C.unsigned := 16#0200_0000#;
    WS_Tabstop       : constant C.unsigned := 16#0001_0000#;
    WS_Overlapped    : constant C.unsigned := 16#00CF_0000#;
@@ -268,6 +280,13 @@ package body NAT.Backend.Selected is
    CB_Getcursel : constant C.unsigned := 16#0147#;
    CB_Resetcontent : constant C.unsigned := 16#014B#;
    CB_Setcursel : constant C.unsigned := 16#014E#;
+   CB_Showdropdown : constant C.unsigned := 16#014F#;
+   CB_Getitemheight : constant C.unsigned := 16#0154#;
+   Max_Selector_Rows : constant Word := 10;
+   SM_Cyborder : constant C.int := 6;
+   SWP_Nomove : constant C.unsigned := 16#0002#;
+   SWP_Nozorder : constant C.unsigned := 16#0004#;
+   SWP_Noactivate : constant C.unsigned := 16#0010#;
    CBN_Selchange : constant Word := 1;
    LVM_First : constant C.unsigned := 16#1000#;
    LVM_Setbkcolor : constant C.unsigned := LVM_First + 1;
@@ -445,6 +464,58 @@ package body NAT.Backend.Selected is
          raise;
    end Silent_Message;
 
+   -- For CBS_DROPDOWNLIST the native window size includes the popup,
+   -- even though GetWindowRect reports only the closed selection field.
+   -- Keep at most ten complete rows and let Windows supply the scrollbar.
+   function Selector_Height (Target : HWND; Closed_Height : C.int) return C.int is
+      Count : constant Word := Send_Message (Target, CB_Getcount, 0, 0);
+      Row_Height : constant Word := Send_Message (Target, CB_Getitemheight, 0, 0);
+      Rows : constant Word := Word'Max (1, Word'Min (Count, Max_Selector_Rows));
+   begin
+      if Count = No_Index or else Row_Height = 0 or else Row_Height > Word (C.int'Last / 10 - 1) then
+         return Closed_Height;
+      end if;
+      return Closed_Height + C.int (Rows * Row_Height) + 2 * System_Metric (SM_Cyborder);
+   end Selector_Height;
+
+   function Selector_Height (Target : HWND) return C.int is
+      Area : aliased Rect;
+   begin
+      if Window_Rect (Target, Area'Access) = 0 then return 30; end if;
+      return Selector_Height (Target, C.int (Area.Bottom - Area.Top));
+   end Selector_Height;
+
+   -- Refresh after count or font changes, including while a page is hidden.
+   -- Do not turn a successful list mutation into a failed Add_Item merely
+   -- because the native presentation update could not be applied.
+   procedure Refresh_Selector (Target : HWND) is
+      Previous : constant Boolean := Silent;
+      Empty : constant Boolean := Send_Message (Target, CB_Getcount, 0, 0) = 0;
+      Area : aliased Rect;
+      Ignored : C.int;
+      Ignored_Message : Word;
+      pragma Unreferenced (Ignored, Ignored_Message);
+   begin
+      Silent := True;
+      if Empty and then Is_Window_Enabled (Target) /= 0 then
+         Ignored_Message := Send_Message (Target, CB_Showdropdown, 0, 0);
+         Ignored := Enable_Window (Target, 0);
+      elsif not Empty and then Is_Window_Enabled (Target) = 0 then
+         Ignored := Enable_Window (Target, 1);
+      end if;
+      if Window_Rect (Target, Area'Access) /= 0 then
+         Ignored := Set_Window_Pos (Target, System.Null_Address, 0, 0,
+            C.int (Area.Right - Area.Left),
+            Selector_Height (Target, C.int (Area.Bottom - Area.Top)),
+            SWP_Nomove or SWP_Nozorder or SWP_Noactivate);
+      end if;
+      Silent := Previous;
+   exception
+      when others =>
+         Silent := Previous;
+         raise;
+   end Refresh_Selector;
+
    function Layout_Child (Item : Node; Parent : Handle_Type) return Boolean is
      (Item.Parent = Parent and then Item.Kind not in Menu_Bar | Menu | Menu_Item);
 
@@ -542,7 +613,7 @@ package body NAT.Backend.Selected is
          -- MoveWindow(..., TRUE) calls UpdateWindow synchronously for each
          -- widget. Move without painting; the outer operation invalidates once.
          if Move_Window (Child.Native, C.int (X), C.int (Y), C.int (Width),
-            (if Child.Kind = Selector then C.int'Max (220, C.int (Height)) else C.int (Height)), 0) = 0
+            (if Child.Kind = Selector then Selector_Height (Child.Native) else C.int (Height)), 0) = 0
          then
             raise GUI_Error with "MoveWindow failed:" & C.unsigned'Image (Last_Error);
          end if;
@@ -968,6 +1039,8 @@ package body NAT.Backend.Selected is
          if Header /= System.Null_Address then
             Ignored := Send_Message (Header, WM_Setfont, SSE.To_Integer (Font), (if Repaint then 1 else 0));
          end if;
+      elsif Kind = Selector then
+         Refresh_Selector (Target);
       end if;
    end Set_Control_Font;
 
@@ -1068,8 +1141,8 @@ package body NAT.Backend.Selected is
                when Button => Style := Style or WS_Tabstop;
                when Checkbox => Style := Style or WS_Tabstop or BS_Autocheckbox;
                when Selector =>
-                  Style := Style or WS_Tabstop or WS_Vscroll or CBS_Dropdownlist;
-                  H := 220;
+                  Style := Style or WS_Tabstop or WS_Vscroll or CBS_Dropdownlist or WS_Disabled;
+                  H := 30;
                when Table =>
                   Style := Style or WS_Tabstop or LVS_Report or LVS_Singlesel or LVS_Showselalways;
                   Extended_Style := WS_Ex_Clientedge;
@@ -1452,21 +1525,25 @@ package body NAT.Backend.Selected is
 
    overriding procedure Add_Item (Driver : in out Win32_Driver; Handle : Handle_Type; Text : String) is
       pragma Unreferenced (Driver);
+      Target : constant HWND := Get_Node (Handle).Native;
       Buffer : aliased constant C.wchar_array := C.To_C (UTF.Convert (Text));
    begin
-      if Silent_Message (Get_Node (Handle).Native, CB_Addstring, 0,
+      if Silent_Message (Target, CB_Addstring, 0,
                          SSE.To_Integer (Buffer'Address)) > Word (Natural'Last)
       then
          raise GUI_Error with "CB_ADDSTRING failed";
       end if;
+      Refresh_Selector (Target);
    end Add_Item;
 
    overriding procedure Clear_Items (Driver : in out Win32_Driver; Handle : Handle_Type) is
       pragma Unreferenced (Driver);
+      Target : constant HWND := Get_Node (Handle).Native;
       Ignored : Word;
       pragma Unreferenced (Ignored);
    begin
-      Ignored := Silent_Message (Get_Node (Handle).Native, CB_Resetcontent, 0, 0);
+      Ignored := Silent_Message (Target, CB_Resetcontent, 0, 0);
+      Refresh_Selector (Target);
    end Clear_Items;
 
    overriding procedure Set_Selected (Driver : in out Win32_Driver; Handle : Handle_Type; Index : Natural) is

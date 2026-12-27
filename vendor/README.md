@@ -42,7 +42,12 @@ text colours, table backgrounds and native Segoe UI fonts (default 10 pt).
 Unstyled panels inherit their closest painted ancestor's background. Explicitly
 coloured native BUTTON controls use BS_OWNERDRAW for flat colour, left alignment,
 pressed and focus feedback; native hit testing and events are unchanged.
-Selectors, checkboxes and unstyled buttons retain Windows system rendering. Native
+Selectors, checkboxes and unstyled buttons retain Windows system rendering. Empty
+Win32 selectors are disabled; adding the first item enables them without
+selecting it. The native dropdown fits the item count up to ten rows, with
+scrolling for longer lists. List changes, font changes and layout use the
+same native row-height calculation. This is a local presentation patch; the
+shared NAT API and other backends are unchanged. Native
 CSS remains an optional no-op; the native window supports nested redraw
 batches via WM_SETREDRAW. The outer batch performs layout without immediate
 per-widget painting, then invalidates client content and child borders while
@@ -83,12 +88,15 @@ The launcher uses the existing Windows toolchain (or `NAT_TOOLCHAIN` on
 override). No wxWidgets or GTK development libraries are needed. The preview
 keeps the console subsystem so startup exceptions remain visible. Resize the window, edit the name, toggle the checkbox, select an item,
 select/double-click a table row and activate Datei > Info / Beenden.
-The status label shows the respective events. Run the six existing public API regression tests (including styles) and
-Win32-specific update-batching regression in both assertion modes:
+The status label shows the respective events. Run the six existing public API
+regression tests (including styles) and the Win32-specific update-batching
+and selector sizing regressions in both assertion modes:
 
 ```powershell
 .\vendor\nat\tests\run-win32.bat
 ```
 
-Native test logs and visual verification of the follow-up styling changes
-remain pending; the editing environment lacks GNAT/GPRbuild and Windows.
+At commit ef1d92e the developer reported all seven tests passing in both
+assertion modes. The added selector sizing regression and visual verification
+of this change are pending; the editing environment lacks GNAT/GPRbuild and
+Windows.

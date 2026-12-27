@@ -14,20 +14,26 @@ package body IMO.Properties is
       end;
    end Create;
 
-   overriding function Stored_Id (Item : Property_Type) return Id_Type is
-     (Item.Data.Id);
+   overriding function Stored_Id (Item : Property_Type; Key : Lifecycle_Key) return Id_Type is
+      pragma Unreferenced (Key);
+   begin
+      return Item.Data.Id;
+   end Stored_Id;
 
-   overriding procedure Do_Open (Item : in out Property_Type; Id : Id_Type) is
+   overriding procedure Do_Open (Item : in out Property_Type; Id : Id_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Item.Data := Core.Properties.Get_Property (Id);
    end Do_Open;
 
-   overriding procedure Do_Save (Item : in out Property_Type) is
+   overriding procedure Do_Save (Item : in out Property_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Core.Properties.Save_Property (Item.Data);
    end Do_Save;
 
-   overriding procedure Do_Delete (Item : in out Property_Type) is
+   overriding procedure Do_Delete (Item : in out Property_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Core.Properties.Delete_Property (Item.Data.Id);
       Item.Data := (others => <>);

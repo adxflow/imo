@@ -16,20 +16,26 @@ package body IMO.Building_Meter_Readings is
       Item.Session := Session;
    end Create;
 
-   overriding function Stored_Id (Item : Building_Meter_Reading_Type) return Id_Type is
-     (Item.Data.Id);
+   overriding function Stored_Id (Item : Building_Meter_Reading_Type; Key : Lifecycle_Key) return Id_Type is
+      pragma Unreferenced (Key);
+   begin
+      return Item.Data.Id;
+   end Stored_Id;
 
-   overriding procedure Do_Open (Item : in out Building_Meter_Reading_Type; Id : Id_Type) is
+   overriding procedure Do_Open (Item : in out Building_Meter_Reading_Type; Id : Id_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Item.Data := Core.Building_Meter_Readings.Get_Building_Meter_Reading (Id);
    end Do_Open;
 
-   overriding procedure Do_Save (Item : in out Building_Meter_Reading_Type) is
+   overriding procedure Do_Save (Item : in out Building_Meter_Reading_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Core.Building_Meter_Readings.Save_Building_Meter_Reading (Item.Data);
    end Do_Save;
 
-   overriding procedure Do_Delete (Item : in out Building_Meter_Reading_Type) is
+   overriding procedure Do_Delete (Item : in out Building_Meter_Reading_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Core.Building_Meter_Readings.Delete_Building_Meter_Reading (Item.Data.Id);
       Item.Data := (others => <>);

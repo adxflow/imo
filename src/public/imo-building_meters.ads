@@ -14,7 +14,7 @@ package IMO.Building_Meters is
    procedure Create (Item : in out Building_Meter_Type; Building : Building_Type; Metertype : Metertype_Type)
      with Pre'Class  => Is_Unbound (Item) or else
                        raise State_Error with "Object is already bound",
-          Post'Class => Is_Current (Item) and then Get_Id (Item) = No_Id;
+          Post'Class => Is_Current (Item) and then Get_Id (Object_Type'Class (Item)) = No_Id;
 
    function Get_Building_Id (Item : Building_Meter_Type) return Id_Type;
    function Get_Metertype_Id (Item : Building_Meter_Type) return Id_Type;
@@ -41,8 +41,8 @@ private
       Data : Building_Meter_Record_Type;
    end record;
 
-   overriding function Stored_Id (Item : Building_Meter_Type) return Id_Type;
-   overriding procedure Do_Open (Item : in out Building_Meter_Type; Id : Id_Type);
-   overriding procedure Do_Save (Item : in out Building_Meter_Type);
-   overriding procedure Do_Delete (Item : in out Building_Meter_Type);
+   overriding function Stored_Id (Item : Building_Meter_Type; Key : Lifecycle_Key) return Id_Type;
+   overriding procedure Do_Open (Item : in out Building_Meter_Type; Id : Id_Type; Key : Lifecycle_Key);
+   overriding procedure Do_Save (Item : in out Building_Meter_Type; Key : Lifecycle_Key);
+   overriding procedure Do_Delete (Item : in out Building_Meter_Type; Key : Lifecycle_Key);
 end IMO.Building_Meters;

@@ -1,10 +1,13 @@
 with IMO.Core;
 
 package body IMO is
+   use type IMO_Identity.Id_Type;
 
-   function Has_Valid_State (Item : Object_Type) return Boolean is
+   Key : constant Lifecycle_Key := (null record);
+
+   function Has_Valid_State (Item : Object_Type'Class) return Boolean is
      (Item.Session /= No_Session
-      or else Stored_Id (Object_Type'Class (Item)) = No_Id);
+      or else Stored_Id (Item, Key) = No_Id);
 
    function Is_Unbound (Item : Object_Type) return Boolean is
      (Item.Session = No_Session);
@@ -13,7 +16,7 @@ package body IMO is
      (Core.Is_Current (Item.Session));
 
    function Is_Saved (Item : Object_Type) return Boolean is
-     (Is_Current (Item) and then Stored_Id (Object_Type'Class (Item)) /= No_Id);
+     (Is_Current (Item) and then Stored_Id (Object_Type'Class (Item), Key) /= No_Id);
 
    procedure Require_Unbound (Item : Object_Type'Class) is
    begin
@@ -33,7 +36,7 @@ package body IMO is
    function Get_Id (Item : Object_Type) return Id_Type is
    begin
       Require_Bound (Item);
-      return Stored_Id (Object_Type'Class (Item));
+      return Stored_Id (Object_Type'Class (Item), Key);
    end Get_Id;
 
    procedure Open (Item : in out Object_Type; Id : Id_Type) is
@@ -44,7 +47,7 @@ package body IMO is
       -- hook boundary. Do_Open assigns a complete record only on success.
       Item.Session := Current;
       begin
-         Do_Open (Object_Type'Class (Item), Id);
+         Do_Open (Object_Type'Class (Item), Id, Key);
       exception
          when others =>
             Item.Session := No_Session;
@@ -55,16 +58,16 @@ package body IMO is
    procedure Save (Item : in out Object_Type) is
    begin
       Require_Bound (Item);
-      Do_Save (Object_Type'Class (Item));
+      Do_Save (Object_Type'Class (Item), Key);
    end Save;
 
    procedure Delete (Item : in out Object_Type) is
    begin
       Require_Bound (Item);
-      if Stored_Id (Object_Type'Class (Item)) = No_Id then
+      if Stored_Id (Object_Type'Class (Item), Key) = No_Id then
          raise State_Error with "Only a saved object can be deleted";
       end if;
-      Do_Delete (Object_Type'Class (Item));
+      Do_Delete (Object_Type'Class (Item), Key);
       Item.Session := No_Session;
    end Delete;
 

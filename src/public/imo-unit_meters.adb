@@ -20,20 +20,26 @@ package body IMO.Unit_Meters is
       Item.Session := Session;
    end Create;
 
-   overriding function Stored_Id (Item : Unit_Meter_Type) return Id_Type is
-     (Item.Data.Id);
+   overriding function Stored_Id (Item : Unit_Meter_Type; Key : Lifecycle_Key) return Id_Type is
+      pragma Unreferenced (Key);
+   begin
+      return Item.Data.Id;
+   end Stored_Id;
 
-   overriding procedure Do_Open (Item : in out Unit_Meter_Type; Id : Id_Type) is
+   overriding procedure Do_Open (Item : in out Unit_Meter_Type; Id : Id_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Item.Data := Core.Unit_Meters.Get_Unit_Meter (Id);
    end Do_Open;
 
-   overriding procedure Do_Save (Item : in out Unit_Meter_Type) is
+   overriding procedure Do_Save (Item : in out Unit_Meter_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Core.Unit_Meters.Save_Unit_Meter (Item.Data);
    end Do_Save;
 
-   overriding procedure Do_Delete (Item : in out Unit_Meter_Type) is
+   overriding procedure Do_Delete (Item : in out Unit_Meter_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Core.Unit_Meters.Delete_Unit_Meter (Item.Data.Id);
       Item.Data := (others => <>);

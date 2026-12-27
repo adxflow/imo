@@ -17,20 +17,26 @@ package body IMO.Units is
       Item.Session := Session;
    end Create;
 
-   overriding function Stored_Id (Item : Unit_Type) return Id_Type is
-     (Item.Data.Id);
+   overriding function Stored_Id (Item : Unit_Type; Key : Lifecycle_Key) return Id_Type is
+      pragma Unreferenced (Key);
+   begin
+      return Item.Data.Id;
+   end Stored_Id;
 
-   overriding procedure Do_Open (Item : in out Unit_Type; Id : Id_Type) is
+   overriding procedure Do_Open (Item : in out Unit_Type; Id : Id_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Item.Data := Core.Units.Get_Unit (Id);
    end Do_Open;
 
-   overriding procedure Do_Save (Item : in out Unit_Type) is
+   overriding procedure Do_Save (Item : in out Unit_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Core.Units.Save_Unit (Item.Data);
    end Do_Save;
 
-   overriding procedure Do_Delete (Item : in out Unit_Type) is
+   overriding procedure Do_Delete (Item : in out Unit_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Core.Units.Delete_Unit (Item.Data.Id);
       Item.Data := (others => <>);

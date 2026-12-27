@@ -11,20 +11,26 @@ package body IMO.Metertypes is
       Item.Session := Session;
    end Create;
 
-   overriding function Stored_Id (Item : Metertype_Type) return Id_Type is
-     (Item.Data.Id);
+   overriding function Stored_Id (Item : Metertype_Type; Key : Lifecycle_Key) return Id_Type is
+      pragma Unreferenced (Key);
+   begin
+      return Item.Data.Id;
+   end Stored_Id;
 
-   overriding procedure Do_Open (Item : in out Metertype_Type; Id : Id_Type) is
+   overriding procedure Do_Open (Item : in out Metertype_Type; Id : Id_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Item.Data := Core.Metertypes.Get_Metertype (Id);
    end Do_Open;
 
-   overriding procedure Do_Save (Item : in out Metertype_Type) is
+   overriding procedure Do_Save (Item : in out Metertype_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Core.Metertypes.Save_Metertype (Item.Data);
    end Do_Save;
 
-   overriding procedure Do_Delete (Item : in out Metertype_Type) is
+   overriding procedure Do_Delete (Item : in out Metertype_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Core.Metertypes.Delete_Metertype (Item.Data.Id);
       Item.Data := (others => <>);

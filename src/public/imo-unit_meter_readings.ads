@@ -13,7 +13,7 @@ package IMO.Unit_Meter_Readings is
    procedure Create (Item : in out Unit_Meter_Reading_Type; Unit_Meter : Unit_Meter_Type)
      with Pre'Class  => Is_Unbound (Item) or else
                        raise State_Error with "Object is already bound",
-          Post'Class => Is_Current (Item) and then Get_Id (Item) = No_Id;
+          Post'Class => Is_Current (Item) and then Get_Id (Object_Type'Class (Item)) = No_Id;
 
    function Get_Unit_Meter_Id (Item : Unit_Meter_Reading_Type) return Id_Type;
    function Get_Date (Item : Unit_Meter_Reading_Type) return Time_Type;
@@ -35,8 +35,8 @@ private
       Data : Unit_Meter_Reading_Record_Type;
    end record;
 
-   overriding function Stored_Id (Item : Unit_Meter_Reading_Type) return Id_Type;
-   overriding procedure Do_Open (Item : in out Unit_Meter_Reading_Type; Id : Id_Type);
-   overriding procedure Do_Save (Item : in out Unit_Meter_Reading_Type);
-   overriding procedure Do_Delete (Item : in out Unit_Meter_Reading_Type);
+   overriding function Stored_Id (Item : Unit_Meter_Reading_Type; Key : Lifecycle_Key) return Id_Type;
+   overriding procedure Do_Open (Item : in out Unit_Meter_Reading_Type; Id : Id_Type; Key : Lifecycle_Key);
+   overriding procedure Do_Save (Item : in out Unit_Meter_Reading_Type; Key : Lifecycle_Key);
+   overriding procedure Do_Delete (Item : in out Unit_Meter_Reading_Type; Key : Lifecycle_Key);
 end IMO.Unit_Meter_Readings;

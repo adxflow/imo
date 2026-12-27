@@ -1,3 +1,4 @@
+with IMO.Types; use IMO.Types;
 with IMO.Model.Metertypes; use IMO.Model.Metertypes;
 
 package IMO.Metertypes is
@@ -11,7 +12,7 @@ package IMO.Metertypes is
    procedure Create (Item : in out Metertype_Type)
      with Pre'Class  => Is_Unbound (Item) or else
                        raise State_Error with "Object is already bound",
-          Post'Class => Is_Current (Item) and then Get_Id (Item) = No_Id;
+          Post'Class => Is_Current (Item) and then Get_Id (Object_Type'Class (Item)) = No_Id;
 
    function Get_Name (Item : Metertype_Type) return String;
    function Get_Unit (Item : Metertype_Type) return String;
@@ -30,8 +31,8 @@ private
       Data : Metertype_Record_Type;
    end record;
 
-   overriding function Stored_Id (Item : Metertype_Type) return Id_Type;
-   overriding procedure Do_Open (Item : in out Metertype_Type; Id : Id_Type);
-   overriding procedure Do_Save (Item : in out Metertype_Type);
-   overriding procedure Do_Delete (Item : in out Metertype_Type);
+   overriding function Stored_Id (Item : Metertype_Type; Key : Lifecycle_Key) return Id_Type;
+   overriding procedure Do_Open (Item : in out Metertype_Type; Id : Id_Type; Key : Lifecycle_Key);
+   overriding procedure Do_Save (Item : in out Metertype_Type; Key : Lifecycle_Key);
+   overriding procedure Do_Delete (Item : in out Metertype_Type; Key : Lifecycle_Key);
 end IMO.Metertypes;

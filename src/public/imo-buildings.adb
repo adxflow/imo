@@ -17,20 +17,26 @@ package body IMO.Buildings is
       Item.Session := Session;
    end Create;
 
-   overriding function Stored_Id (Item : Building_Type) return Id_Type is
-     (Item.Data.Id);
+   overriding function Stored_Id (Item : Building_Type; Key : Lifecycle_Key) return Id_Type is
+      pragma Unreferenced (Key);
+   begin
+      return Item.Data.Id;
+   end Stored_Id;
 
-   overriding procedure Do_Open (Item : in out Building_Type; Id : Id_Type) is
+   overriding procedure Do_Open (Item : in out Building_Type; Id : Id_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Item.Data := Core.Buildings.Get_Building (Id);
    end Do_Open;
 
-   overriding procedure Do_Save (Item : in out Building_Type) is
+   overriding procedure Do_Save (Item : in out Building_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Core.Buildings.Save_Building (Item.Data);
    end Do_Save;
 
-   overriding procedure Do_Delete (Item : in out Building_Type) is
+   overriding procedure Do_Delete (Item : in out Building_Type; Key : Lifecycle_Key) is
+      pragma Unreferenced (Key);
    begin
       Core.Buildings.Delete_Building (Item.Data.Id);
       Item.Data := (others => <>);

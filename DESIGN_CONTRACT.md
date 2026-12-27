@@ -16,7 +16,7 @@ IMO.Object_Type (abstract tagged limited private)
 └── IMO.Unit_Meter_Readings.Unit_Meter_Reading_Type
 ```
 
-Open, Save, Delete and Get_Id are concrete primitive template methods; the private abstract hooks Stored_Id, Do_Open, Do_Save and Do_Delete are explicitly overridden by each entity. The shared lifecycle is in imo.ads/adb; Core remains the only authority for business rules, required parents and stored identities. The old IMO.Objects generic is removed. No additional generic or duplicate record is introduced.
+Open, Save, Delete and Get_Id are concrete primitive template methods; the abstract hooks Stored_Id, Do_Open, Do_Save and Do_Delete are explicitly overridden by each entity. Ada requires abstract primitives of a public abstract type to be declared visibly (RM 3.9.3(10)); the hooks require an indefinite limited private Lifecycle_Key with no public constructor, so ordinary callers cannot bypass the template methods. Concrete overrides remain in the private parts. The shared lifecycle is in imo.ads/adb; Core remains the only authority for business rules, required parents and stored identities. The old IMO.Objects generic is removed. No additional generic or duplicate record is introduced.
 
 Create remains entity-specific and typed. A Building requires a saved Property; a Unit requires a saved Building. List types and their detached records are unchanged. No object is automatically saved or deleted at scope exit.
 
@@ -34,11 +34,11 @@ The class-wide preconditions describe object-state requirements and preserve the
 
 Session is stored once in the base, and Data.Id once in the concrete record. No_Session implies No_Id (class-wide invariant). A stale object is still structurally valid but must not be used for identity or persistence operations. Is_Unbound, Is_Current, Is_Saved and Has_Valid_State are side-effect-free state observers. Is_Saved means the handle has an assigned ID in the current session, not that the entity still exists in storage. Local field access, list snapshots and scope exit retain their previous semantics.
 
-The universal strongly typed Id_Type is declared in IMO so the root contract can use it without depending on its own child package. IMO.Model.Types.Id_Type is a subtype of that exact type; IMO.Types remains its package alias. The numeric range, No_Id value and stored representation are unchanged.
+The universal strongly typed Id_Type is declared in the small pure IMO_Identity package. Both IMO.Id_Type and IMO.Model.Types.Id_Type denote subtypes of that exact type; IMO.Types remains the Model.Types package alias and preserves its operators. The independent declaration avoids a root/child dependency and duplicate directly visible operators in the child packages. The numeric range, No_Id value and stored representation are unchanged.
 
 ## Dependencies and verification
 
-No change to the typed storage interface, SQL drivers, schema, native GUI or executable composition is intended. The existing Public method calls remain the same. The root specification has no physical backend or GUI dependency; its body coordinates the existing Core session checks. The class-wide observer and operation contracts are checked by the existing enabled-assertions build.
+No change to the typed storage interface, SQL drivers, schema, native GUI or executable composition is intended. The existing Public method calls remain the same. The root specification has no physical backend or GUI dependency; its body coordinates the existing Core session checks. The existing enabled-assertions build is intended to check the class-wide operation contracts. The structural invariant uses a class-wide observer to avoid converting back to a class-wide view within the invariant itself. Calls to Get_Id in postconditions are explicitly dispatching.
 
 The object API regression suite exercises class-wide dispatch, the structural invariant, unbound/new/current/saved/stale states, failed Open/Save/Delete, identity stability and local data after Delete. These checks use explicit test conditions, so they also run with assertions disabled. Before declaring this migration verified, run:
 

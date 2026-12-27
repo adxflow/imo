@@ -104,7 +104,7 @@ Unit.Save;
 IMO.Application.Shutdown;
 ```
 
-The application exposes an explicitly initialized default Memory context. Business objects are prepared with Create, loaded with Open, and stored explicitly with Save. Mandatory relationships are represented by typed Create parameters. Ada reference lifetime never implicitly saves or deletes a business entity. Editable objects extend the abstract `IMO.Object_Type`, which owns the session and implements the shared `Open`, `Save`, `Delete` and `Get_Id` contract. Each object owns its typed data record and private storage hooks; the lifecycle is derived from Session and Id, without a separate state field. The familiar typed Create and list APIs are unchanged. See [DESIGN_CONTRACT.md](DESIGN_CONTRACT.md).
+The application exposes an explicitly initialized default Memory context. Business objects are prepared with Create, loaded with Open, and stored explicitly with Save. Mandatory relationships are represented by typed Create parameters. Ada reference lifetime never implicitly saves or deletes a business entity. Editable objects extend the abstract `IMO.Object_Type`, which owns the session and implements the shared `Open`, `Save`, `Delete` and `Get_Id` contract. Each object owns its typed data record and key-guarded storage hooks; the lifecycle is derived from Session and Id, without a separate state field. The familiar typed Create and list APIs are unchanged. See [DESIGN_CONTRACT.md](DESIGN_CONTRACT.md).
 
 ### List API
 

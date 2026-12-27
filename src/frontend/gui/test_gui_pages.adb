@@ -10,12 +10,25 @@ with IMO.Building_Meter_Readings; use IMO.Building_Meter_Readings;
 with IMO.Unit_Meter_Readings; use IMO.Unit_Meter_Readings;
 with IMO.Invoices;
 with GUI.Invoices;
+with IMO.Tenants;
+with GUI.Tenants;
+with IMO.Leases;
+with GUI.Leases;
+with IMO.Rents;
+with GUI.Rents;
+with IMO.Payments;
+with GUI.Payments;
+with IMO.Deposits;
+with GUI.Deposits;
+with IMO.Billing;
+with GUI.Billing;
 with NAT.Application;
 with NAT.Layout;
 with NAT.Windows;
 with NAT.Panels;
 with GUI.Overview;
 with GUI.Fields;
+with GUI.Utils;
 with GUI.Selectors;
 with GUI.Properties;
 with GUI.Buildings;
@@ -50,6 +63,12 @@ procedure Test_GUI_Pages is
       BR : Building_Meter_Reading_Type;
       UR : Unit_Meter_Reading_Type;
       Invoice : IMO.Invoices.Invoice_Type;
+      Tenant : IMO.Tenants.Tenant_Type;
+      Lease : IMO.Leases.Lease_Type;
+      Rent : IMO.Rents.Rent_Type;
+      Payment : IMO.Payments.Payment_Type;
+      Deposit : IMO.Deposits.Deposit_Type;
+      Bill : IMO.Billing.Billing_Type;
       Date : constant Time_Type :=
         Time_Type (Ada.Calendar.Formatting.Value
           ("2026-01-01 00:00:00", Time_Zone => 0));
@@ -90,6 +109,14 @@ procedure Test_GUI_Pages is
       Invoice.Set_Date (Date);
       Invoice.Set_Amount (123.45);
       Invoice.Save;
+      Tenant.Create; Tenant.Set_Last_Name ("Example tenant"); Tenant.Save;
+      Lease.Create (Unit, Tenant); Lease.Set_Start_Date (Date);
+      Lease.Set_Base_Rent (850.00); Lease.Set_Service_Charges (200.00); Lease.Save;
+      Rent.Create (Lease); Rent.Set_Month (Date); Rent.Save;
+      Payment.Create (Lease); Payment.Set_Date (Date); Payment.Set_Amount (1000.00); Payment.Save;
+      Deposit.Create (Lease); Deposit.Set_Date (Date); Deposit.Set_Amount (850.00); Deposit.Save;
+      Bill.Create (Lease); Bill.Set_Start_Date (Date); Bill.Set_End_Date (Date);
+      Bill.Set_Costs (100.00); Bill.Set_Prepayments (200.00); Bill.Save;
    end Seed;
 
    procedure Check_Page
@@ -108,6 +135,21 @@ procedure Test_GUI_Pages is
    end Check_Page;
 
 begin
+   Check (GUI.Utils.Parse_Money ("123,45") = 123.45, "Comma amount");
+   Check (GUI.Utils.Parse_Money ("-50,25", Allow_Negative => True) = -50.25,
+          "Signed deposit refund");
+   Check (GUI.Utils.Parse_Money ("+850", Allow_Negative => True) = 850.00,
+          "Signed deposit receipt");
+   begin
+      declare
+         Invalid : constant Amount_Type := GUI.Utils.Parse_Money ("12,345");
+         pragma Unreferenced (Invalid);
+      begin
+         raise Program_Error with "Sub-cent amount accepted";
+      end;
+   exception
+      when Constraint_Error => null;
+   end;
    Seed;
    App.Create;
    Window.Create (App, "IMO GUI test", 1000, 700);
@@ -175,6 +217,12 @@ begin
    Check_Page (GUI.Building_Meter_Readings.Build'Access, GUI.Building_Meter_Readings.Refresh'Access);
    Check_Page (GUI.Unit_Meter_Readings.Build'Access, GUI.Unit_Meter_Readings.Refresh'Access);
    Check_Page (GUI.Invoices.Build'Access, GUI.Invoices.Refresh'Access);
+   Check_Page (GUI.Tenants.Build'Access, GUI.Tenants.Refresh'Access);
+   Check_Page (GUI.Leases.Build'Access, GUI.Leases.Refresh'Access);
+   Check_Page (GUI.Rents.Build'Access, GUI.Rents.Refresh'Access);
+   Check_Page (GUI.Payments.Build'Access, GUI.Payments.Refresh'Access);
+   Check_Page (GUI.Deposits.Build'Access, GUI.Deposits.Refresh'Access);
+   Check_Page (GUI.Billing.Build'Access, GUI.Billing.Refresh'Access);
    Window.Destroy;
 exception
    when others =>

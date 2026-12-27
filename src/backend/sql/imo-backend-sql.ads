@@ -77,6 +77,54 @@ package IMO.Backend.SQL is
    overriding function Get_Invoice_List
      (Store : SQL_Type) return Invoice_Vectors.Vector;
 
+   overriding procedure Save_Tenant
+     (Store : in out SQL_Type; Item : in out Tenant_Record_Type);
+   overriding function Get_Tenant
+     (Store : SQL_Type; Id : Id_Type) return Tenant_Record_Type;
+   overriding procedure Delete_Tenant (Store : in out SQL_Type; Id : Id_Type);
+   overriding function Get_Tenant_List
+     (Store : SQL_Type) return Tenant_Vectors.Vector;
+
+   overriding procedure Save_Lease
+     (Store : in out SQL_Type; Item : in out Lease_Record_Type);
+   overriding function Get_Lease
+     (Store : SQL_Type; Id : Id_Type) return Lease_Record_Type;
+   overriding procedure Delete_Lease (Store : in out SQL_Type; Id : Id_Type);
+   overriding function Get_Lease_List
+     (Store : SQL_Type) return Lease_Vectors.Vector;
+
+   overriding procedure Save_Rent
+     (Store : in out SQL_Type; Item : in out Rent_Record_Type);
+   overriding function Get_Rent
+     (Store : SQL_Type; Id : Id_Type) return Rent_Record_Type;
+   overriding procedure Delete_Rent (Store : in out SQL_Type; Id : Id_Type);
+   overriding function Get_Rent_List
+     (Store : SQL_Type) return Rent_Vectors.Vector;
+
+   overriding procedure Save_Payment
+     (Store : in out SQL_Type; Item : in out Payment_Record_Type);
+   overriding function Get_Payment
+     (Store : SQL_Type; Id : Id_Type) return Payment_Record_Type;
+   overriding procedure Delete_Payment (Store : in out SQL_Type; Id : Id_Type);
+   overriding function Get_Payment_List
+     (Store : SQL_Type) return Payment_Vectors.Vector;
+
+   overriding procedure Save_Deposit
+     (Store : in out SQL_Type; Item : in out Deposit_Record_Type);
+   overriding function Get_Deposit
+     (Store : SQL_Type; Id : Id_Type) return Deposit_Record_Type;
+   overriding procedure Delete_Deposit (Store : in out SQL_Type; Id : Id_Type);
+   overriding function Get_Deposit_List
+     (Store : SQL_Type) return Deposit_Vectors.Vector;
+
+   overriding procedure Save_Billing
+     (Store : in out SQL_Type; Item : in out Billing_Record_Type);
+   overriding function Get_Billing
+     (Store : SQL_Type; Id : Id_Type) return Billing_Record_Type;
+   overriding procedure Delete_Billing (Store : in out SQL_Type; Id : Id_Type);
+   overriding function Get_Billing_List
+     (Store : SQL_Type) return Billing_Vectors.Vector;
+
 private
    type SQL_Type is new Backend_Type with record
       DB : SQL_Drivers.Connection_Access := null;

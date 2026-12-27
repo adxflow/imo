@@ -75,7 +75,7 @@ imo/
 │   │       ├── imo-backend-sql_storage.ads / adb
 │   │       ├── imo-backend-sql_values.ads / adb
 │   │       ├── imo-backend-sql_drivers.ads
-│   │       ├── imo-backend-sql-<entity>.ads / adb (nine mappings)
+│   │       ├── imo-backend-sql-<entity>.ads / adb (fifteen mappings)
 │   │       └── sqlite/ (native driver, schema, composition)
 │   └── frontend/
 │       ├── gui/
@@ -155,7 +155,7 @@ The public API may expose stable business identifiers and detached record values
 
 ### Object API
 
-The approved first contract-driven migration replaces the private Public CRUD generic with one abstract tagged limited private base in `IMO`. All nine editable types inherit the concrete Open, Save, Delete and Get_Id operations; key-guarded overriding hooks forward to their existing entity-specific Core operations. Typed Create remains in each business package. The private root Prepare_Bind helper checks that the object is unbound and obtains the current session for Create and Open. The base owns Session, while each entity's Data.Id remains the single source of identity. The class-wide invariant describes structural consistency rather than database existence. Current-session checks and business validation remain mandatory in executable code, including when assertions are disabled. The new state observers distinguish unbound, current and assigned identity without accessing storage; Is_Saved does not promise that a different handle has not deleted the record. See [DESIGN_CONTRACT.md](DESIGN_CONTRACT.md) for scope, contracts and migration verification.
+The approved first contract-driven migration replaces the private Public CRUD generic with one abstract tagged limited private base in `IMO`. All fifteen editable types inherit the concrete Open, Save, Delete and Get_Id operations; key-guarded overriding hooks forward to their existing entity-specific Core operations. Typed Create remains in each business package. The private root Prepare_Bind helper checks that the object is unbound and obtains the current session for Create and Open. The base owns Session, while each entity's Data.Id remains the single source of identity. The class-wide invariant describes structural consistency rather than database existence. Current-session checks and business validation remain mandatory in executable code, including when assertions are disabled. The new state observers distinguish unbound, current and assigned identity without accessing storage; Is_Saved does not promise that a different handle has not deleted the record. See [DESIGN_CONTRACT.md](DESIGN_CONTRACT.md) for scope, contracts and migration verification.
 
 The three common public concepts are Application, Object and List. Each public business package exposes the shared plain Model record, a private editable object that contains this record, and a list derived from the Model's standard Ada vector of the same record. Do not duplicate storage and public data record types. Public specifications depend only on standard Ada, Model and relevant public business package specifications; public bodies depend on Core. Backend contract specifications depend directly on Model rather than public business packages. Each editable object extends IMO.Object_Type. There is no custom collection framework.
 
@@ -295,18 +295,20 @@ Application
 │       ├── Building_Meter
 │       │   └── Building_Meter_Reading
 │       └── Unit
-│           └── Unit_Meter
-│               └── Unit_Meter_Reading
+│           ├── Unit_Meter
+│           │   └── Unit_Meter_Reading
+│           └── Lease ── Tenant
+│               ├── Rent
+│               ├── Payment
+│               ├── Deposit
+│               └── Billing
 ├── Metertype   ── referenced by both meter entities
-├── Tenant
-├── Lease       ── refers to Unit and Tenant
-├── Rent        ── refers to Lease
-├── Payment     ── allocated to receivables
+├── Tenant      ── independent person
 ├── Expense (planned)
 └── Consumption / Service Charge Statement (planned)
 ```
 
-A Property is an economic/administrative management object (Liegenschaft), not necessarily one cadastral parcel. A Property can be undeveloped or contain multiple Buildings. Every Building belongs to exactly one Property; every Unit belongs to exactly one Building. A Building can have zero or more Units. Unit covers apartments, commercial spaces and other managed usage units. Tenant and Lease are planned separate concepts; a Tenant is independent of any specific Unit.
+A Property is an economic/administrative management object (Liegenschaft), not necessarily one cadastral parcel. A Property can be undeveloped or contain multiple Buildings. Every Building belongs to exactly one Property; every Unit belongs to exactly one Building. A Building can have zero or more Units. Unit covers apartments, commercial spaces and other managed usage units. Tenant and Lease are separate concepts; a Tenant is independent of any specific Unit.
 
 Express mandatory relationships through typed parameters on Create:
 
@@ -318,7 +320,7 @@ Unit.Create (Building);
 
 There are no parameterless Building.Create or Unit.Create operations. Store Property_Id on Building and Building_Id on Unit. Parent identities have no public setter. Core validates saved parent identity and active context at Create and Save, and rejects changing a stored record's parent. A Property containing saved Buildings cannot be deleted; a Building containing saved Units cannot be deleted. No implicit cascade is performed. A pending unsaved child does not prevent parent deletion, but must be rejected when later saved.
 
-The Ada type system enforces the presence and type of the parent argument; Core additionally verifies saved identity. The child's lifetime is not tied to the scope of its parent's reference. Future relationships (e.g. Lease.Create (Unit, Tenant)) require their own design review. Model relationships through typed references, not forced inheritance.
+The Ada type system enforces the presence and type of the parent argument; Core additionally verifies saved identity. The child's lifetime is not tied to the scope of its parent's reference. Lease.Create (Unit, Tenant) uses the same typed relationship pattern. Model relationships through typed references, not forced inheritance.
 
 ### Metering
 
@@ -341,6 +343,39 @@ in euros and persisted in exact integer cents. No invoice-number uniqueness
 rule is imposed because suppliers may reuse number sequences. Credit notes,
 posting, accounting allocations and payments are separate future requirements.
 The optional GUI exposes the invoice page under Finanzen.
+
+### Rental management
+
+Tenant has independent personal/contact/bank fields; a nonblank last name is
+required. Lease references one saved Unit and one saved Tenant, both immutable
+after creation. This initial model covers exclusive use, one tenant per lease,
+and inclusive calendar dates (UTC midnight), with No_Time for an unbounded
+end. Core rejects overlaps on the same unit and invalid date changes that
+exclude stored rent or billing periods. Tenant and Unit deletion is restricted
+while a lease references them. A completed lease is retained rather than
+replaced with the next tenant. Rent/charge/deposit agreements are nonnegative
+decimal fixed-point values.
+
+Rent stores the lease identity, first day of the month, base rent and service
+charges at the time of creation, and Info. A draft copies rates from the
+persisted contract; one receivable per lease/month, with immutable month.
+Partial-month values can be entered directly. Contract updates do not alter
+previous rent rows. Payment records a dated positive receipt, reference and
+Info for a lease. Lease totals represent all recorded rent receivables less
+rent receipts (negative balance is credit); not payment allocation by due
+date. Deposit records signed movements and rejects updates or deletion
+that make the aggregate balance negative. Deposit agreements and movements
+do not affect the rental balance.
+
+Billing is a manually supplied result for a nonoverlapping period wholly
+within a lease, with Costs and Prepayments nonnegative and balance equal to
+Costs minus Prepayments. Do not equate expected prepayments with actually
+received payments. Automatic generation, allocation by consumption/area,
+co-tenancy, historical rate schedules, credit corrections, posting and
+a financial ledger remain future use cases. Financial rows are not posted
+or immutable in this initial CRUD slice. A lease containing financial records
+cannot be deleted. All six entities follow the existing Core and Backend
+pattern with independent model records and native vectors.
 
 ### Business rules and calculations
 
@@ -369,7 +404,7 @@ Use four uniform storage operations per entity: `Save_<Entity>`, `Get_<Entity>`,
 
 ### Backend-private generic storage
 
-OOP (the limited Backend_Type interface) is the substitution boundary. Ada generics are an internal reuse mechanism rather than a new public framework. Memory_Type continues to own the nine strongly typed Model vectors and one shared Last_Id. The private IMO.Backend.Memory_Storage generic takes the existing record type and vector package, simple typed ID getter/setter subprograms and an entity name for diagnostics. Each entity instantiates it once in the Memory body. The generic implements Find, Save, Get and Delete; the typed Get_<Entity>_List wrappers return detached vector values directly. Model, Core, the abstract backend contract, Public and frontends remain unchanged.
+OOP (the limited Backend_Type interface) is the substitution boundary. Ada generics are an internal reuse mechanism rather than a new public framework. Memory_Type continues to own the fifteen strongly typed Model vectors and one shared Last_Id. The private IMO.Backend.Memory_Storage generic takes the existing record type and vector package, simple typed ID getter/setter subprograms and an entity name for diagnostics. Each entity instantiates it once in the Memory body. The generic implements Find, Save, Get and Delete; the typed Get_<Entity>_List wrappers return detached vector values directly. Model, Core, the abstract backend contract, Public and frontends remain unchanged.
 
 On insert, advance the shared identity sequence only after a successful append. On update, require the existing identity and replace its record without changing the sequence. A missing identity continues to raise Not_Found with the entity-specific message. Reset clears all vectors but retains Last_Id across Initialize/Shutdown sessions. Each instance operates only on the vector passed to it; it has no global storage, independent sequence or business validation. The all-entity Public API regression test exercises insert, update, lookup, deletion, detached snapshots and reset/identity behavior.
 
@@ -390,9 +425,9 @@ Keep SQL prepared-statement handling, CRUD logic and Record-to-column mappings b
 
 Only the application composition/configuration boundary and backend extensions know the concrete implementation. Ordinary clients use IMO.Application.Initialize for Memory or IMO.Application.SQLite.Initialize (Filename) in the optional SQLite project. Existing entity and list APIs are unchanged. Changing backend on a live application is not supported. Core calls the backend's internal Shutdown hook to end a session; Memory clears its vectors, while SQL closes its connection. SQL Reset at initialization releases pending statement resources, never persisted entities.
 
-The embedded SQLite version-2 schema marks the application and schema version and rejects unrelated nonempty databases and unsupported versions. It uses foreign keys and indexes for relationships, exact scaled integers for Area_Type, Reading_Type and Amount_Type, and canonical UTC text with a fractional-second and leap-second component for Time_Type. Text parameters preserve byte lengths. The common identity sequence is stored in one database row; allocation and insertion run in the same write transaction. Save and Delete commit before returning, roll back on failure, and report missing update/delete identities consistently with Memory. No new identity is assigned to the caller until commit succeeds. The existing Core rules remain authoritative; SQL constraints are additional protection. SQLite is not part of the default project or default Memory GUI build.
+The embedded SQLite version-8 schema marks the application and schema version and rejects unrelated nonempty databases and unsupported versions. It uses foreign keys and indexes for relationships, exact scaled integers for Area_Type, Reading_Type and Amount_Type, and canonical UTC text with a fractional-second and leap-second component for Time_Type. Text parameters preserve byte lengths. The common identity sequence is stored in one database row; allocation and insertion run in the same write transaction. Save and Delete commit before returning, roll back on failure, and report missing update/delete identities consistently with Memory. No new identity is assigned to the caller until commit succeeds. The existing Core rules remain authoritative; SQL constraints are additional protection. SQLite is not part of the default project or default Memory GUI build.
 
-The current implementation supports standalone atomic writes only. Version-1 files are upgraded transactionally by adding only the invoices table and its index; the version advances after integrity checks, and existing records and the shared identity sequence remain unchanged. The SQL fragments and migration rules live in migration/. Concurrent application writers, explicit multi-entity transactions, multi-context operation and MySQL are future work. The shared SQL generic assumes positional parameters and matched rows on updates; a future driver must implement that contract and supply its own schema initialization. Run the optional SQLite integration suite in both assertion modes, including separate-process reopen, before claiming backend conformance.
+The current implementation supports standalone atomic writes only. Versions 1–7 are upgraded transactionally by applying the missing additive migrations through version 8; the version advances after integrity checks, and existing records and the shared identity sequence remain unchanged. The SQL fragments and migration rules live in migration/. Concurrent application writers, explicit multi-entity transactions, multi-context operation and MySQL are future work. The shared SQL generic assumes positional parameters and matched rows on updates; a future driver must implement that contract and supply its own schema initialization. Run the optional SQLite integration suite in both assertion modes, including separate-process reopen, before claiming backend conformance.
 
 ## 7. Frontend — Usability
 
@@ -402,7 +437,7 @@ A frontend is a client of the application, not a dependency of it and not a stor
 - CLI: invoke the same business operations from a terminal.
 - Web/API: expose workflows through appropriate request/response interfaces.
 
-The optional NAT desktop client in src/frontend/gui is built separately through src/frontend/gui/gui.gpr. It uses NAT's public panels, menus, tables, selectors, entries and confirmation dialogs and IMO's public Object and List APIs for Property, Building, Unit all five metering entities and Invoice. The pure GUI root is a namespace. GUI.Main owns the desktop shell, window and navigation, using one page descriptor table to define the sidebar, menu, headings and Build/Refresh callbacks; each child page (GUI.Overview, GUI.Properties, GUI.Buildings, GUI.Units the five matching metering pages and GUI.Invoices) owns its widgets, list snapshots and event handlers. GUI.Main exposes only Run; GUI.Style provides shared presentation and layout without business behavior. GUI.Fields composes a label and text entry with consistent field errors; GUI.Selectors maps native indices to business IDs and captions; GUI.Tables shares the selection and activation callbacks; GUI.Editors owns the standard editor layout, action buttons, confirmation and status workflow. Each page supplies its own typed Save, Delete, reset and refresh operations; these components know no entity-specific fields or business rules. GUI.Utils contains shared presentation types and general string conversions and GUI.Dialogs manages confirmation dialogs with the window supplied by the shell. Entity-specific formatting and parsing belong to the relevant page packages. Pages rebuild under the shell's page panel, whose destruction invalidates their previous controls. The ADX desktop shell uses a grouped sidebar and a live dashboard displaying counts of properties, buildings and units plus total unit area, derived from public list snapshots. Unimplemented modules have no navigation entries or fabricated data. It maps selected table rows to typed identities through detached list snapshots and selected parent/type IDs through GUI.Selectors; child creation selects a saved parent, and editing does not reassign the parent. Each entity page has a table and an inline editor below it. Selecting a row loads its current values; + Neu clears the form and selection. Failed saves retain the fields; deleting requires confirmation. The Web and CLI stubs live in src/frontend/web and src/frontend/cli and are built through src/frontend/frontends.gpr without NAT. NAT is included as a pinned source snapshot in vendor/nat, with local panel expansion and GTK presentation extensions recorded in vendor/README.md; the GUI project imports that local project directly, without a separate checkout. The default IMO build remains independent of NAT and its native system libraries. All frontend dependencies remain outside the default IMO build.
+The optional NAT desktop client in src/frontend/gui is built separately through src/frontend/gui/gui.gpr. It uses NAT's public panels, menus, tables, selectors, entries and confirmation dialogs and IMO's public Object and List APIs for Property, Building, Unit all five metering entities, Invoice and the six rental/financial entities. The pure GUI root is a namespace. GUI.Main owns the desktop shell, window and navigation, using one page descriptor table to define the sidebar, menu, headings and Build/Refresh callbacks; each child page (GUI.Overview, GUI.Properties, GUI.Buildings, GUI.Units the five matching metering pages, GUI.Invoices and the six rental/financial pages) owns its widgets, list snapshots and event handlers. GUI.Main exposes only Run; GUI.Style provides shared presentation and layout without business behavior. GUI.Fields composes a label and text entry with consistent field errors; GUI.Selectors maps native indices to business IDs and captions; GUI.Tables shares the selection and activation callbacks; GUI.Editors owns the standard editor layout, action buttons, confirmation and status workflow. Each page supplies its own typed Save, Delete, reset and refresh operations; these components know no entity-specific fields or business rules. GUI.Utils contains shared presentation types and general string conversions and GUI.Dialogs manages confirmation dialogs with the window supplied by the shell. Entity-specific formatting and parsing belong to the relevant page packages. Pages rebuild under the shell's page panel, whose destruction invalidates their previous controls. The ADX desktop shell uses a grouped sidebar and a live dashboard displaying counts of properties, buildings and units plus total unit area, derived from public list snapshots. Unimplemented modules have no navigation entries or fabricated data. It maps selected table rows to typed identities through detached list snapshots and selected parent/type IDs through GUI.Selectors; child creation selects a saved parent, and editing does not reassign the parent. Each entity page has a table and an inline editor below it. Selecting a row loads its current values; + Neu clears the form and selection. Failed saves retain the fields; deleting requires confirmation. The Web and CLI stubs live in src/frontend/web and src/frontend/cli and are built through src/frontend/frontends.gpr without NAT. NAT is included as a pinned source snapshot in vendor/nat, with local panel expansion and GTK presentation extensions recorded in vendor/README.md; the GUI project imports that local project directly, without a separate checkout. The default IMO build remains independent of NAT and its native system libraries. All frontend dependencies remain outside the default IMO build.
 
 Keep business validation and calculations in Core. A frontend may perform presentation-level validation, format values and coordinate workflows, but it cannot bypass the Public API to write business data directly. An executable's composition root configures backend and frontend together. The Memory entry point GUI_Main and the optional GUI_SQLite_Main initialize the chosen Public application context before invoking GUI.Main.Run (Storage_Status), then shut it down on both normal and exceptional exit. GUI.Main owns only the desktop lifetime and displays the caller's status text; the pages do not know which storage is active. The IMO_STORAGE scenario in gui.gpr selects the entry point, source directories and link libraries independently of NAT_BACKEND. The Memory build keeps its original executable and has no SQLite dependency; the SQLite build has a separate executable and object directory, and requires an explicit filename. No frontend or NAT imports from the independent application library.
 

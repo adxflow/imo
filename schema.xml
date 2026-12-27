@@ -65,4 +65,59 @@
         <field name="Amount" type="Amount_Type" label="Betrag (€)" />
         <field name="Info" type="Unbounded_String" label="Info" />
     </record>
+    <record name="Tenant" label="Mieter" new_label="Neuer Mieter" description="Verwaltung der Mieter">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Salutation" type="Unbounded_String" label="Anrede" />
+        <field name="First_Name" type="Unbounded_String" label="Vorname" />
+        <field name="Last_Name" type="Unbounded_String" label="Nachname" />
+        <field name="Email" type="Unbounded_String" label="E-Mail" />
+        <field name="Phone" type="Unbounded_String" label="Telefon" />
+        <field name="Account_Name" type="Unbounded_String" label="Kontoinhaber" />
+        <field name="IBAN" type="Unbounded_String" label="IBAN" />
+        <field name="BIC" type="Unbounded_String" label="BIC / SWIFT" />
+        <field name="Info" type="Unbounded_String" label="Info" />
+    </record>
+    <record name="Lease" label="Mietverträge" new_label="Neuer Mietvertrag" description="Verwaltung der Mietverträge">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Unit_Id" type="Id_Type" label="Einheit" />
+        <field name="Tenant_Id" type="Id_Type" label="Mieter" />
+        <field name="Start_Date" type="Time_Type" label="Beginn" />
+        <field name="End_Date" type="Time_Type" label="Ende" />
+        <field name="Base_Rent" type="Amount_Type" label="Kaltmiete (€)" />
+        <field name="Service_Charges" type="Amount_Type" label="Nebenkosten (€)" />
+        <field name="Deposit" type="Amount_Type" label="Kaution (€)" />
+        <field name="Info" type="Unbounded_String" label="Info" />
+    </record>
+    <record name="Rent" label="Mietforderungen" new_label="Neue Mietforderung" description="Monatliche Soll-Mieten">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Lease_Id" type="Id_Type" label="Mietvertrag" />
+        <field name="Month" type="Time_Type" label="Monat (JJJJ-MM-01)" />
+        <field name="Base_Rent" type="Amount_Type" label="Kaltmiete (€)" />
+        <field name="Service_Charges" type="Amount_Type" label="Nebenkosten (€)" />
+        <field name="Info" type="Unbounded_String" label="Info" />
+    </record>
+    <record name="Payment" label="Zahlungen" new_label="Neue Zahlung" description="Erfassung geleisteter Mietzahlungen">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Lease_Id" type="Id_Type" label="Mietvertrag" />
+        <field name="Date" type="Time_Type" label="Datum" />
+        <field name="Amount" type="Amount_Type" label="Betrag (€)" />
+        <field name="Reference" type="Unbounded_String" label="Verwendungszweck" />
+        <field name="Info" type="Unbounded_String" label="Info" />
+    </record>
+    <record name="Deposit" label="Kautionen" new_label="Neue Kautionsbewegung" description="Einzahlungen und Rückzahlungen der Kaution">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Lease_Id" type="Id_Type" label="Mietvertrag" />
+        <field name="Date" type="Time_Type" label="Datum" />
+        <field name="Amount" type="Amount_Type" label="Betrag (+ Einzahlung / - Rückzahlung)" />
+        <field name="Info" type="Unbounded_String" label="Info" />
+    </record>
+    <record name="Billing" label="Nebenkostenabrechnungen" new_label="Neue Abrechnung" description="Erfassung der Abrechnungsergebnisse">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Lease_Id" type="Id_Type" label="Mietvertrag" />
+        <field name="Start_Date" type="Time_Type" label="Beginn" />
+        <field name="End_Date" type="Time_Type" label="Ende" />
+        <field name="Costs" type="Amount_Type" label="Kostenanteil (€)" />
+        <field name="Prepayments" type="Amount_Type" label="Geleistete Vorauszahlungen (€)" />
+        <field name="Info" type="Unbounded_String" label="Info" />
+    </record>
 </schema>

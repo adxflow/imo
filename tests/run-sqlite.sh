@@ -9,4 +9,6 @@ for mode in enabled disabled; do
     ./bin/test_sqlite "$work/$mode.imo"
     ./bin/test_sqlite "$work/$mode.imo" verify
     ./bin/test_sqlite "$work/$mode-v1.imo" migrate
+    ./bin/test_sqlite "$work/$mode-v2.imo" migrate_v2
+    ./bin/test_rental_sqlite "$work/$mode-rental.imo"
 done

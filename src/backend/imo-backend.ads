@@ -7,6 +7,12 @@ with IMO.Model.Building_Meter_Readings; use IMO.Model.Building_Meter_Readings;
 with IMO.Model.Unit_Meters; use IMO.Model.Unit_Meters;
 with IMO.Model.Unit_Meter_Readings; use IMO.Model.Unit_Meter_Readings;
 with IMO.Model.Invoices; use IMO.Model.Invoices;
+with IMO.Model.Tenants; use IMO.Model.Tenants;
+with IMO.Model.Leases; use IMO.Model.Leases;
+with IMO.Model.Rents; use IMO.Model.Rents;
+with IMO.Model.Payments; use IMO.Model.Payments;
+with IMO.Model.Deposits; use IMO.Model.Deposits;
+with IMO.Model.Billing; use IMO.Model.Billing;
 
 private package IMO.Backend is
    type Backend_Type is limited interface;
@@ -94,4 +100,59 @@ private package IMO.Backend is
      (Store : in out Backend_Type; Id : Id_Type) is abstract;
    function Get_Invoice_List
      (Store : Backend_Type) return Invoice_Vectors.Vector is abstract;
+
+   procedure Save_Tenant
+     (Store : in out Backend_Type; Item : in out Tenant_Record_Type) is abstract;
+   function Get_Tenant
+     (Store : Backend_Type; Id : Id_Type) return Tenant_Record_Type is abstract;
+   procedure Delete_Tenant
+     (Store : in out Backend_Type; Id : Id_Type) is abstract;
+   function Get_Tenant_List
+     (Store : Backend_Type) return Tenant_Vectors.Vector is abstract;
+
+   procedure Save_Lease
+     (Store : in out Backend_Type; Item : in out Lease_Record_Type) is abstract;
+   function Get_Lease
+     (Store : Backend_Type; Id : Id_Type) return Lease_Record_Type is abstract;
+   procedure Delete_Lease
+     (Store : in out Backend_Type; Id : Id_Type) is abstract;
+   function Get_Lease_List
+     (Store : Backend_Type) return Lease_Vectors.Vector is abstract;
+
+   procedure Save_Rent
+     (Store : in out Backend_Type; Item : in out Rent_Record_Type) is abstract;
+   function Get_Rent
+     (Store : Backend_Type; Id : Id_Type) return Rent_Record_Type is abstract;
+   procedure Delete_Rent
+     (Store : in out Backend_Type; Id : Id_Type) is abstract;
+   function Get_Rent_List
+     (Store : Backend_Type) return Rent_Vectors.Vector is abstract;
+
+   procedure Save_Payment
+     (Store : in out Backend_Type; Item : in out Payment_Record_Type) is abstract;
+   function Get_Payment
+     (Store : Backend_Type; Id : Id_Type) return Payment_Record_Type is abstract;
+   procedure Delete_Payment
+     (Store : in out Backend_Type; Id : Id_Type) is abstract;
+   function Get_Payment_List
+     (Store : Backend_Type) return Payment_Vectors.Vector is abstract;
+
+   procedure Save_Deposit
+     (Store : in out Backend_Type; Item : in out Deposit_Record_Type) is abstract;
+   function Get_Deposit
+     (Store : Backend_Type; Id : Id_Type) return Deposit_Record_Type is abstract;
+   procedure Delete_Deposit
+     (Store : in out Backend_Type; Id : Id_Type) is abstract;
+   function Get_Deposit_List
+     (Store : Backend_Type) return Deposit_Vectors.Vector is abstract;
+
+   procedure Save_Billing
+     (Store : in out Backend_Type; Item : in out Billing_Record_Type) is abstract;
+   function Get_Billing
+     (Store : Backend_Type; Id : Id_Type) return Billing_Record_Type is abstract;
+   procedure Delete_Billing
+     (Store : in out Backend_Type; Id : Id_Type) is abstract;
+   function Get_Billing_List
+     (Store : Backend_Type) return Billing_Vectors.Vector is abstract;
+
 end IMO.Backend;

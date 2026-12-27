@@ -13,4 +13,8 @@ package GUI.Utils is
       return IMO.Types.Time_Type;
    function Reading_Image (Value : IMO.Types.Reading_Type) return String;
    function Parse_Reading (Value : String) return IMO.Types.Reading_Type;
+   function Money_Image (Value : IMO.Types.Amount_Type) return String;
+   function Parse_Money (Value : String; Allow_Negative : Boolean := False)
+      return IMO.Types.Amount_Type;
+   function Parse_Calendar_Date (Value : String) return IMO.Types.Time_Type;
 end GUI.Utils;

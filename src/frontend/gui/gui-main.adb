@@ -20,6 +20,12 @@ with GUI.Building_Meter_Readings;
 with GUI.Unit_Meters;
 with GUI.Unit_Meter_Readings;
 with GUI.Invoices;
+with GUI.Tenants;
+with GUI.Leases;
+with GUI.Rents;
+with GUI.Payments;
+with GUI.Deposits;
+with GUI.Billing;
 
 package body GUI.Main is
    Window : aliased NAT.Windows.Window_Type;
@@ -28,15 +34,18 @@ package body GUI.Main is
       type Page_Kind is
         (Overview_Page, Property_Page, Building_Page, Unit_Page,
          Metertype_Page, Building_Meter_Page, Building_Meter_Reading_Page,
-         Unit_Meter_Page, Unit_Meter_Reading_Page, Invoice_Page);
-      type Section_Kind is (General_Section, Data_Section, Consumption_Section, Finance_Section);
+         Unit_Meter_Page, Unit_Meter_Reading_Page, Invoice_Page, Tenant_Page, Lease_Page,
+         Rent_Page, Payment_Page, Deposit_Page, Billing_Page);
+      type Section_Kind is (General_Section, Data_Section, Rental_Section, Consumption_Section, Finance_Section, Billing_Section);
 
       function Section_Title (Section : Section_Kind) return String is
         (case Section is
             when General_Section     => "Allgemein",
             when Data_Section        => "Stammdaten",
+            when Rental_Section      => "Mietverwaltung",
             when Consumption_Section => "Verbrauchserfassung",
-            when Finance_Section     => "Finanzen");
+            when Finance_Section     => "Finanzen",
+            when Billing_Section     => "Abrechnung");
 
       type Build_Handler is not null access procedure (Parent : in out NAT.Panels.Panel_Type);
       type Refresh_Handler is not null access procedure;
@@ -98,7 +107,25 @@ package body GUI.Main is
                      GUI.Unit_Meter_Readings.Build'Access, GUI.Unit_Meter_Readings.Refresh'Access),
          Invoice_Page =>
            Describe (Finance_Section, "Rechnungen", "Erfassung und Verwaltung von Rechnungen", "▤",
-                     GUI.Invoices.Build'Access, GUI.Invoices.Refresh'Access));
+                     GUI.Invoices.Build'Access, GUI.Invoices.Refresh'Access),
+         Tenant_Page =>
+           Describe (Data_Section, "Mieter", "Verwaltung der Mieter", "▤",
+                     GUI.Tenants.Build'Access, GUI.Tenants.Refresh'Access),
+         Lease_Page =>
+           Describe (Rental_Section, "Mietverträge", "Verwaltung der Mietverträge", "▤",
+                     GUI.Leases.Build'Access, GUI.Leases.Refresh'Access),
+         Rent_Page =>
+           Describe (Rental_Section, "Mietforderungen", "Monatliche Soll-Mieten", "▤",
+                     GUI.Rents.Build'Access, GUI.Rents.Refresh'Access),
+         Payment_Page =>
+           Describe (Finance_Section, "Zahlungen", "Erfassung geleisteter Mietzahlungen", "▤",
+                     GUI.Payments.Build'Access, GUI.Payments.Refresh'Access),
+         Deposit_Page =>
+           Describe (Finance_Section, "Kautionen", "Einzahlungen und Rückzahlungen der Kaution", "▤",
+                     GUI.Deposits.Build'Access, GUI.Deposits.Refresh'Access),
+         Billing_Page =>
+           Describe (Billing_Section, "Nebenkostenabrechnungen", "Erfassung der Abrechnungsergebnisse", "▤",
+                     GUI.Billing.Build'Access, GUI.Billing.Refresh'Access));
 
       App : NAT.Application.Application_Type;
       Header, Header_Spacer, Body_Panel, Sidebar, Page, Footer : NAT.Panels.Panel_Type;

@@ -65,4 +65,49 @@ package body GUI.Utils is
       end loop;
       return Reading_Type'Value (S);
    end Parse_Reading;
+   function Money_Image (Value : Amount_Type) return String is
+      S : String := Ada.Strings.Fixed.Trim (Amount_Type'Image (Value), Both);
+   begin
+      for C of S loop
+         if C = '.' then C := ','; end if;
+      end loop;
+      return S;
+   end Money_Image;
+
+   function Parse_Money (Value : String; Allow_Negative : Boolean := False)
+      return Amount_Type
+   is
+      S : String := Ada.Strings.Fixed.Trim (Value, Both);
+      First : Positive := S'First;
+      Separator : Boolean := False;
+      Fraction, Whole : Natural := 0;
+   begin
+      if Allow_Negative and then S'Length > 0 and then S (S'First) in '-' | '+' then
+         First := First + 1;
+      end if;
+      for I in First .. S'Last loop
+         if S (I) in '0' .. '9' then
+            if Separator then Fraction := Fraction + 1;
+            else Whole := Whole + 1;
+            end if;
+         elsif S (I) in '.' | ',' and then not Separator and then Whole > 0 then
+            Separator := True;
+            S (I) := '.';
+         else
+            raise Constraint_Error with "Invalid amount";
+         end if;
+      end loop;
+      if Whole = 0 or else (Separator and then Fraction not in 1 .. 2) then
+         raise Constraint_Error with "Invalid amount precision";
+      end if;
+      return Amount_Type'Value (S);
+   end Parse_Money;
+
+   function Parse_Calendar_Date (Value : String) return Time_Type is
+      S : constant String := Ada.Strings.Fixed.Trim (Value, Both);
+   begin
+      if S = "" then return No_Time; end if;
+      if S'Length /= 10 then raise Constraint_Error with "Invalid calendar date"; end if;
+      return Parse_Date (S);
+   end Parse_Calendar_Date;
 end GUI.Utils;

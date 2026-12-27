@@ -19,6 +19,7 @@ with IMO.Unit_Meters; use IMO.Unit_Meters;
 with IMO.Unit_Meter_Readings; use IMO.Unit_Meter_Readings;
 
 with IMO.Invoices;
+with IMO.Tenants;
 
 procedure Test_SQLite is
    package C renames Interfaces.C;
@@ -129,6 +130,36 @@ begin
       Path : constant String := Ada.Command_Line.Argument (1);
    begin
       if Ada.Command_Line.Argument_Count = 2 and then
+        Ada.Command_Line.Argument (2) = "migrate_v2"
+      then
+         Check (not Ada.Directories.Exists (Path), "Version 2 fixture must be new");
+         Raw_Execute (Path, Read_File ("migration/sqlite/001_initial.sql"));
+         Raw_Execute (Path, Read_File ("tests/sqlite/fixtures/v1_data.sql"));
+         Raw_Execute (Path, Read_File ("migration/sqlite/002_add_invoices.sql"));
+         Raw_Execute (Path, "INSERT INTO invoices VALUES (43,2,'Legacy invoice'," &
+                      "'2026-01-01 00:00:00|0.0|0','1901-01-01 00:00:00|0.0|0'," &
+                      "'Legacy supplier',12345,'Legacy info');" &
+                      "UPDATE imo_identity SET last_id=43; PRAGMA user_version=2");
+         IMO.Application.SQLite.Initialize (Path);
+         Check_Lists (1);
+         Invoice.Open (43);
+         Check (Invoice.Get_Number = "Legacy invoice" and Invoice.Get_Amount = 123.45,
+                "Version 2 migration lost invoice");
+         declare
+            Tenant : IMO.Tenants.Tenant_Type;
+            Tenants : IMO.Tenants.Tenant_List_Type;
+         begin
+            Tenants.Load;
+            Check (Tenants.Is_Empty, "New tenant table is not empty");
+            Tenant.Create;
+            Tenant.Set_Last_Name ("First tenant");
+            Tenant.Save;
+            Check (Tenant.Get_Id = 44, "Migration reset identity sequence");
+         end;
+         IMO.Application.Shutdown;
+         Put_Line ("PASS: test_sqlite version 2 migration");
+         return;
+      elsif Ada.Command_Line.Argument_Count = 2 and then
         Ada.Command_Line.Argument (2) = "migrate"
       then
          Check (not Ada.Directories.Exists (Path), "Migration fixture must be new");

@@ -37,7 +37,7 @@ IMO is the application, not its GUI or database. The default configuration uses 
 ### Backend organization
 
 - `IMO.Backend` — typed abstract interface, with independent initialization and shutdown hooks.
-- `IMO.Backend.Memory` — nine typed vectors and one shared identity sequence.
+- `IMO.Backend.Memory` — fifteen typed vectors and one shared identity sequence.
 - `IMO.Backend.Memory_Storage` — private Ada generic implementing shared Find, Save, Get and Delete behavior using the existing Model vector packages. One instance per entity; no Model or Public API changes.
 
 - `IMO.Backend.SQL` — optional persistent backend implementing the same typed operations.
@@ -65,8 +65,13 @@ Property (Liegenschaft / Verwaltungsobjekt)
     ├── Building_Meter
     │   └── Building_Meter_Reading
     └── Unit (Nutzungseinheit)
-        └── Unit_Meter
-            └── Unit_Meter_Reading
+        ├── Unit_Meter
+        │   └── Unit_Meter_Reading
+        └── Lease ── Tenant (Mieter)
+            ├── Rent
+            ├── Payment
+            ├── Deposit
+            └── Billing
 
 Metertype ── referenced by both meter entities
 ```
@@ -195,19 +200,81 @@ and cost allocation remain future features.
 The desktop page is **Finanzen → Rechnungen** in both navigation menus.
 See `examples/invoice.adb` and `tests/test_invoices.adb`.
 
+## Rental management and financial records
+
+Six additional packages follow the same Object and List API:
+
+| Package | Entity | German GUI |
+| --- | --- | --- |
+| IMO.Tenants | Tenant | Mieter |
+| IMO.Leases | Lease | Mietverträge |
+| IMO.Rents | Rent | Mietforderungen |
+| IMO.Payments | Payment | Zahlungen |
+| IMO.Deposits | Deposit | Kautionen |
+| IMO.Billing | Billing | Nebenkostenabrechnungen |
+
+Tenant is independent; Lease connects a saved Unit and a saved Tenant. The
+current model represents one tenant per lease and an exclusively rented unit.
+Start and end dates are inclusive calendar dates at midnight UTC;
+`No_Time` means an open-ended lease. Overlapping leases are rejected.
+Ending a lease and creating a successor preserves its history.
+
+```ada
+Tenant.Create;
+Tenant.Set_Last_Name ("Muster");
+Tenant.Save;
+Lease.Create (Unit, Tenant);
+Lease.Set_Start_Date (Start_Date);
+Lease.Set_Base_Rent (850.00);
+Lease.Set_Service_Charges (200.00);
+Lease.Save;
+
+Rent.Create (Lease);
+Rent.Set_Month (Month_Start);
+Rent.Save;
+Payment.Create (Lease);
+Payment.Set_Date (Payment_Date);
+Payment.Set_Amount (1000.00);
+Payment.Save;
+```
+
+A rent draft copies the **saved** contract rates, which can be adjusted before
+saving the monthly receivable. It uses the first day of a month and at most
+one rent per lease/month. Later contract changes do not rewrite stored rents.
+Partial-month amounts are entered explicitly. Payments are positive receipts
+against a lease, not against a selected month. The lease exposes
+`Get_Rent_Total`, `Get_Payment_Total`, `Get_Balance` (rent minus payments;
+negative means credit) and `Get_Deposit_Balance`. These totals are also shown
+when a lease is selected in the GUI.
+
+Deposits are separate movement records (positive deposits, negative refunds);
+an update or deletion must not leave the aggregate deposit balance negative.
+Billing records store an explicit period within the lease, allocated costs
+and actual prepayments entered by the operator. The calculated balance is
+costs minus prepayments. Separate billing periods cannot overlap. Billing
+does not automatically allocate invoices or meter readings, calculate
+statutory cost allocations, generate monthly rents on a schedule, allocate
+payments to individual receivables, or post to an accounting ledger. These
+are deliberate future extensions. The records are editable, not immutable
+posted accounting entries.
+
+Run `./bin/rental` after building for a small example. See
+`tests/test_rental.adb`, `tests/rental_test_data.adb` and
+`tests/sqlite/test_rental_sqlite.adb`.
+
 ## Planned capabilities
 
 - Properties, buildings and usage units (initial implementation)
-- Tenants and rental agreements
-- Rent and payments
+- Tenants and rental agreements (implemented)
+- Monthly rent receivables, payments and deposit movements (implemented)
 - Incoming invoices (implemented); costs (planned)
 - Meters and readings (implemented); consumption calculation (planned)
-- Operating-cost and heating-cost statements
+- Manually recorded billing results (implemented); automatic allocation and statements (planned)
 - Optional SQLite persistent backend and native desktop frontend (available with Memory or SQLite)
 
 ## Project status
 
-Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. The five metering entities and incoming invoices extend this hierarchy using the same API and Memory backend. An optional NAT desktop frontend provides CRUD for the nine entities. Web and CLI entry points remain stubs. Optional SQLite persistence is implemented for all nine entities and can be selected independently of the desktop rendering backend; MySQL, an HTTP server, CLI commands, a public transaction API, consumption calculation and further business modules remain future work.
+Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. The five metering entities, incoming invoices and six rental/financial entities extend this hierarchy using the same API and Memory backend. An optional NAT desktop frontend provides CRUD for the fifteen entities. Web and CLI entry points remain stubs. Optional SQLite persistence is implemented for all fifteen entities and can be selected independently of the desktop rendering backend; MySQL, an HTTP server, CLI commands, a public transaction API, consumption calculation and further business modules remain future work.
 
 ### Build and run
 
@@ -220,6 +287,7 @@ Requires GNAT and GPRbuild:
 ./bin/unit
 ./bin/meter
 ./bin/invoice
+./bin/rental
 ```
 
 Run all tests with assertions enabled and disabled:
@@ -266,19 +334,18 @@ IMO.Application.Shutdown;
 ```
 
 All successful saves and deletes are committed before returning. Shutdown
-closes the connection without erasing any data. The version-2 schema and version-1 migration are
+closes the connection without erasing any data. The version-8 schema and migrations from versions 1–7 are
 embedded; an unrelated nonempty SQLite database or unsupported format is
 rejected rather than overwritten. The shared ID sequence is persisted and
 updated atomically with inserts. Area, reading and monetary values use scaled integers;
 calendar times retain their UTC date, time, fractional seconds and leap-second
 flag. Foreign keys supplement the same Core rules. The optional test runner
-uses temporary databases, exercises all nine mappings and rollback,
-migrates a populated version-1 file, and reopens a database in a separate
+uses temporary databases, exercises all fifteen mappings and rollback,
+migrates populated version-1 and version-2 files, and reopens a database in a separate
 process, in both assertion modes.
 
 **Existing database:** back up the file with all applications closed before
-opening it with the updated executable. The migration adds the invoice table
-and index without rewriting existing data or identities. See [migration/README.md](migration/README.md).
+opening it with the updated executable. The migrations add the missing tables and indexes without rewriting existing data or identities. See [migration/README.md](migration/README.md).
 
 One owning Ada task and one active context per process remain supported.
 Concurrent application writers and public multi-entity transactions are not
@@ -289,7 +356,7 @@ require separate driver-specific work. The developer verified the native SQLite 
 
 The desktop frontend in `src/frontend/gui` uses only the public NAT and IMO APIs.
 The pure `GUI` package is a namespace. `GUI.Main` exposes only `Run` and owns the window and navigation; child packages `Style`,
-`Overview`, `Properties`, `Buildings`, `Units` and the five metering pages and `Invoices` implement the common style
+`Overview`, `Properties`, `Buildings`, `Units` and the five metering pages, `Invoices`, `Tenants`, `Leases`, `Rents`, `Payments`, `Deposits` and `Billing` implement the common style
 and individual pages. `GUI_Main` (Memory) and `GUI_SQLite_Main` (SQLite) initialize and shut down IMO around the same `GUI.Main.Run (Storage_Status)` call. The shell receives only the status text and has no storage selection or lifecycle logic. Each page owns its own list snapshots and editor state.
 `GUI.Utils` contains shared presentation types and general string conversions,
 and `GUI.Dialogs` confirmation dialogs bound to the shell's window. The
@@ -443,7 +510,7 @@ The mock backend can be used to compile without native GUI libraries:
 ```
 
 A separate mock-backend smoke test exercises the field/selector components,
-identity mapping, and rebuilding and refreshing the overview and all nine populated entity pages.
+identity mapping, and rebuilding and refreshing the overview and all fifteen populated entity pages.
 It does not run the native desktop event loop.
 
 ```sh

@@ -37,6 +37,11 @@ package body IMO.Core.Units is
             raise Data_Error with "Unit still contains meters";
          end if;
       end loop;
+      for Lease of Driver.all.Get_Lease_List loop
+         if Lease.Unit_Id = Id then
+            raise Data_Error with "Unit still has leases";
+         end if;
+      end loop;
       Driver.all.Delete_Unit (Id);
    end Delete_Unit;
 

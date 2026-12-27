@@ -77,6 +77,74 @@ package body IMO.Backend.SQL.SQLite_Schema is
      " info TEXT NOT NULL);" &
      "CREATE INDEX invoices_building ON invoices(building_id);";
 
+   Tenant_SQL : constant String :=
+     "CREATE TABLE tenants (" &
+     " id INTEGER PRIMARY KEY CHECK(id > 0)," &
+     " salutation TEXT NOT NULL," &
+     " first_name TEXT NOT NULL," &
+     " last_name TEXT NOT NULL," &
+     " email TEXT NOT NULL," &
+     " phone TEXT NOT NULL," &
+     " account_name TEXT NOT NULL," &
+     " iban TEXT NOT NULL," &
+     " bic TEXT NOT NULL," &
+     " info TEXT NOT NULL);";
+
+   Lease_SQL : constant String :=
+     "CREATE TABLE leases (" &
+     " id INTEGER PRIMARY KEY CHECK(id > 0)," &
+     " unit_id INTEGER NOT NULL REFERENCES units(id) ON DELETE RESTRICT," &
+     " tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE RESTRICT," &
+     " start_date TEXT NOT NULL," &
+     " end_date TEXT NOT NULL," &
+     " base_rent_centi INTEGER NOT NULL CHECK(typeof(base_rent_centi) = 'integer' AND base_rent_centi >= 0)," &
+     " service_charges_centi INTEGER NOT NULL CHECK(typeof(service_charges_centi) = 'integer' AND service_charges_centi >= 0)," &
+     " deposit_centi INTEGER NOT NULL CHECK(typeof(deposit_centi) = 'integer' AND deposit_centi >= 0)," &
+     " info TEXT NOT NULL);" &
+     "CREATE INDEX leases_unit ON leases(unit_id);" &
+     "CREATE INDEX leases_tenant ON leases(tenant_id);";
+
+   Rent_SQL : constant String :=
+     "CREATE TABLE rents (" &
+     " id INTEGER PRIMARY KEY CHECK(id > 0)," &
+     " lease_id INTEGER NOT NULL REFERENCES leases(id) ON DELETE RESTRICT," &
+     " rent_month TEXT NOT NULL," &
+     " base_rent_centi INTEGER NOT NULL CHECK(typeof(base_rent_centi) = 'integer' AND base_rent_centi >= 0)," &
+     " service_charges_centi INTEGER NOT NULL CHECK(typeof(service_charges_centi) = 'integer' AND service_charges_centi >= 0)," &
+     " info TEXT NOT NULL," &
+     " UNIQUE(lease_id, rent_month));" &
+     "CREATE INDEX rents_lease ON rents(lease_id);";
+
+   Payment_SQL : constant String :=
+     "CREATE TABLE payments (" &
+     " id INTEGER PRIMARY KEY CHECK(id > 0)," &
+     " lease_id INTEGER NOT NULL REFERENCES leases(id) ON DELETE RESTRICT," &
+     " entry_date TEXT NOT NULL," &
+     " amount_centi INTEGER NOT NULL CHECK(typeof(amount_centi) = 'integer' AND amount_centi > 0)," &
+     " payment_reference TEXT NOT NULL," &
+     " info TEXT NOT NULL);" &
+     "CREATE INDEX payments_lease ON payments(lease_id);";
+
+   Deposit_SQL : constant String :=
+     "CREATE TABLE deposits (" &
+     " id INTEGER PRIMARY KEY CHECK(id > 0)," &
+     " lease_id INTEGER NOT NULL REFERENCES leases(id) ON DELETE RESTRICT," &
+     " entry_date TEXT NOT NULL," &
+     " amount_centi INTEGER NOT NULL CHECK(typeof(amount_centi) = 'integer' AND amount_centi <> 0)," &
+     " info TEXT NOT NULL);" &
+     "CREATE INDEX deposits_lease ON deposits(lease_id);";
+
+   Billing_SQL : constant String :=
+     "CREATE TABLE billing (" &
+     " id INTEGER PRIMARY KEY CHECK(id > 0)," &
+     " lease_id INTEGER NOT NULL REFERENCES leases(id) ON DELETE RESTRICT," &
+     " start_date TEXT NOT NULL," &
+     " end_date TEXT NOT NULL," &
+     " costs_centi INTEGER NOT NULL CHECK(typeof(costs_centi) = 'integer' AND costs_centi >= 0)," &
+     " prepayments_centi INTEGER NOT NULL CHECK(typeof(prepayments_centi) = 'integer' AND prepayments_centi >= 0)," &
+     " info TEXT NOT NULL);" &
+     "CREATE INDEX billing_lease ON billing(lease_id);";
+
    function Read_Number (DB : in out Connection_Type'Class; Command : String) return Long_Long_Integer is
       Result : Long_Long_Integer;
    begin
@@ -109,11 +177,29 @@ package body IMO.Backend.SQL.SQLite_Schema is
             DB.Execute (Schema_SQL);
             DB.Execute ("PRAGMA application_id = 1229803313");
             Version := 1;
-         elsif File_Id /= Application_Id or else Version not in 1 .. 2 then
+         elsif File_Id /= Application_Id or else Version not in 1 .. 8 then
             raise Data_Error with "Unsupported IMO SQLite database format";
          end if;
          if Version = 1 then
             DB.Execute (Invoice_SQL);
+         end if;
+         if Version < 3 then
+            DB.Execute (Tenant_SQL);
+         end if;
+         if Version < 4 then
+            DB.Execute (Lease_SQL);
+         end if;
+         if Version < 5 then
+            DB.Execute (Rent_SQL);
+         end if;
+         if Version < 6 then
+            DB.Execute (Payment_SQL);
+         end if;
+         if Version < 7 then
+            DB.Execute (Deposit_SQL);
+         end if;
+         if Version < 8 then
+            DB.Execute (Billing_SQL);
          end if;
          if Read_Number (DB, "SELECT last_id FROM imo_identity WHERE singleton = 1") < 0 then
             raise Data_Error with "Invalid IMO identity sequence";
@@ -121,8 +207,8 @@ package body IMO.Backend.SQL.SQLite_Schema is
          DB.Prepare ("PRAGMA foreign_key_check");
          if DB.Step /= Done then raise Data_Error with "IMO SQLite relationship integrity check failed"; end if;
          DB.Release;
-         if Version = 1 then
-            DB.Execute ("PRAGMA user_version = 2");
+         if Version < 8 then
+            DB.Execute ("PRAGMA user_version = 8");
          end if;
          DB.Commit_Write;
       exception

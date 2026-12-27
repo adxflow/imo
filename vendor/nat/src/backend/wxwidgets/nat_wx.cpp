@@ -8,6 +8,7 @@
 #include <wx/filedlg.h>
 #include <wx/dirdlg.h>
 #include <wx/msgdlg.h>
+#include <algorithm>
 #include <vector>
 #include <map>
 #include <string>
@@ -125,6 +126,38 @@ struct Modal_Scope {
     Modal_Scope(const Modal_Scope&) = delete;
     Modal_Scope& operator=(const Modal_Scope&) = delete;
 };
+// On wxGTK the native best-size cache can still describe the previous text
+// or font. Measure the actual label using its current font before sizing it.
+void update_text_minimum(wxWindow* w) {
+    w->InvalidateBestSize();
+    auto label = dynamic_cast<wxStaticText*>(w);
+    if (!label && !dynamic_cast<wxButton*>(w)) return;
+
+    w->SetMinSize(wxDefaultSize);
+    w->InvalidateBestSize();
+    wxSize minimum = w->GetBestSize();
+    if (label) {
+        const wxString text = label->GetLabelText();
+        const wxFont font = label->GetFont();
+        int width = 0, height = 0;
+        size_t start = 0;
+        do {
+            const size_t end = text.find('\n', start);
+            const wxString line = text.Mid(start, end == wxString::npos
+                ? wxString::npos : end - start);
+            int line_width = 0, line_height = 0;
+            label->GetTextExtent(line, &line_width, &line_height, nullptr, nullptr, &font);
+            width = std::max(width, line_width);
+            height += std::max(line_height, label->GetCharHeight());
+            if (end == wxString::npos) break;
+            start = end + 1;
+        } while (true);
+        minimum.x = std::max(minimum.x, width);
+        minimum.y = std::max(minimum.y, height);
+    }
+    w->SetMinSize(minimum);
+}
+
 void stop_if_hidden() {
     if (!running) return;
     for (const auto& pair : nodes)
@@ -254,9 +287,11 @@ extern "C" int nat_wx_create(int kind_id, int parent, const char* text,
                 post_event(event, click);
             });
         } else if (kind == Kind_Label && container) {
-            auto control = new wxStaticText(p->second.window, wxID_ANY, wxEmptyString);
+            wxString literal = label;
+            literal.Replace("&", "&&");
+            auto control = new wxStaticText(p->second.window, wxID_ANY, literal);
             w.reset(control);
-            control->SetLabelText(label);
+            update_text_minimum(control);
         } else if (kind == Kind_Text_Entry && container) {
             auto entry = new wxTextCtrl(p->second.window, wxID_ANY, label);
             w.reset(entry);
@@ -607,17 +642,16 @@ bool valid_rgb(int red, int green, int blue) {
     return red >= 0 && red <= 255 && green >= 0 && green <= 255 && blue >= 0 && blue <= 255;
 }
 void refresh_font(wxWindow* w) {
-    w->InvalidateBestSize();
-    // Native controls can retain the minimum size of their original font.
-    if (dynamic_cast<wxStaticText*>(w) || dynamic_cast<wxButton*>(w)) {
-        w->SetMinSize(wxDefaultSize);
-        w->InvalidateBestSize();
-        w->SetMinSize(w->GetBestSize());
-    }
+    update_text_minimum(w);
+    // Invalidate all ancestors before laying out from the outside in.
+    // Otherwise an inner sizer can be laid out using its old allocation.
+    std::vector<wxWindow*> parents;
     for (auto parent = w->GetParent(); parent; parent = parent->GetParent()) {
         parent->InvalidateBestSize();
-        // Do not lay out not-yet-shown notebook pages at zero size.
-        if (parent->IsShownOnScreen()) parent->Layout();
+        parents.push_back(parent);
+    }
+    for (auto parent = parents.rbegin(); parent != parents.rend(); ++parent) {
+        if ((*parent)->IsShownOnScreen()) (*parent)->Layout();
     }
     w->Refresh();
 }

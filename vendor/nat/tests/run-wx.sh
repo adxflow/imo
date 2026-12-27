@@ -1,6 +1,13 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+# Check real native label allocation as well as Ada text round-trips.
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf "$tmp_dir"' EXIT HUP INT TERM
+"${CXX:-c++}" -std=c++11 $(wx-config --cxxflags) -Isrc/backend/wxwidgets \
+    tests/wx/label_layout.cpp src/backend/wxwidgets/nat_wx.cpp \
+    $(wx-config --libs) -o "$tmp_dir/label_layout"
+timeout 30s "$tmp_dir/label_layout"
 for mode in enabled disabled; do
     ./build-wx.sh -XNAT_ASSERTIONS="$mode"
     ./bin/test_conformance

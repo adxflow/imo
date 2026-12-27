@@ -20,6 +20,7 @@ project GUI extends "../../../imo.gpr" is
    end case;
 
    package Builder is
+      for Switches ("Ada") use ("-j0");
       case Storage is
          when "memory" =>
             case Backend is

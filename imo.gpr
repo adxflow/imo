@@ -14,6 +14,10 @@ project IMO is
                  "test_validation.adb", "test_list_api.adb", "test_relationships.adb", "test_meters.adb",
                  "test_memory_backend.adb", "test_invoices.adb", "test_rental.adb");
 
+   package Builder is
+      for Switches ("Ada") use ("-j0");
+   end Builder;
+
    package Compiler is
       case Assertions is
          when "enabled" =>

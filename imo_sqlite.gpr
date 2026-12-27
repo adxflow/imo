@@ -5,6 +5,10 @@ project IMO_SQLite extends "imo.gpr" is
    for Exec_Dir use "bin";
    for Main use ("sqlite_example.adb", "test_sqlite.adb", "test_rental_sqlite.adb");
 
+   package Builder is
+      for Switches ("Ada") use ("-j0");
+   end Builder;
+
    package Linker is
       for Default_Switches ("Ada") use ("-lsqlite3");
    end Linker;

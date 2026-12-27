@@ -93,7 +93,7 @@ package body GUI.Main is
          end case;
       end Refresh_Page;
 
-      procedure Navigate (Kind : Page_Kind) is
+      procedure Change_Page (Kind : Page_Kind) is
       begin
          if Page.Is_Alive then
             if Current_Page = Kind then
@@ -101,15 +101,13 @@ package body GUI.Main is
                return;
             end if;
             Page.Destroy;
+            Navigation (Current_Page).Set_Background (Sidebar_BG);
+            Navigation (Current_Page).Set_Font_Weight (NAT.Styles.Normal);
          end if;
 
          Current_Page := Kind;
-         for Target in Page_Kind loop
-            Navigation (Target).Set_Background
-              (if Target = Kind then Selected_BG else Sidebar_BG);
-            Navigation (Target).Set_Font_Weight
-              (if Target = Kind then NAT.Styles.Bold else NAT.Styles.Normal);
-         end loop;
+         Navigation (Kind).Set_Background (Selected_BG);
+         Navigation (Kind).Set_Font_Weight (NAT.Styles.Bold);
 
          Page.Create (Body_Panel);
          Page.Set_Layout (NAT.Layout.Vertical, Padding => 24, Spacing => 12);
@@ -138,6 +136,24 @@ package body GUI.Main is
             when Unit_Meter_Reading_Page => GUI.Unit_Meter_Readings.Build (Page);
          end case;
          Body_Panel.Show;
+      end Change_Page;
+
+      procedure Navigate (Kind : Page_Kind) is
+      begin
+         -- The initial page is constructed before the window is shown.
+         if not Page.Is_Alive then
+            Change_Page (Kind);
+            return;
+         end if;
+         Window.Begin_Update;
+         begin
+            Change_Page (Kind);
+         exception
+            when others =>
+               Window.End_Update;
+               raise;
+         end;
+         Window.End_Update;
       end Navigate;
 
       procedure Add_Navigation (Kind : Page_Kind) is

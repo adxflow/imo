@@ -33,6 +33,10 @@ package body NAT.Backend.Selected is
      with Import, Convention => C, External_Name => "nat_wx_show";
    function Native_Run (Handle : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_run";
+   function Native_Begin_Update (Handle : C.int) return C.int
+     with Import, Convention => C, External_Name => "nat_wx_begin_update";
+   function Native_End_Update (Handle : C.int) return C.int
+     with Import, Convention => C, External_Name => "nat_wx_end_update";
 
    function Native_Layout (Handle, Mode, Padding, Spacing, Columns : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_layout";
@@ -149,6 +153,8 @@ package body NAT.Backend.Selected is
    overriding procedure Destroy (Driver : in out Wx_Driver; Handle : Handle_Type);
    overriding procedure Show (Driver : in out Wx_Driver; Handle : Handle_Type);
    overriding procedure Run (Driver : in out Wx_Driver; Handle : Handle_Type);
+   overriding procedure Begin_Update (Driver : in out Wx_Driver; Handle : Handle_Type);
+   overriding procedure End_Update (Driver : in out Wx_Driver; Handle : Handle_Type);
 
    -- Stable codes shared with Widget_Kind in nat_wx.cpp.
    function Native_Kind (Kind : Kind_Type) return C.int is
@@ -220,6 +226,22 @@ package body NAT.Backend.Selected is
       end if;
       if Status = 0 then raise GUI_Error with "wxWidgets run failed"; end if;
    end Run;
+
+   overriding procedure Begin_Update (Driver : in out Wx_Driver; Handle : Handle_Type) is
+      pragma Unreferenced (Driver);
+   begin
+      if Native_Begin_Update (C.int (Handle)) = 0 then
+         raise GUI_Error with "wxWidgets begin update failed";
+      end if;
+   end Begin_Update;
+
+   overriding procedure End_Update (Driver : in out Wx_Driver; Handle : Handle_Type) is
+      pragma Unreferenced (Driver);
+   begin
+      if Native_End_Update (C.int (Handle)) = 0 then
+         raise GUI_Error with "wxWidgets end update failed";
+      end if;
+   end End_Update;
 
    overriding procedure Set_Layout (Driver : in out Wx_Driver; Handle : Handle_Type;
       Mode : Layout.Layout_Type; Padding, Spacing, Columns : Natural) is

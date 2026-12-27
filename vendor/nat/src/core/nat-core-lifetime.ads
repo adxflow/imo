@@ -16,6 +16,8 @@ package NAT.Core.Lifetime is
    function Is_Alive (Item : System.Address) return Boolean;
    procedure Show (Item : System.Address);
    procedure Run (Item : System.Address);
+   procedure Begin_Update (Item : System.Address);
+   procedure End_Update (Item : System.Address);
    procedure Set_Layout (Item : System.Address; Mode : Layout.Layout_Type;
       Padding, Spacing, Columns : Natural);
    procedure Set_Background (Item : System.Address; Color : Styles.Color_Type);

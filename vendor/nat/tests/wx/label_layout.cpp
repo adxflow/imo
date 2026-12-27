@@ -46,6 +46,9 @@ void check_fits(wxStaticText* label) {
 int main() {
     const int app = create(0, 0);
     const int frame = create(1, app, "NAT label layout", 720, 400);
+    const int menu_bar = create(9, frame);
+    const int menu = create(10, menu_bar, "Navigation");
+    const int menu_item = create(11, menu, "Overview");
     const int header = create(2, frame);
     require(nat_wx_layout(header, 1, 8, 8, 1), "horizontal layout");
     const int brand = create(4, header, "Header");
@@ -114,7 +117,36 @@ int main() {
     require(GTK_IS_LABEL(child) && gtk_label_get_xalign(GTK_LABEL(child)) == 0.0f,
             "navigation alignment lost after selection");
 #endif
-    for (int handle : {value, content, nav, sidebar, body, right, spacer, brand, header, frame, app})
+    // A real page switch keeps the frame, menu and sidebar alive.
+    auto frame_window = dynamic_cast<wxFrame*>(brand_label->GetParent()->GetParent());
+    require(frame_window != nullptr, "find frame");
+    auto native_menu = frame_window->GetMenuBar();
+    require(native_menu != nullptr, "native menu");
+    require(!nat_wx_begin_update(nav), "non-window update accepted");
+    require(nat_wx_begin_update(frame), "begin page update");
+    require(frame_window->IsFrozen(), "frame is not frozen");
+    require(nat_wx_begin_update(frame), "nested begin update");
+    require(nat_wx_destroy(value), "destroy old page value");
+    require(nat_wx_destroy(content), "destroy old page");
+    const int new_content = create(2, body);
+    const int new_value = create(4, new_content, "New page");
+    auto new_label = find_label("New page");
+    require(new_label->IsFrozen(), "new widget is not frozen");
+    require(nat_wx_set_font_size(new_value, 22), "new page font");
+    require(nat_wx_show(body), "layout rebuilt page");
+    require(nat_wx_end_update(frame), "nested end update");
+    require(frame_window->IsFrozen(), "nested batch thawed too early");
+    require(nat_wx_end_update(frame), "end page update");
+    require(!frame_window->IsFrozen() && !new_label->IsFrozen(), "widgets remain frozen");
+    require(frame_window->GetMenuBar() == native_menu, "menu was recreated");
+    require(nat_wx_end_update(frame), "unmatched end is harmless");
+    wxTheApp->Yield(true);
+    check_fits(new_label);
+
+    // Destroying a still-frozen frame must release its lock before native destruction.
+    require(nat_wx_begin_update(frame), "begin final update");
+    for (int handle : {new_value, new_content, nav, sidebar, body, right, spacer,
+                       brand, header, menu_item, menu, menu_bar, frame, app})
         require(nat_wx_destroy(handle), "destroy");
     std::cout << "wx presentation test passed\n";
 }

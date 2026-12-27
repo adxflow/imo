@@ -26,6 +26,10 @@ private package NAT.Backend is
    procedure Show (Driver : in out Driver_Type; Handle : Handle_Type) is abstract;
    procedure Run (Driver : in out Driver_Type; Handle : Handle_Type) is abstract;
 
+   -- Optional redraw batching for a window; non-rendering/other drivers may ignore it.
+   procedure Begin_Update (Driver : in out Driver_Type; Handle : Handle_Type) is null;
+   procedure End_Update (Driver : in out Driver_Type; Handle : Handle_Type) is null;
+
    -- Layout
    procedure Set_Layout (Driver : in out Driver_Type; Handle : Handle_Type;
       Mode : Layout.Layout_Type; Padding, Spacing, Columns : Natural) is abstract;

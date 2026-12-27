@@ -262,3 +262,16 @@ User log nat_tests(1).log confirms the initial architecture review at c88a1fd co
 After the architecture review, the user explicitly chose to retain the simple Lifetime architecture. The proposed native-handle parent links, retired-subtree cleanup and abandoned-session recovery were reverted. The original shared Finalize/Destroy path and stable Ada-address ownership registry are restored. Backend finalization cleanup must succeed; failure at scope exit is a documented unsupported case, not an automatically recoverable session. Explicit Destroy failure remains retryable. Keep the missing Application.Create and Dialog.Create postconditions, close-as-hide/cancel documentation, and current package list. Unexpected external native destruction invalidation remains open. No new public operations or backend ABI changes.
 
 The original mock fault tests for explicit destruction failure/retry and existing regressions are retained. Shared conformance covers tab creation and selection, invalid index, scope exit and recursive cleanup. User log nat_tests(2).log confirms all three scripts passed in both assertion modes after e95ed25, including Tab lifetime tests passed in all six configurations. No compiler warnings, errors or GTK criticals were reported. Physical native event tests remain outstanding.
+
+## Local IMO snapshot — redraw batching
+
+The bundled snapshot supports `Window.Begin_Update` / `Window.End_Update`
+as a synchronous visual batching hint. Only the wxWidgets implementation
+suppresses redraws (`wxWindowUpdateLocker`); GTK and mock retain their
+defaults. Preserve balanced and nested batches, live-window validation,
+and release all lockers before destroying the native window. Do not wrap
+arbitrary event callbacks or modal loops in implicit redraw locks. The Ada
+style test and native wx presentation regression cover the new calls,
+nested updates, page replacement and destruction with a pending lock.
+GNAT/GPRbuild and native development headers are unavailable in the editing
+environment; actual compile and visual checks remain pending.

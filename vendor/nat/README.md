@@ -12,6 +12,17 @@ Public widgets are limited controlled objects. Core lifetime tracks object ident
 
 Run `./tests/run.sh` to test with assertions enabled and disabled. Mock faults are one-shot and internal to the test backend.
 
+## Local IMO redraw batching extension
+
+An already shown `NAT.Windows.Window_Type` offers `Begin_Update` and
+`End_Update` for short synchronous batches of visual changes. Pair calls even
+when an exception occurs; nested batches are supported. The wxWidgets port uses
+its portable `wxWindowUpdateLocker`, and the GTK/mock ports may ignore the
+visual hint. No native handles are exposed. A live window with outstanding
+locks releases them on destruction. Do not keep a batch open across a modal
+dialog or event-loop iteration. This extension belongs to the bundled IMO
+snapshot, not the pinned upstream commit; native verification is pending.
+
 ## Events (experimental)
 Override `NAT.Buttons.On_Click` on a derived button. Mock clicks dispatch synchronously on the owner task. Core-issued event identities are never reused across incarnations or sessions; stale events are ignored even when backend handles are reused. The internal address conversion is valid only for live, normally finalized tagged objects. Handler exceptions propagate in the mock; native adapters contain application callback exceptions at foreign boundaries. Nested dispatch and application destruction during dispatch or Run are rejected.
 

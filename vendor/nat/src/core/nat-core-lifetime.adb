@@ -470,6 +470,16 @@ package body NAT.Core.Lifetime is
       return N.Handle;
    end Require_Handle;
 
+   procedure Begin_Update (Item : System.Address) is
+   begin
+      Backend.Selected.Driver.Begin_Update (Require_Handle (Item, Backend.Window));
+   end Begin_Update;
+
+   procedure End_Update (Item : System.Address) is
+   begin
+      Backend.Selected.Driver.End_Update (Require_Handle (Item, Backend.Window));
+   end End_Update;
+
    procedure Set_Checked (Item : System.Address; Checked : Boolean) is
    begin
       Backend.Selected.Driver.Set_Checked (Require_Handle (Item, Backend.Checkbox), Checked);

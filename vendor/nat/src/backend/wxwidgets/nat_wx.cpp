@@ -8,6 +8,7 @@
 #include <wx/filedlg.h>
 #include <wx/dirdlg.h>
 #include <wx/msgdlg.h>
+#include <wx/wupdlock.h>
 #ifdef NAT_WX_GTK3
 #include <gtk/gtk.h>
 #endif
@@ -50,6 +51,7 @@ struct Node { Widget_Kind kind; wxWindow* window; long long event; nat_click cli
     wxSize minimum;
     bool background_set;
     bool left_aligned;
+    std::vector<std::unique_ptr<wxWindowUpdateLocker>> update_locks;
 };
 std::map<int, Node> nodes;
 int last = 0;
@@ -408,6 +410,8 @@ extern "C" int nat_wx_destroy(int handle) {
             nodes.erase(it);
         } else {
             auto w = it->second.window;
+            // Release outstanding redraw locks before destroying their window.
+            it->second.update_locks.clear();
             if (it->second.kind == Kind_Tab) {
                 auto p = nodes.find(it->second.parent);
                 if (p == nodes.end()) return 0;
@@ -467,6 +471,29 @@ extern "C" int nat_wx_show(int handle) {
         }
         it->second.window->Show();
         it->second.window->Layout();
+        return 1;
+    } catch (...) { return 0; }
+}
+extern "C" int nat_wx_begin_update(int handle) {
+    try {
+        auto it = nodes.find(handle);
+        if (it == nodes.end() || it->second.kind != Kind_Window) return 0;
+        auto& node = it->second;
+        std::unique_ptr<wxWindowUpdateLocker> lock(new wxWindowUpdateLocker(node.window));
+        node.update_locks.push_back(std::move(lock));
+        return 1;
+    } catch (...) { return 0; }
+}
+extern "C" int nat_wx_end_update(int handle) {
+    try {
+        auto it = nodes.find(handle);
+        if (it == nodes.end() || it->second.kind != Kind_Window) return 0;
+        auto& node = it->second;
+        if (node.update_locks.empty()) return 1;
+        // The local locker thaws even if the final layout fails.
+        auto lock = std::move(node.update_locks.back());
+        node.update_locks.pop_back();
+        if (node.update_locks.empty()) node.window->Layout();
         return 1;
     } catch (...) { return 0; }
 }

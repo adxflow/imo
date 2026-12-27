@@ -11,9 +11,9 @@
         <item name="Property" label="Liegenschaften" page="GUI.Properties" icon="▤" description="Verwaltung der Liegenschaften" />
         <item name="Building" label="Gebäude" page="GUI.Buildings" icon="⌂" description="Verwaltung der Gebäude" />
         <item name="Unit" label="Einheiten" page="GUI.Units" icon="▧" description="Verwaltung der Einheiten" />
-        <item name="Tenant" label="Mieter" page="GUI.Tenants" icon="▤" description="Verwaltung der Mieter" />
     </group>
     <group name="Rental" label="Mietverwaltung">
+        <item name="Tenant" label="Mieter" page="GUI.Tenants" icon="▤" description="Verwaltung der Mieter" />
         <item name="Lease" label="Mietverträge" page="GUI.Leases" icon="▤" description="Verwaltung der Mietverträge" />
         <item name="Rent" label="Mietforderungen" page="GUI.Rents" icon="▤" description="Monatliche Soll-Mieten" />
     </group>

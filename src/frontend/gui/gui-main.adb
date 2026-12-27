@@ -109,7 +109,7 @@ package body GUI.Main is
            Describe (Finance_Section, "Rechnungen", "Erfassung und Verwaltung von Rechnungen", "▤",
                      GUI.Invoices.Build'Access, GUI.Invoices.Refresh'Access),
          Tenant_Page =>
-           Describe (Data_Section, "Mieter", "Verwaltung der Mieter", "▤",
+           Describe (Rental_Section, "Mieter", "Verwaltung der Mieter", "▤",
                      GUI.Tenants.Build'Access, GUI.Tenants.Refresh'Access),
          Lease_Page =>
            Describe (Rental_Section, "Mietverträge", "Verwaltung der Mietverträge", "▤",

@@ -279,11 +279,13 @@ console diagnostics. From the repository root in PowerShell:
 .\bin\imo_gui_win32.exe
 ```
 
-This first IMO/Win32 build is not yet verified on Windows. The driver
+The developer confirmed the initial IMO/Win32 build running on Windows.
+The subsequent visual polish awaits a rebuild. The driver
 supports box/grid layout, minimum sizes, basic native font and colour
 styling, table selection, system menus and MessageBoxW confirmations.
-Native theme-drawn controls retain system colours, and CSS and redraw
-batching are optional no-ops. File/custom dialogs and tabs remain
+Explicitly styled buttons honor foreground/background colours, and unstyled
+panels inherit the parent background. Other theme-drawn controls retain
+system colours. CSS and redraw batching are optional no-ops. File/custom dialogs and tabs remain
 unsupported. The default wxWidgets build is unchanged.
 
 For the standalone NAT preview:

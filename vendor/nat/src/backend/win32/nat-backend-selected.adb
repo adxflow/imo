@@ -41,6 +41,15 @@ package body NAT.Backend.Selected is
       Left, Top, Right, Bottom : C.long;
    end record with Convention => C;
 
+   -- DRAWITEMSTRUCT (Win64 C ABI): paint only explicitly styled native buttons.
+   type Draw_Item is record
+      Control_Kind, Control_Id, Item_Id, Action, State : C.unsigned;
+      Target, DC : System.Address;
+      Area : Rect;
+      Data : Word;
+   end record with Convention => C;
+   package Draw_Access is new System.Address_To_Access_Conversions (Draw_Item);
+
    type Native_Point is record
       X, Y : C.long;
    end record with Convention => C;
@@ -159,6 +168,21 @@ package body NAT.Backend.Selected is
      with Import, Convention => C, External_Name => "GetSysColorBrush";
    function Paint_Rect (DC : System.Address; Area : access Rect; Brush : System.Address) return C.int
      with Import, Convention => C, External_Name => "FillRect";
+   function Frame_Rect (DC : System.Address; Area : access Rect; Brush : System.Address) return C.int
+     with Import, Convention => C, External_Name => "FrameRect";
+   function Focus_Rect (DC : System.Address; Area : access Rect) return C.int
+     with Import, Convention => C, External_Name => "DrawFocusRect";
+   function Draw_Text (DC, Text : System.Address; Length : C.int; Area : access Rect;
+                       Format : C.unsigned) return C.int
+     with Import, Convention => C, External_Name => "DrawTextW";
+   function Save_DC (DC : System.Address) return C.int
+     with Import, Convention => C, External_Name => "SaveDC";
+   function Restore_DC (DC : System.Address; Saved : C.int) return C.int
+     with Import, Convention => C, External_Name => "RestoreDC";
+   function Select_GDI_Object (DC, Object : System.Address) return System.Address
+     with Import, Convention => C, External_Name => "SelectObject";
+   function System_Color (Index : C.int) return C.unsigned
+     with Import, Convention => C, External_Name => "GetSysColor";
    function Invalidate (Target, Area : System.Address; Erase : C.int) return C.int
      with Import, Convention => C, External_Name => "InvalidateRect";
    function Text_Color (DC : System.Address; Color : C.unsigned) return C.unsigned
@@ -180,8 +204,6 @@ package body NAT.Backend.Selected is
    function Change_Window_Style (Target : HWND; Index : C.int; Value : C.unsigned) return C.unsigned
      with Import, Convention => C, External_Name => "SetWindowLongW";
 
-   function Stock_Object (Index : C.int) return System.Address
-     with Import, Convention => C, External_Name => "GetStockObject";
    function Send_Message
      (Target : HWND; Message : C.unsigned; W_Param, L_Param : Word) return Word
      with Import, Convention => C, External_Name => "SendMessageW";
@@ -196,6 +218,7 @@ package body NAT.Backend.Selected is
 
    WM_Size    : constant C.unsigned := 16#0005#;
    WM_Erasebkgnd : constant C.unsigned := 16#0014#;
+   WM_Drawitem   : constant C.unsigned := 16#002B#;
    WM_Ctlcoloredit : constant C.unsigned := 16#0133#;
    WM_Ctlcolorstatic : constant C.unsigned := 16#0138#;
    WM_Close   : constant C.unsigned := 16#0010#;
@@ -211,6 +234,18 @@ package body NAT.Backend.Selected is
    ES_Autohscroll   : constant C.unsigned := 16#0080#;
    WS_Vscroll       : constant C.unsigned := 16#0020_0000#;
    BS_Autocheckbox  : constant C.unsigned := 3;
+   BS_Ownerdraw     : constant C.unsigned := 11;
+   BS_Typemask      : constant C.unsigned := 15;
+   ODT_Button       : constant C.unsigned := 4;
+   ODS_Selected     : constant C.unsigned := 16#0001#;
+   ODS_Disabled     : constant C.unsigned := 16#0004#;
+   ODS_Focus        : constant C.unsigned := 16#0010#;
+   ODS_Nofocusrect   : constant C.unsigned := 16#0200#;
+   DT_Center        : constant C.unsigned := 16#0001#;
+   DT_Vcenter       : constant C.unsigned := 16#0004#;
+   DT_Singleline    : constant C.unsigned := 16#0020#;
+   DT_Noprefix      : constant C.unsigned := 16#0800#;
+   DT_Endellipsis   : constant C.unsigned := 16#8000#;
    CBS_Dropdownlist : constant C.unsigned := 3;
    LVS_Report       : constant C.unsigned := 1;
    LVS_Singlesel    : constant C.unsigned := 4;
@@ -219,6 +254,7 @@ package body NAT.Backend.Selected is
    LVS_EX_Doublebuffer  : constant Word := 16#0001_0000#;
    BM_Getcheck : constant C.unsigned := 16#00F0#;
    BM_Setcheck : constant C.unsigned := 16#00F1#;
+   BM_Setstyle : constant C.unsigned := 16#00F4#;
    CB_Addstring : constant C.unsigned := 16#0143#;
    CB_Getcount : constant C.unsigned := 16#0146#;
    CB_Getcursel : constant C.unsigned := 16#0147#;
@@ -279,7 +315,8 @@ package body NAT.Backend.Selected is
       Brush, Font : System.Address := System.Null_Address;
       Background, Foreground : C.unsigned := 0;
       Has_Foreground : Boolean := False;
-      Font_Size : Positive := 9;
+      Owner_Draw, Left_Aligned : Boolean := False;
+      Font_Size : Positive := 10;
       Font_Weight : Styles.Font_Weight_Type := Styles.Normal;
    end record;
    package Node_Vectors is new Ada.Containers.Vectors (Positive, Node);
@@ -318,6 +355,19 @@ package body NAT.Backend.Selected is
       if I = 0 then raise GUI_Error with "Invalid Win32 handle"; end if;
       return Nodes (I);
    end Get_Node;
+
+   -- Resolve the closest painted ancestor without sharing ownership of GDI
+   -- brushes. This makes unstyled containers (including layout spacers)
+   -- inherit the actual parent background.
+   function Background_Index (Index : Natural) return Natural is
+      I : Natural := Index;
+   begin
+      while I /= 0 loop
+         if Nodes (I).Brush /= System.Null_Address then return I; end if;
+         I := Find (Nodes (I).Parent);
+      end loop;
+      return 0;
+   end Background_Index;
 
    function Menu_Window (Handle : Handle_Type) return HWND is
       Current : Node := Get_Node (Handle);
@@ -489,6 +539,62 @@ package body NAT.Backend.Selected is
       end loop;
    end Arrange;
 
+   -- BUTTON still owns hit testing, capture, focus and BN_CLICKED. Only its
+   -- paint request is handled here when the caller supplied custom colours.
+   procedure Paint_Button (Item : Node; Request : Draw_Item) is
+      DC : constant System.Address := Request.DC;
+      Area : aliased Rect := Request.Area;
+      Text_Area : aliased Rect := Request.Area;
+      Brush : constant System.Address :=
+        (if Item.Brush = System.Null_Address then System_Brush (15) else Item.Brush);
+      Pressed : constant Boolean := (Request.State and ODS_Selected) /= 0;
+      Color : constant C.unsigned :=
+        (if (Request.State and ODS_Disabled) /= 0 then System_Color (17)
+         elsif Item.Has_Foreground then Item.Foreground else System_Color (18));
+      Buffer : aliased C.wchar_array (0 .. C.size_t (Text_Length (Item.Native))) :=
+        (others => C.wide_nul);
+      Format : constant C.unsigned := DT_Vcenter or DT_Singleline or DT_Noprefix or DT_Endellipsis
+        or (if Item.Left_Aligned then 0 else DT_Center);
+      Saved : constant C.int := Save_DC (DC);
+      Ignored : C.int;
+      Ignored_Color : C.unsigned;
+      Ignored_Object : System.Address;
+      pragma Unreferenced (Ignored, Ignored_Color, Ignored_Object);
+   begin
+      if Saved = 0 then return; end if;
+      Ignored := Paint_Rect (DC, Area'Access, Brush);
+      if Item.Brush = System.Null_Address or else Pressed then
+         Ignored := Frame_Rect (DC, Area'Access, System_Brush (16));
+      end if;
+      if Item.Font /= System.Null_Address then
+         Ignored_Object := Select_GDI_Object (DC, Item.Font);
+      end if;
+      Ignored_Color := Text_Color (DC, Color);
+      Ignored := Background_Mode (DC, 1); -- TRANSPARENT
+      Ignored := Read_Window_Text (Item.Native, Buffer'Address, C.int (Buffer'Length));
+      Text_Area.Left := Text_Area.Left + (if Item.Left_Aligned then 12 else 4);
+      Text_Area.Right := C.long'Max (Text_Area.Left, Text_Area.Right - 4);
+      if Pressed then
+         Text_Area.Left := Text_Area.Left + 1;
+         Text_Area.Top := Text_Area.Top + 1;
+      end if;
+      Ignored := Draw_Text (DC, Buffer'Address, -1, Text_Area'Access, Format);
+      if (Request.State and ODS_Focus) /= 0 and then (Request.State and ODS_Nofocusrect) = 0
+        and then Area.Right - Area.Left > 6 and then Area.Bottom - Area.Top > 6
+      then
+         Area.Left := Area.Left + 3;
+         Area.Top := Area.Top + 3;
+         Area.Right := Area.Right - 3;
+         Area.Bottom := Area.Bottom - 3;
+         Ignored := Focus_Rect (DC, Area'Access);
+      end if;
+      Ignored := Restore_DC (DC, Saved);
+   exception
+      when others =>
+         if Saved /= 0 then Ignored := Restore_DC (DC, Saved); end if;
+         raise;
+   end Paint_Button;
+
    function Window_Proc
      (Target : HWND; Message : C.unsigned; W_Param, L_Param : Word)
       return Word with Convention => C;
@@ -508,8 +614,8 @@ package body NAT.Backend.Selected is
                Arrange (Nodes (I).Handle);
             end if;
          when WM_Erasebkgnd =>
-            I := Find_Native (Target);
-            if I /= 0 and then Nodes (I).Brush /= System.Null_Address then
+            I := Background_Index (Find_Native (Target));
+            if I /= 0 then
                declare
                   Area : aliased Rect;
                begin
@@ -520,12 +626,26 @@ package body NAT.Backend.Selected is
                   end if;
                end;
             end if;
+         when WM_Drawitem =>
+            if L_Param /= 0 then
+               declare
+                  Request : constant Draw_Item := Draw_Access.To_Pointer (SSE.To_Address (L_Param)).all;
+               begin
+                  if Request.Control_Kind = ODT_Button then
+                     I := Find_Native (Request.Target);
+                     if I /= 0 and then Nodes (I).Kind = Button and then Nodes (I).Owner_Draw then
+                        Paint_Button (Nodes (I), Request);
+                        return 1;
+                     end if;
+                  end if;
+               end;
+            end if;
          when WM_Ctlcolorstatic | WM_Ctlcoloredit =>
             I := Find_Native (SSE.To_Address (L_Param));
             if I /= 0 then
                declare
                   Child : constant Node := Nodes (I);
-                  Parent_Index : constant Natural := Find_Native (Target);
+                  Parent_Index : constant Natural := Background_Index (Find_Native (Target));
                   DC : constant System.Address := SSE.To_Address (W_Param);
                   Brush : System.Address := Child.Brush;
                   Color : C.unsigned := Child.Background;
@@ -758,6 +878,31 @@ package body NAT.Backend.Selected is
       Redraw_Menu (Item.Parent);
    end Destroy_Menu_Node;
 
+   function New_Font (Size : Positive; Weight : Styles.Font_Weight_Type) return System.Address is
+      Face : aliased constant C.wchar_array := C.To_C (Wide_String'("Segoe UI"));
+      Font : constant System.Address :=
+        Create_Font (-C.int ((Size * 4 + 2) / 3), 0, 0, 0,
+                     (if Weight = Styles.Bold then 700 else 400),
+                     0, 0, 0, 1, 0, 0, 0, 0, Face'Address);
+   begin
+      if Font = System.Null_Address then raise GUI_Error with "CreateFontW failed"; end if;
+      return Font;
+   end New_Font;
+
+   procedure Set_Control_Font (Target : HWND; Kind : Kind_Type; Font : System.Address) is
+      Header : HWND;
+      Ignored : Word;
+      pragma Unreferenced (Ignored);
+   begin
+      Ignored := Send_Message (Target, WM_Setfont, SSE.To_Integer (Font), 1);
+      if Kind = Table then
+         Header := SSE.To_Address (Send_Message (Target, LVM_Getheader, 0, 0));
+         if Header /= System.Null_Address then
+            Ignored := Send_Message (Header, WM_Setfont, SSE.To_Integer (Font), 1);
+         end if;
+      end if;
+   end Set_Control_Font;
+
    type Win32_Driver is new Driver_Type with null record;
    overriding function Create (Driver : in out Win32_Driver; Kind : Kind_Type;
                     Parent : Handle_Type; Text : String;
@@ -812,6 +957,7 @@ package body NAT.Backend.Selected is
                     Expand : Boolean := True) return Handle_Type is
       pragma Unreferenced (Driver);
       Native : HWND := System.Null_Address;
+      Font : System.Address := System.Null_Address;
       Parent_Window : HWND := System.Null_Address;
       Text_Buffer : aliased constant C.wchar_array := C.To_C (UTF.Convert (Text));
       Class_Buffer : aliased constant C.wchar_array := C.To_C
@@ -874,8 +1020,8 @@ package body NAT.Backend.Selected is
             raise GUI_Error with "CreateWindowExW failed:" & C.unsigned'Image (Last_Error);
          end if;
          if Kind in Label | Button | Text_Entry | Checkbox | Selector | Table then
-            Ignored := Send_Message (Native, WM_Setfont,
-                                     SSE.To_Integer (Stock_Object (17)), 1);
+            Font := New_Font (10, Styles.Normal);
+            Set_Control_Font (Native, Kind, Font);
          end if;
          if Kind = Checkbox then
             Ignored := Send_Message (Native, BM_Setcheck, Word (Width), 0);
@@ -890,7 +1036,7 @@ package body NAT.Backend.Selected is
       Id := Next_Handle;
       Nodes.Append (Node'(Handle => Id, Parent => Parent, Kind => Kind,
                           Native => Native, Event => Event, Activation => Activate_Event,
-                          Expand => Expand,
+                          Expand => Expand, Font => Font,
                           Padding => (if Kind = Window then 0 else 4),
                           Spacing => (if Kind = Window then 0 else 4), others => <>));
       return Id;
@@ -898,6 +1044,7 @@ package body NAT.Backend.Selected is
       when others =>
          Silent := Previous_Silent;
          if Native /= System.Null_Address then Cleanup := Destroy_Window (Native); end if;
+         if Font /= System.Null_Address then Cleanup := Delete_GDI_Object (Font); end if;
          raise;
    end Create;
 
@@ -1017,6 +1164,24 @@ package body NAT.Backend.Selected is
       return UTF.Convert (C.To_Ada (Buffer));
    end Get_Text;
 
+   procedure Enable_Button_Colours (Handle : Handle_Type) is
+      I : constant Natural := Find (Handle);
+      Item : constant Node := Get_Node (Handle);
+      Ignored : Word;
+      pragma Unreferenced (Ignored);
+   begin
+      if Item.Kind /= Button or else Item.Owner_Draw then return; end if;
+      -- BM_SETSTYLE changes the native BUTTON type without recreating its HWND.
+      Ignored := Silent_Message (Item.Native, BM_Setstyle, Word (BS_Ownerdraw), 0);
+      if (Window_Style (Item.Native, -16) and BS_Typemask) /= BS_Ownerdraw then
+         if Change_Window_Style (Item.Native, -16,
+              (Window_Style (Item.Native, -16) and not BS_Typemask) or BS_Ownerdraw) = 0 then
+            raise GUI_Error with "Native button style change failed";
+         end if;
+      end if;
+      Nodes (I).Owner_Draw := True;
+   end Enable_Button_Colours;
+
    overriding procedure Set_Background (Driver : in out Win32_Driver; Handle : Handle_Type; Color : Styles.Color_Type) is
       pragma Unreferenced (Driver);
       I : constant Natural := Find (Handle);
@@ -1033,15 +1198,22 @@ package body NAT.Backend.Selected is
          then
             raise GUI_Error with "Win32 table background failed";
          end if;
-      elsif Item.Kind in Window | Panel | Label | Text_Entry then
+      elsif Item.Kind in Window | Panel | Label | Text_Entry | Button then
          Brush := Create_Brush (RGB);
          if Brush = System.Null_Address then raise GUI_Error with "CreateSolidBrush failed"; end if;
+         begin
+            Enable_Button_Colours (Handle);
+         exception
+            when others =>
+               Ignored := Delete_GDI_Object (Brush);
+               raise;
+         end;
          Nodes (I).Brush := Brush;
          Nodes (I).Background := RGB;
          if Item.Brush /= System.Null_Address then Ignored := Delete_GDI_Object (Item.Brush); end if;
          Ignored := Invalidate (Item.Native, System.Null_Address, 1);
       end if;
-      -- Theme-drawn controls (buttons, selectors, checkboxes) keep system colours.
+      -- Selectors and checkboxes retain their system colours.
    end Set_Background;
 
    overriding procedure Set_Foreground (Driver : in out Win32_Driver; Handle : Handle_Type; Color : Styles.Color_Type) is
@@ -1057,7 +1229,8 @@ package body NAT.Backend.Selected is
          if Silent_Message (Item.Native, LVM_Settextcolor, 0, Word (RGB)) = 0 then
             raise GUI_Error with "Win32 table foreground failed";
          end if;
-      elsif Item.Kind in Label | Text_Entry then
+      elsif Item.Kind in Label | Text_Entry | Button then
+         Enable_Button_Colours (Handle);
          Nodes (I).Foreground := RGB;
          Nodes (I).Has_Foreground := True;
          Ignored := Invalidate (Item.Native, System.Null_Address, 1);
@@ -1066,14 +1239,21 @@ package body NAT.Backend.Selected is
 
    overriding procedure Set_Left_Aligned (Driver : in out Win32_Driver; Handle : Handle_Type) is
       pragma Unreferenced (Driver);
+      I : constant Natural := Find (Handle);
       Item : constant Node := Get_Node (Handle);
+      Ignored : C.int;
+      pragma Unreferenced (Ignored);
    begin
-      -- STATIC labels are left-aligned by default. Keep other system controls native.
+      -- STATIC labels are left-aligned by default.
       if Item.Kind = Button then
-         if Change_Window_Style (Item.Native, -16,
-              (Window_Style (Item.Native, -16) and not 16#0300#) or 16#0100#) = 0 then
-            raise GUI_Error with "SetWindowLongW alignment failed";
+         if not Item.Owner_Draw then
+            if Change_Window_Style (Item.Native, -16,
+                 (Window_Style (Item.Native, -16) and not 16#0300#) or 16#0100#) = 0 then
+               raise GUI_Error with "SetWindowLongW alignment failed";
+            end if;
          end if;
+         Nodes (I).Left_Aligned := True;
+         Ignored := Invalidate (Item.Native, System.Null_Address, 1);
       end if;
    end Set_Left_Aligned;
 
@@ -1090,23 +1270,18 @@ package body NAT.Backend.Selected is
    procedure Apply_Font (Handle : Handle_Type; Size : Positive; Weight : Styles.Font_Weight_Type) is
       I : constant Natural := Find (Handle);
       Item : constant Node := Get_Node (Handle);
-      Face : aliased constant C.wchar_array := C.To_C (Wide_String'("Segoe UI"));
       Font : System.Address;
-      Ignored : Word;
       Deleted : C.int;
-      pragma Unreferenced (Ignored, Deleted);
+      pragma Unreferenced (Deleted);
    begin
       if Item.Font /= System.Null_Address and then Item.Font_Size = Size
         and then Item.Font_Weight = Weight then return; end if;
       -- The preview uses Windows logical 96-DPI units consistently with layout.
-      Font := Create_Font (-C.int ((Size * 4 + 2) / 3), 0, 0, 0,
-                           (if Weight = Styles.Bold then 700 else 400),
-                           0, 0, 0, 1, 0, 0, 0, 0, Face'Address);
-      if Font = System.Null_Address then raise GUI_Error with "CreateFontW failed"; end if;
-      Ignored := Send_Message (Item.Native, WM_Setfont, SSE.To_Integer (Font), 1);
+      Font := New_Font (Size, Weight);
       Nodes (I).Font := Font;
       Nodes (I).Font_Size := Size;
       Nodes (I).Font_Weight := Weight;
+      Set_Control_Font (Item.Native, Item.Kind, Font);
       if Item.Font /= System.Null_Address then Deleted := Delete_GDI_Object (Item.Font); end if;
       Check_Callback;
    end Apply_Font;
@@ -1228,6 +1403,10 @@ package body NAT.Backend.Selected is
                                                 SSE.To_Integer (Column'Address));
    begin
       if Result > Word (Natural'Last) then raise GUI_Error with "LVM_INSERTCOLUMNW failed"; end if;
+      -- Ensure a header created lazily with the first column uses the row font.
+      if Result = 0 and then Get_Node (Handle).Font /= System.Null_Address then
+         Set_Control_Font (Target, Table, Get_Node (Handle).Font);
+      end if;
    end Table_Add_Column;
 
    overriding procedure Table_Set_Column_Width (Driver : in out Win32_Driver; Handle : Handle_Type; Column, Width : Positive) is

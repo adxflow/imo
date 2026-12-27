@@ -37,15 +37,18 @@ separators. The core receives deferred user change, selection and activation
 events. Programmatic setters remain silent; native tables own their cells.
 The experimental IMO GUI build adds content-based vertical/horizontal box
 layout and uniform grid cells, minimum sizes, native system menu positioning,
-owned GDI brushes for window/panel/label/entry backgrounds, label/entry/table
-text colours, table backgrounds, native fonts and left-aligned buttons.
-Button/selector/checkbox colours retain Windows system rendering. Native
+owned GDI brushes for window/panel/label/entry/button backgrounds, label/entry/table/button
+text colours, table backgrounds and native Segoe UI fonts (default 10 pt).
+Unstyled panels inherit their closest painted ancestor's background. Explicitly
+coloured native BUTTON controls use BS_OWNERDRAW for flat colour, left alignment,
+pressed and focus feedback; native hit testing and events are unchanged.
+Selectors, checkboxes and unstyled buttons retain Windows system rendering. Native
 CSS and redraw batching remain optional no-ops; standard information,
 warning, error and Yes/No confirmation dialogs use MessageBoxW (No is the
 default). File dialogs, custom dialogs and tabs remain unsupported.
 
-The identical IMO frontend is now buildable in principle without wxWidgets
-or GTK. Use the independent experimental target (keeps console diagnostics
+The developer confirmed the identical IMO frontend running natively on Windows
+without wxWidgets or GTK (including field-level validation). Use the independent experimental target (keeps console diagnostics
 and does not overwrite the wxWidgets executable):
 
 ```powershell
@@ -60,9 +63,9 @@ For the shared GUI component smoke test:
 .\bin\test_gui_components.exe
 ```
 
-These builds and the native UI have not yet been verified on Windows. The
-layout is intentionally simple and a first visual pass may reveal clipping
-or theme differences.
+The screenshot confirmed the original IMO/Win32 build. The follow-up
+presentation fixes still need a Windows rebuild and visual check; exact
+native metrics and themes may differ.
 
 From the repository root in PowerShell:
 
@@ -75,13 +78,12 @@ The launcher uses the existing Windows toolchain (or `NAT_TOOLCHAIN` on
 override). No wxWidgets or GTK development libraries are needed. The preview
 keeps the console subsystem so startup exceptions remain visible. Resize the window, edit the name, toggle the checkbox, select an item,
 select/double-click a table row and activate Datei > Info / Beenden.
-The status label shows the respective events. Run the five existing public
-API regression tests in both assertion modes:
+The status label shows the respective events. Run the six existing public
+API regression tests (including styles) in both assertion modes:
 
 ```powershell
 .\vendor\nat\tests\run-win32.bat
 ```
 
-The initial basic window was confirmed working by the developer. The new
-controls, IMO GUI, tests and native event delivery still require a Windows build
-and manual verification; the editing environment lacks GNAT/GPRbuild and Windows.
+Native test logs and visual verification of the follow-up styling changes
+remain pending; the editing environment lacks GNAT/GPRbuild and Windows.

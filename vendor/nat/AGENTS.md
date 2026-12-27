@@ -303,3 +303,15 @@ retain no-op defaults. Keep public/core and GTK/wx/mock unchanged. The
 new src/frontend/gui/build_win32.bat target keeps IMO's diagnostic console
 and produces bin/imo_gui_win32.exe. Compilation and visual verification
 of this milestone remain pending on Windows.
+
+### Win32 presentation polish
+
+The developer confirmed the initial IMO GUI running on Windows (screenshot
+also shows field-level validation). Preserve native BUTTON input and event
+semantics; use the standard BS_OWNERDRAW paint hook only for explicitly
+coloured buttons, with native pressed/focus indicators. No new public
+widget API or GUI application code. Unstyled panels borrow the nearest
+ancestor brush only while painting; they do not own it. Text controls
+use owned 10 pt Segoe UI fonts by default, including the list-view header.
+The Win32 script now runs the existing style test in both assertion modes.
+The follow-up visual polish and automated tests await Windows verification.

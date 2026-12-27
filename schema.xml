@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema package="IMO.Model">
+    <record name="Property" label="Liegenschaften">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Name" type="Unbounded_String" label="Bezeichnung" />
+    </record>
+    <record name="Building" label="Gebäude">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Property_Id" type="Id_Type" label="Liegenschaft" />
+        <field name="Name" type="Unbounded_String" label="Bezeichnung" />
+        <field name="Street" type="Unbounded_String" label="Straße" />
+        <field name="Postal_Code" type="Unbounded_String" label="Postleitzahl" />
+        <field name="City" type="Unbounded_String" label="Ort" />
+    </record>
+    <record name="Unit" label="Einheiten">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Building_Id" type="Id_Type" label="Gebäude" />
+        <field name="Name" type="Unbounded_String" label="Bezeichnung" />
+        <field name="Area" type="Area_Type" label="Fläche (m²)" />
+        <field name="Floor" type="Integer" label="Etage" />
+        <field name="Info" type="Unbounded_String" label="Information" />
+    </record>
+    <record name="Metertype" label="Zählertypen">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Name" type="Unbounded_String" label="Bezeichnung" />
+        <field name="Unit" type="Unbounded_String" label="Maßeinheit" />
+    </record>
+    <record name="Building_Meter" label="Zähler Gebäude">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Building_Id" type="Id_Type" label="Gebäude" />
+        <field name="Metertype_Id" type="Id_Type" label="Zählertyp" />
+        <field name="Number" type="Unbounded_String" label="Zählernummer" />
+        <field name="Installed_At" type="Time_Type" label="Einbaudatum" />
+        <field name="Removed_At" type="Time_Type" label="Ausbaudatum" />
+        <field name="Info" type="Unbounded_String" label="Information" />
+    </record>
+    <record name="Building_Meter_Reading" label="Zählerstände Gebäude">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Building_Meter_Id" type="Id_Type" label="Zähler" />
+        <field name="Date" type="Time_Type" label="Ablesedatum" />
+        <field name="Value" type="Reading_Type" label="Zählerstand" />
+    </record>
+    <record name="Unit_Meter" label="Zähler Einheiten">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Unit_Id" type="Id_Type" label="Einheit" />
+        <field name="Metertype_Id" type="Id_Type" label="Zählertyp" />
+        <field name="Number" type="Unbounded_String" label="Zählernummer" />
+        <field name="Installed_At" type="Time_Type" label="Einbaudatum" />
+        <field name="Removed_At" type="Time_Type" label="Ausbaudatum" />
+        <field name="Info" type="Unbounded_String" label="Information" />
+    </record>
+    <record name="Unit_Meter_Reading" label="Zählerstände Einheiten">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Unit_Meter_Id" type="Id_Type" label="Zähler" />
+        <field name="Date" type="Time_Type" label="Ablesedatum" />
+        <field name="Value" type="Reading_Type" label="Zählerstand" />
+    </record>
+</schema>

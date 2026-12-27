@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Navigation reference; GUI.Main remains the runtime source. -->
+<menu package="GUI">
+    <group name="File" label="Datei" sidebar="false">
+        <item name="Exit" label="Beenden" action="exit" />
+    </group>
+    <group name="General" label="Allgemein">
+        <item name="Overview" label="Übersicht" page="GUI.Overview" icon="▦" heading="Objektübersicht" description="Übersicht über alle gespeicherten Datensätze" />
+    </group>
+    <group name="Data" label="Stammdaten">
+        <item name="Property" label="Liegenschaften" page="GUI.Properties" icon="▤" description="Verwaltung der Liegenschaften" />
+        <item name="Building" label="Gebäude" page="GUI.Buildings" icon="⌂" description="Verwaltung der Gebäude" />
+        <item name="Unit" label="Einheiten" page="GUI.Units" icon="▧" description="Verwaltung der Einheiten" />
+        <item name="Tenant" label="Mieter" page="GUI.Tenants" icon="▤" description="Verwaltung der Mieter" />
+    </group>
+    <group name="Rental" label="Mietverwaltung">
+        <item name="Lease" label="Mietverträge" page="GUI.Leases" icon="▤" description="Verwaltung der Mietverträge" />
+        <item name="Rent" label="Mietforderungen" page="GUI.Rents" icon="▤" description="Monatliche Soll-Mieten" />
+    </group>
+    <group name="Consumption" label="Verbrauchserfassung">
+        <item name="Metertype" label="Zählertypen" page="GUI.Metertypes" icon="▤" description="Verbrauchserfassung" />
+        <item name="Building_Meter" label="Zähler Gebäude" page="GUI.Building_Meters" icon="◴" description="Verbrauchserfassung" />
+        <item name="Building_Meter_Reading" label="Zählerstände Gebäude" page="GUI.Building_Meter_Readings" icon="▤" description="Verbrauchserfassung" />
+        <item name="Unit_Meter" label="Zähler Einheiten" page="GUI.Unit_Meters" icon="◴" description="Verbrauchserfassung" />
+        <item name="Unit_Meter_Reading" label="Zählerstände Einheiten" page="GUI.Unit_Meter_Readings" icon="▤" description="Verbrauchserfassung" />
+    </group>
+    <group name="Finance" label="Finanzen">
+        <item name="Invoice" label="Rechnungen" page="GUI.Invoices" icon="▤" description="Erfassung und Verwaltung von Rechnungen" />
+        <item name="Payment" label="Zahlungen" page="GUI.Payments" icon="▤" description="Erfassung geleisteter Mietzahlungen" />
+        <item name="Deposit" label="Kautionen" page="GUI.Deposits" icon="▤" description="Einzahlungen und Rückzahlungen der Kaution" />
+    </group>
+    <group name="Billing" label="Abrechnung">
+        <item name="Billing" label="Nebenkostenabrechnungen" page="GUI.Billing" icon="▤" description="Erfassung der Abrechnungsergebnisse" />
+    </group>
+</menu>

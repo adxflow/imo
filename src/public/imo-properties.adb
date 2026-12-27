@@ -1,26 +1,25 @@
+with IMO.Objects;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Core.Properties;
 
 package body IMO.Properties is
 
-   procedure Require_Bound (Item : Property_Type) is
-   begin
-      if Item.Session = No_Session then
-         raise State_Error with "Property is unbound";
-      end if;
-      Core.Require_Session (Item.Session);
-   end Require_Bound;
+   Empty_Record : constant Property_Record_Type := (others => <>);
 
-   procedure Require_Unbound (Item : Property_Type) is
-   begin
-      if Item.Session /= No_Session then
-         raise State_Error with "Property is already bound";
-      end if;
-   end Require_Unbound;
+   function Record_Id (Data : Property_Record_Type) return Id_Type is (Data.Id);
+
+   package Objects is new IMO.Objects
+     (Record_Type   => Property_Record_Type,
+      Empty_Record  => Empty_Record,
+      Entity_Name   => "Property",
+      Record_Id     => Record_Id,
+      Get_Record    => Core.Properties.Get_Property,
+      Save_Record   => Core.Properties.Save_Property,
+      Delete_Record => Core.Properties.Delete_Property);
 
    procedure Create (Item : in out Property_Type) is
    begin
-      Require_Unbound (Item);
+      Objects.Require_Unbound (Item.Session);
       declare
          Session : constant Session_Type := Core.Session;
       begin
@@ -30,35 +29,22 @@ package body IMO.Properties is
    end Create;
 
    procedure Open (Item : in out Property_Type; Id : Id_Type) is
-      Session : constant Session_Type := Core.Session;
    begin
-      Require_Unbound (Item);
-      Item.Data := Core.Properties.Get_Property (Id);
-      Item.Session := Session;
+      Objects.Open (Item.Session, Item.Data, Id);
    end Open;
 
    procedure Save (Item : in out Property_Type) is
    begin
-      Require_Bound (Item);
-      Core.Properties.Save_Property (Item.Data);
+      Objects.Save (Item.Session, Item.Data);
    end Save;
 
    procedure Delete (Item : in out Property_Type) is
    begin
-      Require_Bound (Item);
-      if Item.Data.Id = No_Id then
-         raise State_Error with "Only a saved Property can be deleted";
-      end if;
-      Core.Properties.Delete_Property (Item.Data.Id);
-      Item.Data := (others => <>);
-      Item.Session := No_Session;
+      Objects.Delete (Item.Session, Item.Data);
    end Delete;
 
    function Get_Id (Item : Property_Type) return Id_Type is
-   begin
-      Require_Bound (Item);
-      return Item.Data.Id;
-   end Get_Id;
+     (Objects.Get_Id (Item.Session, Item.Data));
 
    function Get_Name (Item : Property_Type) return String is (To_String (Item.Data.Name));
 

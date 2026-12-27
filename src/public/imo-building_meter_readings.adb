@@ -1,27 +1,26 @@
+with IMO.Objects;
 with IMO.Core.Building_Meter_Readings;
 with IMO.Core.Building_Meters;
 
 package body IMO.Building_Meter_Readings is
 
-   procedure Require_Bound (Item : Building_Meter_Reading_Type) is
-   begin
-      if Item.Session = No_Session then
-         raise State_Error with "Building_Meter_Reading is unbound";
-      end if;
-      Core.Require_Session (Item.Session);
-   end Require_Bound;
+   Empty_Record : constant Building_Meter_Reading_Record_Type := (others => <>);
 
-   procedure Require_Unbound (Item : Building_Meter_Reading_Type) is
-   begin
-      if Item.Session /= No_Session then
-         raise State_Error with "Building_Meter_Reading is already bound";
-      end if;
-   end Require_Unbound;
+   function Record_Id (Data : Building_Meter_Reading_Record_Type) return Id_Type is (Data.Id);
+
+   package Objects is new IMO.Objects
+     (Record_Type   => Building_Meter_Reading_Record_Type,
+      Empty_Record  => Empty_Record,
+      Entity_Name   => "Building_Meter_Reading",
+      Record_Id     => Record_Id,
+      Get_Record    => Core.Building_Meter_Readings.Get_Building_Meter_Reading,
+      Save_Record   => Core.Building_Meter_Readings.Save_Building_Meter_Reading,
+      Delete_Record => Core.Building_Meter_Readings.Delete_Building_Meter_Reading);
 
    procedure Create (Item : in out Building_Meter_Reading_Type; Building_Meter : Building_Meters.Building_Meter_Type) is
       Session : constant Session_Type := Core.Session;
    begin
-      Require_Unbound (Item);
+      Objects.Require_Unbound (Item.Session);
       declare
          Building_Meter_Id : constant Id_Type := Building_Meter.Get_Id;
       begin
@@ -32,35 +31,22 @@ package body IMO.Building_Meter_Readings is
    end Create;
 
    procedure Open (Item : in out Building_Meter_Reading_Type; Id : Id_Type) is
-      Session : constant Session_Type := Core.Session;
    begin
-      Require_Unbound (Item);
-      Item.Data := Core.Building_Meter_Readings.Get_Building_Meter_Reading (Id);
-      Item.Session := Session;
+      Objects.Open (Item.Session, Item.Data, Id);
    end Open;
 
    procedure Save (Item : in out Building_Meter_Reading_Type) is
    begin
-      Require_Bound (Item);
-      Core.Building_Meter_Readings.Save_Building_Meter_Reading (Item.Data);
+      Objects.Save (Item.Session, Item.Data);
    end Save;
 
    procedure Delete (Item : in out Building_Meter_Reading_Type) is
    begin
-      Require_Bound (Item);
-      if Item.Data.Id = No_Id then
-         raise State_Error with "Only a saved Building_Meter_Reading can be deleted";
-      end if;
-      Core.Building_Meter_Readings.Delete_Building_Meter_Reading (Item.Data.Id);
-      Item.Data := (others => <>);
-      Item.Session := No_Session;
+      Objects.Delete (Item.Session, Item.Data);
    end Delete;
 
    function Get_Id (Item : Building_Meter_Reading_Type) return Id_Type is
-   begin
-      Require_Bound (Item);
-      return Item.Data.Id;
-   end Get_Id;
+     (Objects.Get_Id (Item.Session, Item.Data));
 
    function Get_Building_Meter_Id (Item : Building_Meter_Reading_Type) return Id_Type is
      (Item.Data.Building_Meter_Id);

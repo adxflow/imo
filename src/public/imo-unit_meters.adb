@@ -1,3 +1,4 @@
+with IMO.Objects;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Core.Unit_Meters;
 with IMO.Core.Units;
@@ -5,25 +6,23 @@ with IMO.Core.Metertypes;
 
 package body IMO.Unit_Meters is
 
-   procedure Require_Bound (Item : Unit_Meter_Type) is
-   begin
-      if Item.Session = No_Session then
-         raise State_Error with "Unit_Meter is unbound";
-      end if;
-      Core.Require_Session (Item.Session);
-   end Require_Bound;
+   Empty_Record : constant Unit_Meter_Record_Type := (others => <>);
 
-   procedure Require_Unbound (Item : Unit_Meter_Type) is
-   begin
-      if Item.Session /= No_Session then
-         raise State_Error with "Unit_Meter is already bound";
-      end if;
-   end Require_Unbound;
+   function Record_Id (Data : Unit_Meter_Record_Type) return Id_Type is (Data.Id);
+
+   package Objects is new IMO.Objects
+     (Record_Type   => Unit_Meter_Record_Type,
+      Empty_Record  => Empty_Record,
+      Entity_Name   => "Unit_Meter",
+      Record_Id     => Record_Id,
+      Get_Record    => Core.Unit_Meters.Get_Unit_Meter,
+      Save_Record   => Core.Unit_Meters.Save_Unit_Meter,
+      Delete_Record => Core.Unit_Meters.Delete_Unit_Meter);
 
    procedure Create (Item : in out Unit_Meter_Type; Unit : Units.Unit_Type; Metertype : Metertypes.Metertype_Type) is
       Session : constant Session_Type := Core.Session;
    begin
-      Require_Unbound (Item);
+      Objects.Require_Unbound (Item.Session);
       declare
          Unit_Id : constant Id_Type := Unit.Get_Id;
          Metertype_Id : constant Id_Type := Metertype.Get_Id;
@@ -36,35 +35,22 @@ package body IMO.Unit_Meters is
    end Create;
 
    procedure Open (Item : in out Unit_Meter_Type; Id : Id_Type) is
-      Session : constant Session_Type := Core.Session;
    begin
-      Require_Unbound (Item);
-      Item.Data := Core.Unit_Meters.Get_Unit_Meter (Id);
-      Item.Session := Session;
+      Objects.Open (Item.Session, Item.Data, Id);
    end Open;
 
    procedure Save (Item : in out Unit_Meter_Type) is
    begin
-      Require_Bound (Item);
-      Core.Unit_Meters.Save_Unit_Meter (Item.Data);
+      Objects.Save (Item.Session, Item.Data);
    end Save;
 
    procedure Delete (Item : in out Unit_Meter_Type) is
    begin
-      Require_Bound (Item);
-      if Item.Data.Id = No_Id then
-         raise State_Error with "Only a saved Unit_Meter can be deleted";
-      end if;
-      Core.Unit_Meters.Delete_Unit_Meter (Item.Data.Id);
-      Item.Data := (others => <>);
-      Item.Session := No_Session;
+      Objects.Delete (Item.Session, Item.Data);
    end Delete;
 
    function Get_Id (Item : Unit_Meter_Type) return Id_Type is
-   begin
-      Require_Bound (Item);
-      return Item.Data.Id;
-   end Get_Id;
+     (Objects.Get_Id (Item.Session, Item.Data));
 
    function Get_Unit_Id (Item : Unit_Meter_Type) return Id_Type is
      (Item.Data.Unit_Id);

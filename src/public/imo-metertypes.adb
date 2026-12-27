@@ -1,61 +1,47 @@
+with IMO.Objects;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Core.Metertypes;
 
 package body IMO.Metertypes is
 
-   procedure Require_Bound (Item : Metertype_Type) is
-   begin
-      if Item.Session = No_Session then
-         raise State_Error with "Metertype is unbound";
-      end if;
-      Core.Require_Session (Item.Session);
-   end Require_Bound;
+   Empty_Record : constant Metertype_Record_Type := (others => <>);
 
-   procedure Require_Unbound (Item : Metertype_Type) is
-   begin
-      if Item.Session /= No_Session then
-         raise State_Error with "Metertype is already bound";
-      end if;
-   end Require_Unbound;
+   function Record_Id (Data : Metertype_Record_Type) return Id_Type is (Data.Id);
+
+   package Objects is new IMO.Objects
+     (Record_Type   => Metertype_Record_Type,
+      Empty_Record  => Empty_Record,
+      Entity_Name   => "Metertype",
+      Record_Id     => Record_Id,
+      Get_Record    => Core.Metertypes.Get_Metertype,
+      Save_Record   => Core.Metertypes.Save_Metertype,
+      Delete_Record => Core.Metertypes.Delete_Metertype);
 
    procedure Create (Item : in out Metertype_Type) is
       Session : constant Session_Type := Core.Session;
    begin
-      Require_Unbound (Item);
+      Objects.Require_Unbound (Item.Session);
       Item.Data := (others => <>);
       Item.Session := Session;
    end Create;
 
    procedure Open (Item : in out Metertype_Type; Id : Id_Type) is
-      Session : constant Session_Type := Core.Session;
    begin
-      Require_Unbound (Item);
-      Item.Data := Core.Metertypes.Get_Metertype (Id);
-      Item.Session := Session;
+      Objects.Open (Item.Session, Item.Data, Id);
    end Open;
 
    procedure Save (Item : in out Metertype_Type) is
    begin
-      Require_Bound (Item);
-      Core.Metertypes.Save_Metertype (Item.Data);
+      Objects.Save (Item.Session, Item.Data);
    end Save;
 
    procedure Delete (Item : in out Metertype_Type) is
    begin
-      Require_Bound (Item);
-      if Item.Data.Id = No_Id then
-         raise State_Error with "Only a saved Metertype can be deleted";
-      end if;
-      Core.Metertypes.Delete_Metertype (Item.Data.Id);
-      Item.Data := (others => <>);
-      Item.Session := No_Session;
+      Objects.Delete (Item.Session, Item.Data);
    end Delete;
 
    function Get_Id (Item : Metertype_Type) return Id_Type is
-   begin
-      Require_Bound (Item);
-      return Item.Data.Id;
-   end Get_Id;
+     (Objects.Get_Id (Item.Session, Item.Data));
 
    function Get_Name (Item : Metertype_Type) return String is
      (To_String (Item.Data.Name));

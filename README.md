@@ -210,7 +210,7 @@ Six additional packages follow the same Object and List API:
 | IMO.Leases | Lease | Mietverträge |
 | IMO.Rents | Rent | Mietforderungen |
 | IMO.Payments | Payment | Zahlungen |
-| IMO.Deposits | Deposit | Kautionen |
+| IMO.Deposits | Deposit | Kautionshöhe und -bestand im Mietvertrag; Bewegungen über API |
 | IMO.Billing | Billing | Nebenkostenabrechnungen |
 
 Tenant is independent; Lease connects a saved Unit and a saved Tenant. The
@@ -247,6 +247,7 @@ against a lease, not against a selected month. The lease exposes
 negative means credit) and `Get_Deposit_Balance`. These totals are also shown
 when a lease is selected in the GUI.
 
+The separate deposit navigation page is hidden. The contract still shows the agreed deposit and deposit balance. Existing movement records are retained and can be managed through the Public API.
 Deposits are separate movement records (positive deposits, negative refunds);
 an update or deletion must not leave the aggregate deposit balance negative.
 Billing records store an explicit period within the lease, allocated costs
@@ -274,7 +275,7 @@ Run `./bin/rental` after building for a small example. See
 
 ## Project status
 
-Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. The five metering entities, incoming invoices and six rental/financial entities extend this hierarchy using the same API and Memory backend. An optional NAT desktop frontend provides CRUD for the fifteen entities. Web and CLI entry points remain stubs. Optional SQLite persistence is implemented for all fifteen entities and can be selected independently of the desktop rendering backend; MySQL, an HTTP server, CLI commands, a public transaction API, consumption calculation and further business modules remain future work.
+Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. The five metering entities, incoming invoices and six rental/financial entities extend this hierarchy using the same API and Memory backend. An optional NAT desktop frontend provides CRUD pages for the fifteen entities; the deposit movement page is not exposed in navigation. Web and CLI entry points remain stubs. Optional SQLite persistence is implemented for all fifteen entities and can be selected independently of the desktop rendering backend; MySQL, an HTTP server, CLI commands, a public transaction API, consumption calculation and further business modules remain future work.
 
 ### Build and run
 

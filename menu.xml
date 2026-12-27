@@ -27,7 +27,6 @@
     <group name="Finance" label="Finanzen">
         <item name="Invoice" label="Rechnungen" page="GUI.Invoices" icon="▤" description="Erfassung und Verwaltung von Rechnungen" />
         <item name="Payment" label="Zahlungen" page="GUI.Payments" icon="▤" description="Erfassung geleisteter Mietzahlungen" />
-        <item name="Deposit" label="Kautionen" page="GUI.Deposits" icon="▤" description="Einzahlungen und Rückzahlungen der Kaution" />
     </group>
     <group name="Billing" label="Abrechnung">
         <item name="Billing" label="Nebenkostenabrechnungen" page="GUI.Billing" icon="▤" description="Erfassung der Abrechnungsergebnisse" />

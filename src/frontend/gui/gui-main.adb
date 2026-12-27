@@ -24,7 +24,6 @@ with GUI.Tenants;
 with GUI.Leases;
 with GUI.Rents;
 with GUI.Payments;
-with GUI.Deposits;
 with GUI.Billing;
 
 package body GUI.Main is
@@ -35,7 +34,7 @@ package body GUI.Main is
         (Overview_Page, Property_Page, Building_Page, Unit_Page,
          Metertype_Page, Building_Meter_Page, Building_Meter_Reading_Page,
          Unit_Meter_Page, Unit_Meter_Reading_Page, Invoice_Page, Tenant_Page, Lease_Page,
-         Rent_Page, Payment_Page, Deposit_Page, Billing_Page);
+         Rent_Page, Payment_Page, Billing_Page);
       type Section_Kind is (General_Section, Data_Section, Rental_Section, Consumption_Section, Finance_Section, Billing_Section);
 
       function Section_Title (Section : Section_Kind) return String is
@@ -120,9 +119,6 @@ package body GUI.Main is
          Payment_Page =>
            Describe (Finance_Section, "Zahlungen", "Erfassung geleisteter Mietzahlungen", "▤",
                      GUI.Payments.Build'Access, GUI.Payments.Refresh'Access),
-         Deposit_Page =>
-           Describe (Finance_Section, "Kautionen", "Einzahlungen und Rückzahlungen der Kaution", "▤",
-                     GUI.Deposits.Build'Access, GUI.Deposits.Refresh'Access),
          Billing_Page =>
            Describe (Billing_Section, "Nebenkostenabrechnungen", "Erfassung der Abrechnungsergebnisse", "▤",
                      GUI.Billing.Build'Access, GUI.Billing.Refresh'Access));

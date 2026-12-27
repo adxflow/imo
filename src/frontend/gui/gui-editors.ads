@@ -18,6 +18,7 @@ package GUI.Editors is
                         Caption : String);
    procedure Add_Selector (Item : in out Editor_Type;
                            Field : in out GUI.Selectors.Selector_Field_Type; Caption : String);
+   procedure Set_Selected (Item : in out Editor_Type; Selected : Boolean);
    procedure Set_Title (Item : in out Editor_Type; Title : String);
    procedure Set_Status (Item : in out Editor_Type; Message : String);
 
@@ -47,6 +48,7 @@ private
       Card, Top, Spacer, Fields, Actions : NAT.Panels.Panel_Type;
       Heading, Status : NAT.Labels.Label_Type;
       Buttons : Action_Buttons;
+      Copy_Slot : NAT.Panels.Panel_Type;
       Copy_Button : Copy_Button_Type;
    end record;
 end GUI.Editors;

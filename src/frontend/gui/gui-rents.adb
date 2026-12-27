@@ -38,6 +38,7 @@ package body GUI.Rents is
    begin
       Clear_Errors;
       Editor_Id := No_Id;
+      Editor.Set_Selected (False);
       Editor.Set_Title ("Neue Mietforderung");
       Table.Select_Row (0);
       Month_Field.Set_Text ("");
@@ -47,6 +48,15 @@ package body GUI.Rents is
       Lease_Field.Select_Only_Item;
       Editor.Set_Status ("");
    end Reset_Form;
+
+   procedure Set_Form (Item : IMO.Rents.Rent_Record_Type) is
+   begin
+      Lease_Field.Set_Id (Item.Lease_Id);
+      Month_Field.Set_Text (Date_Image (Item.Month));
+      Base_Rent_Field.Set_Text (Money_Image (Item.Base_Rent));
+      Service_Charges_Field.Set_Text (Money_Image (Item.Service_Charges));
+      Info_Field.Set_Text (To_String (Item.Info));
+   end Set_Form;
 
    procedure Load_Form is
       Row : constant Natural := Table.Selected_Row;
@@ -61,13 +71,10 @@ package body GUI.Rents is
       begin
          Clear_Errors;
          Editor_Id := Item.Id;
+         Editor.Set_Selected (True);
          Editor.Set_Title ("Mietforderung #" & Image (Editor_Id));
          Editor.Set_Status ("");
-         Lease_Field.Set_Id (Item.Lease_Id);
-         Month_Field.Set_Text (Date_Image (Item.Month));
-         Base_Rent_Field.Set_Text (Money_Image (Item.Base_Rent));
-         Service_Charges_Field.Set_Text (Money_Image (Item.Service_Charges));
-         Info_Field.Set_Text (To_String (Item.Info));
+         Set_Form (Item);
       end;
    end Load_Form;
 
@@ -83,12 +90,7 @@ package body GUI.Rents is
            Items.Element (Positive (Row));
       begin
          Reset_Form;
-         Lease_Field.Set_Id (Item.Lease_Id);
-         Month_Field.Set_Text (Date_Image (Item.Month));
-         Base_Rent_Field.Set_Text (Money_Image (Item.Base_Rent));
-         Service_Charges_Field.Set_Text (Money_Image (Item.Service_Charges));
-         Info_Field.Set_Text (To_String (Item.Info));
-         Editor.Set_Status ("Kopie – bitte Monat anpassen und speichern.");
+         Set_Form (Item);
       end;
    end Copy_Form;
 

@@ -38,7 +38,8 @@ package body GUI.Editors is
       Item.Spacer.Create (Item.Top);
       if On_Copy /= null then
          Item.Copy_Button.Handler := On_Copy;
-         Item.Copy_Button.Create (Item.Top, "Kopieren");
+         Item.Copy_Slot.Create (Item.Top, Expand => False);
+         Item.Copy_Slot.Set_Layout (NAT.Layout.Horizontal, Padding => 0, Spacing => 0);
       end if;
       Item.Buttons (New_Item).Create (Item.Top, "+ Neu");
 
@@ -68,6 +69,20 @@ package body GUI.Editors is
    begin
       Field.Create (Item.Fields, Caption);
    end Add_Selector;
+
+   procedure Set_Selected (Item : in out Editor_Type; Selected : Boolean) is
+   begin
+      if Item.Copy_Button.Handler = null then
+         return;
+      end if;
+      if Selected then
+         if not Item.Copy_Button.Is_Alive then
+            Item.Copy_Button.Create (Item.Copy_Slot, "Kopieren");
+         end if;
+      elsif Item.Copy_Button.Is_Alive then
+         Item.Copy_Button.Destroy;
+      end if;
+   end Set_Selected;
 
    procedure Set_Title (Item : in out Editor_Type; Title : String) is
    begin

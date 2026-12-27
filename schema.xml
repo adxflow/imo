@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schema package="IMO.Model">
-    <record name="Property" label="Liegenschaften" label_new="Neue Liegenschaft" description="Verwaltung der Liegenschaften">
+    <record name="Property" label="Liegenschaften" new_label="Neue Liegenschaft" description="Verwaltung der Liegenschaften">
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Name" type="Unbounded_String" label="Bezeichnung" />
     </record>
-    <record name="Building" label="Gebäude" label_new="Neues Gebäude" description="Verwaltung der Gebäude einer Liegenschaft">
+    <record name="Building" label="Gebäude" new_label="Neues Gebäude" description="Verwaltung der Gebäude einer Liegenschaft">
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Property_Id" type="Id_Type" label="Liegenschaft" />
         <field name="Name" type="Unbounded_String" label="Bezeichnung" />
@@ -12,7 +12,7 @@
         <field name="Postal_Code" type="Unbounded_String" label="Postleitzahl" />
         <field name="City" type="Unbounded_String" label="Ort" />
     </record>
-    <record name="Unit" label="Einheiten" label_new="Neue Einheit" description="Verwaltung der Einheiten eines Gebäudes">
+    <record name="Unit" label="Einheiten" new_label="Neue Einheit" description="Verwaltung der Einheiten eines Gebäudes">
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Building_Id" type="Id_Type" label="Gebäude" />
         <field name="Name" type="Unbounded_String" label="Bezeichnung" />
@@ -20,12 +20,12 @@
         <field name="Floor" type="Integer" label="Etage" />
         <field name="Info" type="Unbounded_String" label="Information" />
     </record>
-    <record name="Metertype" label="Zählertypen" label_new="Neuer Zählertyp" description="Verwaltung der Zählertypen und Maßeinheiten">
+    <record name="Metertype" label="Zählertypen" new_label="Neuer Zählertyp" description="Verwaltung der Zählertypen und Maßeinheiten">
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Name" type="Unbounded_String" label="Bezeichnung" />
         <field name="Unit" type="Unbounded_String" label="Maßeinheit" />
     </record>
-    <record name="Building_Meter" label="Zähler Gebäude" label_new="Neuer Gebäudezähler" description="Verwaltung der Zähler eines Gebäudes">
+    <record name="Building_Meter" label="Zähler Gebäude" new_label="Neuer Gebäudezähler" description="Verwaltung der Zähler eines Gebäudes">
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Building_Id" type="Id_Type" label="Gebäude" />
         <field name="Metertype_Id" type="Id_Type" label="Zählertyp" />
@@ -34,13 +34,13 @@
         <field name="Removed_At" type="Time_Type" label="Ausbaudatum" />
         <field name="Info" type="Unbounded_String" label="Information" />
     </record>
-    <record name="Building_Meter_Reading" label="Zählerstände Gebäude" label_new="Neuer Gebäudezählerstand" description="Erfassung der Ablesewerte von Gebäudezählern">
+    <record name="Building_Meter_Reading" label="Zählerstände Gebäude" new_label="Neuer Gebäudezählerstand" description="Erfassung der Ablesewerte von Gebäudezählern">
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Building_Meter_Id" type="Id_Type" label="Zähler" />
         <field name="Date" type="Time_Type" label="Ablesedatum" />
         <field name="Value" type="Reading_Type" label="Zählerstand" />
     </record>
-    <record name="Unit_Meter" label="Zähler Einheiten" label_new="Neuer Einheitenzähler" description="Verwaltung der Zähler einer Einheit">
+    <record name="Unit_Meter" label="Zähler Einheiten" new_label="Neuer Einheitenzähler" description="Verwaltung der Zähler einer Einheit">
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Unit_Id" type="Id_Type" label="Einheit" />
         <field name="Metertype_Id" type="Id_Type" label="Zählertyp" />
@@ -49,7 +49,7 @@
         <field name="Removed_At" type="Time_Type" label="Ausbaudatum" />
         <field name="Info" type="Unbounded_String" label="Information" />
     </record>
-    <record name="Unit_Meter_Reading" label="Zählerstände Einheiten" label_new="Neuer Einheitenzählerstand" description="Erfassung der Ablesewerte von Einheitenzählern">
+    <record name="Unit_Meter_Reading" label="Zählerstände Einheiten" new_label="Neuer Einheitenzählerstand" description="Erfassung der Ablesewerte von Einheitenzählern">
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Unit_Meter_Id" type="Id_Type" label="Zähler" />
         <field name="Date" type="Time_Type" label="Ablesedatum" />

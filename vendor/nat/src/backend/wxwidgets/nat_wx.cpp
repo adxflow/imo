@@ -581,7 +581,7 @@ extern "C" int nat_wx_layout(int handle, int mode, int padding, int spacing, int
         if (it->second.content->GetItemCount() != 0) return 0;
         std::unique_ptr<wxSizer> inner;
         if (mode == 2) {
-            auto grid = std::make_unique<wxFlexGridSizer>(columns, spacing, spacing);
+            std::unique_ptr<wxFlexGridSizer> grid(new wxFlexGridSizer(columns, spacing, spacing));
             for (int col = 0; col < columns; ++col) grid->AddGrowableCol(col, 1);
             inner = std::move(grid);
         }

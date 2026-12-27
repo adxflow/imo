@@ -41,4 +41,5 @@ if [[ -z ${NAT_WX_CXXFLAGS:-} || -z ${NAT_WX_LIBS:-} ]]; then
 fi
 export NAT_WX_CXXFLAGS NAT_WX_LIBS
 
-gprbuild -f -p -P gui.gpr -XNAT_BACKEND=wxwidgets "$@"
+gprbuild -f -p -P gui.gpr -XNAT_BACKEND=wxwidgets "$@" -largs -mwindows
+bash ./deploy_windows.sh

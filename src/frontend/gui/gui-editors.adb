@@ -70,6 +70,12 @@ package body GUI.Editors is
       Field.Create (Item.Fields, Caption);
    end Add_Selector;
 
+   procedure Add_Checkbox (Item : in out Editor_Type;
+                           Field : in out NAT.Checkboxes.Checkbox_Type; Caption : String) is
+   begin
+      Field.Create (Item.Fields, Caption);
+   end Add_Checkbox;
+
    procedure Set_Selected (Item : in out Editor_Type; Selected : Boolean) is
    begin
       if Item.Copy_Button.Handler = null then

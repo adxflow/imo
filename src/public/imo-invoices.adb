@@ -52,6 +52,8 @@ package body IMO.Invoices is
      (Item.Data.Amount);
    function Get_Info (Item : Invoice_Type) return String is
      (To_String (Item.Data.Info));
+   function Get_Allocatable (Item : Invoice_Type) return Boolean is
+     (Item.Data.Allocatable);
 
    procedure Set_Number (Item : in out Invoice_Type; Value : String) is
    begin
@@ -82,6 +84,11 @@ package body IMO.Invoices is
    begin
       Item.Data.Info := To_Unbounded_String (Value);
    end Set_Info;
+
+   procedure Set_Allocatable (Item : in out Invoice_Type; Value : Boolean) is
+   begin
+      Item.Data.Allocatable := Value;
+   end Set_Allocatable;
 
    procedure Load (Item : in out Invoice_List_Type) is
       Data : Invoice_Vectors.Vector := Core.Invoices.Get_Invoice_List;

@@ -2,7 +2,7 @@
 
 SQLite migrations are kept in `sqlite/` and numbered by target schema version.
 
-The current application uses schema version 8 (PRAGMA user_version), with
+The current application uses schema version 9 (PRAGMA user_version), with
 application_id 1229803313. The schema and migrations are embedded in
 `src/backend/sql/sqlite/imo-backend-sql-sqlite_schema.adb`.
 
@@ -16,10 +16,11 @@ application_id 1229803313. The schema and migrations are embedded in
 | 6 | `sqlite/006_add_payments.sql` | Rent payments |
 | 7 | `sqlite/007_add_deposits.sql` | Deposit movements |
 | 8 | `sqlite/008_add_billing.sql` | Manually recorded billing results |
+| 9 | `sqlite/009_add_invoice_allocatable.sql` | Invoice allocation flag (existing and new records default to false) |
 
 Close all running IMO instances and back up your existing database before
 opening it with the updated application. On Initialize, IMO automatically
-applies every missing migration from the current version to version 8, inside
+applies every missing migration from the current version to version 9, inside
 one transaction. New files reach the same schema; existing tables, records
 and the common identity sequence are not rewritten. Version advances only
 after successful integrity checks. An older executable cannot open the newer
@@ -35,7 +36,7 @@ python3 tests/sqlite/test_rental_migration.py
 ```
 
 The native Ada integration suite (`./tests/run-sqlite.sh`) also exercises
-version-1 and version-2 populated databases, migration rollback, new rental
+version-1, version-2 and version-8 populated databases, migration rollback, new rental
 CRUD, exact amounts and reopen in both assertion modes.
 
 Migration rules:

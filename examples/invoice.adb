@@ -26,11 +26,13 @@ begin
    Item.Set_Date (Time_Type (Ada.Calendar.Formatting.Value ("2026-12-01 00:00:00", Time_Zone => 0)));
    Item.Set_Supplier ("Example supplier");
    Item.Set_Amount (123.45);
+   Item.Set_Allocatable (True);
    Item.Save;
 
    Invoices.Load (Building);
    for R of Invoices loop
-      Put_Line (To_String (R.Number) & "  " & Amount_Type'Image (R.Amount) & " EUR");
+      Put_Line (To_String (R.Number) & "  " & Amount_Type'Image (R.Amount) & " EUR" &
+                "  Allocatable: " & Boolean'Image (R.Allocatable));
    end loop;
    IMO.Application.Shutdown;
 exception

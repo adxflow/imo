@@ -23,6 +23,7 @@ with GUI.Deposits;
 with IMO.Billing;
 with GUI.Billing;
 with NAT.Application;
+with NAT.Checkboxes;
 with NAT.Layout;
 with NAT.Windows;
 with NAT.Panels;
@@ -45,6 +46,7 @@ procedure Test_GUI_Pages is
    Panel : NAT.Panels.Panel_Type;
    Field : GUI.Fields.Entry_Field_Type;
    Choice : GUI.Selectors.Selector_Field_Type;
+   Allocatable : NAT.Checkboxes.Checkbox_Type;
 
    procedure Check (Condition : Boolean; Message : String) is
    begin
@@ -108,6 +110,7 @@ procedure Test_GUI_Pages is
       Invoice.Set_Supplier ("Example supplier");
       Invoice.Set_Date (Date);
       Invoice.Set_Amount (123.45);
+      Invoice.Set_Allocatable (True);
       Invoice.Save;
       Tenant.Create; Tenant.Set_Last_Name ("Example tenant"); Tenant.Save;
       Lease.Create (Unit, Tenant); Lease.Set_Start_Date (Date);
@@ -162,6 +165,13 @@ begin
    Field.Clear_Error;
    Check (not Field.Has_Error and then Field.Get_Text = "Sample", "field error cleared");
 
+   Allocatable.Create (Panel, "Umlagefähig");
+   Check (not Allocatable.Is_Checked, "Checkbox defaults to false");
+   Allocatable.Set_Checked (True);
+   Check (Allocatable.Is_Checked, "Checkbox accepts true");
+   Allocatable.Set_Checked (False);
+   Check (not Allocatable.Is_Checked, "Checkbox accepts false");
+
    Choice.Create (Panel, "Owner");
    Check (Choice.Count = 0 and Choice.Get_Id = No_Id, "empty selector");
    Choice.Add_Item (17, "First");
@@ -203,6 +213,8 @@ begin
    Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 0);
    Field.Create (Panel, "New name");
    Choice.Create (Panel, "New selector");
+   Allocatable.Create (Panel, "Umlagefähig");
+   Check (not Allocatable.Is_Checked, "Checkbox recreated with default false");
    Check (not Field.Has_Error and Field.Get_Text = "", "field recreated");
    Check (Choice.Count = 0 and Choice.Get_Id = No_Id, "selector recreated");
    Panel.Destroy;

@@ -130,9 +130,9 @@ begin
       Path : constant String := Ada.Command_Line.Argument (1);
    begin
       if Ada.Command_Line.Argument_Count = 2 and then
-        Ada.Command_Line.Argument (2) = "migrate_v2"
+        Ada.Command_Line.Argument (2) in "migrate_v2" | "migrate_v8"
       then
-         Check (not Ada.Directories.Exists (Path), "Version 2 fixture must be new");
+         Check (not Ada.Directories.Exists (Path), "Migration fixture must be new");
          Raw_Execute (Path, Read_File ("migration/sqlite/001_initial.sql"));
          Raw_Execute (Path, Read_File ("tests/sqlite/fixtures/v1_data.sql"));
          Raw_Execute (Path, Read_File ("migration/sqlite/002_add_invoices.sql"));
@@ -140,11 +140,22 @@ begin
                       "'2026-01-01 00:00:00|0.0|0','1901-01-01 00:00:00|0.0|0'," &
                       "'Legacy supplier',12345,'Legacy info');" &
                       "UPDATE imo_identity SET last_id=43; PRAGMA user_version=2");
+         if Ada.Command_Line.Argument (2) = "migrate_v8" then
+            Raw_Execute (Path, Read_File ("migration/sqlite/003_add_tenants.sql"));
+            Raw_Execute (Path, Read_File ("migration/sqlite/004_add_leases.sql"));
+            Raw_Execute (Path, Read_File ("migration/sqlite/005_add_rents.sql"));
+            Raw_Execute (Path, Read_File ("migration/sqlite/006_add_payments.sql"));
+            Raw_Execute (Path, Read_File ("migration/sqlite/007_add_deposits.sql"));
+            Raw_Execute (Path, Read_File ("migration/sqlite/008_add_billing.sql"));
+            Raw_Execute (Path, "PRAGMA user_version=8");
+         end if;
          IMO.Application.SQLite.Initialize (Path);
          Check_Lists (1);
          Invoice.Open (43);
-         Check (Invoice.Get_Number = "Legacy invoice" and Invoice.Get_Amount = 123.45,
-                "Version 2 migration lost invoice");
+         Check (Invoice.Get_Number = "Legacy invoice" and Invoice.Get_Amount = 123.45
+                and Invoice.Get_Supplier = "Legacy supplier" and Invoice.Get_Info = "Legacy info"
+                and not Invoice.Get_Allocatable,
+                "Migration lost invoice or default flag");
          declare
             Tenant : IMO.Tenants.Tenant_Type;
             Tenants : IMO.Tenants.Tenant_List_Type;
@@ -156,8 +167,15 @@ begin
             Tenant.Save;
             Check (Tenant.Get_Id = 44, "Migration reset identity sequence");
          end;
+         Invoice.Set_Allocatable (True);
+         Invoice.Save;
          IMO.Application.Shutdown;
-         Put_Line ("PASS: test_sqlite version 2 migration");
+         IMO.Application.SQLite.Initialize (Path);
+         Invoice_2.Open (43);
+         Check (Invoice_2.Get_Allocatable and Invoice_2.Get_Amount = 123.45,
+                "Migrated invoice flag did not persist after reopen");
+         IMO.Application.Shutdown;
+         Put_Line ("PASS: test_sqlite " & Ada.Command_Line.Argument (2));
          return;
       elsif Ada.Command_Line.Argument_Count = 2 and then
         Ada.Command_Line.Argument (2) = "migrate"
@@ -183,7 +201,8 @@ begin
          IMO.Application.SQLite.Initialize (Path);
          Check_Lists (1);
          Invoice_2.Open (43);
-         Check (Invoice_2.Get_Amount = 0.01 and Invoice_2.Get_Due_Date = No_Time,
+         Check (Invoice_2.Get_Amount = 0.01 and Invoice_2.Get_Due_Date = No_Time
+                and not Invoice_2.Get_Allocatable,
                 "Migrated database did not persist invoice");
          IMO.Application.Shutdown;
          -- Try a migration with a broken legacy foreign key. Its DDL and
@@ -242,7 +261,9 @@ begin
       UR.Create (UM); UR.Set_Date (Reading_Date); UR.Set_Value (2.0); UR.Save;
       Invoice.Create (B); Invoice.Set_Number ("RE-1");
       Invoice.Set_Date (Installed); Invoice.Set_Supplier ("Supplier");
-      Invoice.Set_Amount (12.34); Invoice.Save; Invoice_Id := Invoice.Get_Id;
+      Invoice.Set_Amount (12.34);
+      Check (not Invoice.Get_Allocatable, "Default invoice flag");
+      Invoice.Save; Invoice_Id := Invoice.Get_Id;
       Check (Invoice_Id = 9, "Invoice identity not global");
       P_Id := P.Get_Id; B_Id := B.Get_Id; U_Id := U.Get_Id; M_Id := M.Get_Id;
       BM_Id := BM.Get_Id; BR_Id := BR.Get_Id; UM_Id := UM.Get_Id; UR_Id := UR.Get_Id;
@@ -262,6 +283,7 @@ begin
       UM.Set_Info ("Unit info"); UM.Save;
       UR.Set_Value (12.3456); UR.Save;
       Invoice.Set_Amount (9999999999999999.99);
+      Invoice.Set_Allocatable (True);
       Invoice.Set_Info (Info); Invoice.Set_Due_Date (Reading_Date); Invoice.Save;
       Check (Invoice.Get_Id = Invoice_Id, "Invoice update changed ID");
       Check_Lists (1);
@@ -290,7 +312,8 @@ begin
       Check (Invoice_2.Get_Building_Id = B_Id and Invoice_2.Get_Number = "RE-1"
              and Invoice_2.Get_Supplier = "Supplier" and Invoice_2.Get_Date = Installed
              and Invoice_2.Get_Due_Date = Reading_Date
-             and Invoice_2.Get_Amount = 9999999999999999.99 and Invoice_2.Get_Info = Info,
+             and Invoice_2.Get_Amount = 9999999999999999.99 and Invoice_2.Get_Info = Info
+             and Invoice_2.Get_Allocatable,
              "Invoice SQL round trip lost values");
       Check (P2.Get_Name = "O'Brien" and B2.Get_Property_Id = P_Id
              and B2.Get_Postal_Code = "01234" and B2.Get_City = "Test city"
@@ -307,6 +330,16 @@ begin
              and UM2.Get_Info = "Unit info" and UR2.Get_Unit_Meter_Id = UM_Id
              and UR2.Get_Date = Reading_Date and UR2.Get_Value = 12.3456,
              "SQL record round trip lost values");
+      declare
+         Invoices : IMO.Invoices.Invoice_List_Type;
+      begin
+         Invoices.Load;
+         Check (Invoices.First_Element.Allocatable, "True flag in SQLite list");
+         Invoice_2.Set_Allocatable (False);
+         Invoice_2.Save;
+         Invoices.Load;
+         Check (not Invoices.First_Element.Allocatable, "False update in SQLite list");
+      end;
       Retry.Create;
       Retry.Set_Name ("blocked");
       begin

@@ -75,6 +75,9 @@ begin
       then
          raise Program_Error with "GUI test records were not persisted";
       end if;
+      if not Invoices.First_Element.Allocatable then
+         raise Program_Error with "GUI invoice flag was not persisted";
+      end if;
       IMO.Application.Shutdown;
    end;
    Put_Line ("PASS: test_gui_sqlite");

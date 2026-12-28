@@ -14,6 +14,7 @@ package IMO.Model.Invoices is
       Supplier    : Unbounded_String;
       Amount      : Amount_Type := 0.0;
       Info        : Unbounded_String;
+      Allocatable : Boolean := False;
    end record;
 
    package Invoice_Vectors is new Ada.Containers.Vectors

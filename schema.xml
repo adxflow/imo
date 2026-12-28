@@ -64,6 +64,7 @@
         <field name="Supplier" type="Unbounded_String" label="Lieferant" />
         <field name="Amount" type="Amount_Type" label="Betrag (€)" />
         <field name="Info" type="Unbounded_String" label="Info" />
+        <field name="Allocatable" type="Boolean" label="Umlagefähig" />
     </record>
     <record name="Tenant" label="Mieter" new_label="Neuer Mieter" description="Verwaltung der Mieter">
         <id name="Id" type="Id_Type" label="ID" />

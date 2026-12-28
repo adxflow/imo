@@ -145,6 +145,10 @@ package body IMO.Backend.SQL.SQLite_Schema is
      " info TEXT NOT NULL);" &
      "CREATE INDEX billing_lease ON billing(lease_id);";
 
+   Invoice_Allocatable_SQL : constant String :=
+     "ALTER TABLE invoices ADD COLUMN allocatable INTEGER NOT NULL DEFAULT 0" &
+     " CHECK (typeof(allocatable) = 'integer' AND allocatable IN (0, 1));";
+
    function Read_Number (DB : in out Connection_Type'Class; Command : String) return Long_Long_Integer is
       Result : Long_Long_Integer;
    begin
@@ -177,7 +181,7 @@ package body IMO.Backend.SQL.SQLite_Schema is
             DB.Execute (Schema_SQL);
             DB.Execute ("PRAGMA application_id = 1229803313");
             Version := 1;
-         elsif File_Id /= Application_Id or else Version not in 1 .. 8 then
+         elsif File_Id /= Application_Id or else Version not in 1 .. 9 then
             raise Data_Error with "Unsupported IMO SQLite database format";
          end if;
          if Version = 1 then
@@ -201,14 +205,17 @@ package body IMO.Backend.SQL.SQLite_Schema is
          if Version < 8 then
             DB.Execute (Billing_SQL);
          end if;
+         if Version < 9 then
+            DB.Execute (Invoice_Allocatable_SQL);
+         end if;
          if Read_Number (DB, "SELECT last_id FROM imo_identity WHERE singleton = 1") < 0 then
             raise Data_Error with "Invalid IMO identity sequence";
          end if;
          DB.Prepare ("PRAGMA foreign_key_check");
          if DB.Step /= Done then raise Data_Error with "IMO SQLite relationship integrity check failed"; end if;
          DB.Release;
-         if Version < 8 then
-            DB.Execute ("PRAGMA user_version = 8");
+         if Version < 9 then
+            DB.Execute ("PRAGMA user_version = 9");
          end if;
          DB.Commit_Write;
       exception

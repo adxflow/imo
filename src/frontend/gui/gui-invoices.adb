@@ -5,6 +5,7 @@ with IMO.Types; use IMO.Types;
 with IMO.Invoices;
 with IMO.Buildings;
 with Ada.Calendar;
+with NAT.Checkboxes;
 with GUI.Fields; use GUI.Fields;
 with GUI.Selectors; use GUI.Selectors;
 with GUI.Editors; use GUI.Editors;
@@ -24,6 +25,7 @@ package body GUI.Invoices is
    Supplier_Field : Entry_Field_Type;
    Amount_Field : Entry_Field_Type;
    Info_Field : Entry_Field_Type;
+   Allocatable_Field : NAT.Checkboxes.Checkbox_Type;
    Editor_Id : Id_Type := No_Id;
 
    function Amount_Image (Value : Amount_Type) return String is
@@ -82,6 +84,7 @@ package body GUI.Invoices is
       Supplier_Field.Set_Text ("");
       Amount_Field.Set_Text ("");
       Info_Field.Set_Text ("");
+      Allocatable_Field.Set_Checked (False);
       Building_Field.Select_Only_Item;
       Editor.Set_Status ("");
    end Reset_Form;
@@ -107,6 +110,7 @@ package body GUI.Invoices is
          Supplier_Field.Set_Text (To_String (Item.Supplier));
          Amount_Field.Set_Text (Amount_Image (Item.Amount));
          Info_Field.Set_Text (To_String (Item.Info));
+         Allocatable_Field.Set_Checked (Item.Allocatable);
          Building_Field.Set_Id (Item.Building_Id);
       end;
    end Load_Form;
@@ -131,7 +135,8 @@ package body GUI.Invoices is
                          Text (Date_Image (Item.Due_Date)),
                          Item.Supplier,
                          Text (Amount_Image (Item.Amount)),
-                         Item.Info));
+                         Item.Info,
+                         Text (if Item.Allocatable then "Ja" else "Nein")));
       end loop;
       Reset_Form;
    end Refresh;
@@ -217,6 +222,7 @@ package body GUI.Invoices is
       Item.Set_Supplier (Supplier_Field.Get_Text);
       Item.Set_Amount (Amount);
       Item.Set_Info (Info_Field.Get_Text);
+      Item.Set_Allocatable (Allocatable_Field.Is_Checked);
       Item.Save;
       return True;
    end Save_Entity;
@@ -245,6 +251,7 @@ package body GUI.Invoices is
       Table.Add_Column ("Lieferant", 145);
       Table.Add_Column ("Betrag (€)", 115);
       Table.Add_Column ("Info", 160);
+      Table.Add_Column ("Umlagefähig", 115);
       Editor.Create (Parent, "Neue Rechnung", Perform'Access);
       Editor.Add_Selector (Building_Field, "Gebäude");
       Editor.Add_Field (Number_Field, "Rechnungsnummer");
@@ -253,6 +260,7 @@ package body GUI.Invoices is
       Editor.Add_Field (Supplier_Field, "Lieferant");
       Editor.Add_Field (Amount_Field, "Betrag (€)");
       Editor.Add_Field (Info_Field, "Info");
+      Editor.Add_Checkbox (Allocatable_Field, "Umlagefähig");
       Refresh;
    end Build;
 end GUI.Invoices;

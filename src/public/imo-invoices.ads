@@ -24,6 +24,7 @@ package IMO.Invoices is
    function Get_Supplier   (Item : Invoice_Type) return String;
    function Get_Amount     (Item : Invoice_Type) return Amount_Type;
    function Get_Info       (Item : Invoice_Type) return String;
+   function Get_Allocatable (Item : Invoice_Type) return Boolean;
 
    procedure Set_Number     (Item : in out Invoice_Type; Value : String);
    procedure Set_Date       (Item : in out Invoice_Type; Value : Time_Type);
@@ -31,6 +32,7 @@ package IMO.Invoices is
    procedure Set_Supplier   (Item : in out Invoice_Type; Value : String);
    procedure Set_Amount     (Item : in out Invoice_Type; Value : Amount_Type);
    procedure Set_Info       (Item : in out Invoice_Type; Value : String);
+   procedure Set_Allocatable (Item : in out Invoice_Type; Value : Boolean);
 
    package Invoice_Vectors renames Model.Invoices.Invoice_Vectors;
 

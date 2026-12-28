@@ -20,6 +20,7 @@ package body IMO.Backend.SQL.Invoices is
       Bind (DB, 5, Item.Supplier);
       Bind (DB, 6, Item.Amount);
       Bind (DB, 7, Item.Info);
+      Bind (DB, 8, Item.Allocatable);
    end Bind_Record;
 
    function Read_Record (DB : Connection_Type'Class) return Invoice_Record_Type is
@@ -31,14 +32,15 @@ package body IMO.Backend.SQL.Invoices is
               Due_Date => Read_Time (DB, 4),
               Supplier => Read_Text (DB, 5),
               Amount => Read_Amount (DB, 6),
-              Info => Read_Text (DB, 7));
+              Info => Read_Text (DB, 7),
+              Allocatable => Read_Boolean (DB, 8));
    end Read_Record;
 
    package Storage is new IMO.Backend.SQL_Storage
      (Record_Type => Invoice_Record_Type,
       Vectors     => Invoice_Vectors,
       Table_Name  => "invoices",
-      Columns     => "building_id, invoice_number, invoice_date, due_date, supplier, amount_centi, info",
+      Columns     => "building_id, invoice_number, invoice_date, due_date, supplier, amount_centi, info, allocatable",
       Entity_Name => "Invoice",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

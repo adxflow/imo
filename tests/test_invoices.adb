@@ -54,6 +54,7 @@ begin
    Other_Building.Create (P); Other_Building.Set_Name ("Other"); Other_Building.Save;
    Draft.Create (B);
    Check (Draft.Get_Id = No_Id and Draft.Get_Building_Id = B.Get_Id, "New invoice");
+   Check (not Draft.Get_Allocatable, "New invoice defaults to non-allocatable");
    Reject_Save ("Blank number accepted");
    Draft.Set_Number ("  ");
    Reject_Save ("Whitespace number accepted");
@@ -82,7 +83,7 @@ begin
    List.Load (B);
    Check (List.Count = 1, "Filtered invoices");
    Snapshot := List.First_Element;
-   Check (Snapshot.Id = Id and Snapshot.Amount = 123.45, "Snapshot values");
+   Check (Snapshot.Id = Id and Snapshot.Amount = 123.45 and not Snapshot.Allocatable, "Snapshot values");
    Buildings.Load;
    for Building of Buildings loop
       List.Load (Building);
@@ -92,14 +93,16 @@ begin
    Edited.Open (Id);
    Check (Edited.Get_Number = "2026-001" and Edited.Get_Supplier = "Supplier"
           and Edited.Get_Date = Date and Edited.Get_Info = "Example"
-          and Edited.Get_Amount = 123.45, "Open values");
+          and Edited.Get_Amount = 123.45 and not Edited.Get_Allocatable, "Open values");
    Edited.Set_Amount (234.56);
+   Edited.Set_Allocatable (True);
    Edited.Save;
    Check (Edited.Get_Id = Id and Snapshot.Amount = 123.45, "Update and detached snapshot");
    List.Clear;
    Check (List.Is_Empty, "Clear snapshot");
    List.Load (B);
-   Check (List.Count = 1 and List.First_Element.Amount = 234.56, "Saved update");
+   Check (List.Count = 1 and List.First_Element.Amount = 234.56
+          and List.First_Element.Allocatable and not Snapshot.Allocatable, "Saved update");
 
    begin
       B.Delete;
@@ -107,11 +110,21 @@ begin
    exception
       when IMO.Data_Error => null;
    end;
+   declare
+      Reopened : I.Invoice_Type;
+   begin
+      Reopened.Open (Id);
+      Check (Reopened.Get_Allocatable, "True value persisted in memory");
+      Reopened.Set_Allocatable (False);
+      Reopened.Save;
+      List.Load (B);
+      Check (not List.First_Element.Allocatable, "False update persisted in memory");
+   end;
    Pending.Create (B);
    Pending.Set_Number ("Pending"); Pending.Set_Supplier ("Supplier");
    Pending.Set_Date (Date); Pending.Set_Amount (1.0);
    Edited.Delete;
-   Check (Edited.Get_Amount = 0.0, "Delete resets data");
+   Check (Edited.Get_Amount = 0.0 and not Edited.Get_Allocatable, "Delete resets data");
    B.Delete;
    begin
       Pending.Save;

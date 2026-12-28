@@ -184,6 +184,7 @@ Invoice.Set_Number ("RE-2026-001");
 Invoice.Set_Date (Invoice_Date);
 Invoice.Set_Supplier ("Example supplier");
 Invoice.Set_Amount (123.45);
+Invoice.Set_Allocatable (True);
 Invoice.Save;
 
 Invoices.Load (Building);
@@ -191,6 +192,8 @@ Invoices.Load (Building);
 
 The invoice number, supplier, date and positive amount in euros are required.
 The due date is optional and must not precede the invoice date; Info is optional.
+`Allocatable` is a Boolean flag (default `False`) for recording whether an invoice
+is eligible for allocation; it does not calculate a cost allocation.
 Amounts use decimal fixed-point `Amount_Type` (delta 0.01, digits 18), stored
 as exact integer cents in SQLite. Building assignment cannot change after
 creation; a building with invoices cannot be deleted. Invoices are editable
@@ -335,7 +338,7 @@ IMO.Application.Shutdown;
 ```
 
 All successful saves and deletes are committed before returning. Shutdown
-closes the connection without erasing any data. The version-8 schema and migrations from versions 1–7 are
+closes the connection without erasing any data. The version-9 schema and migrations from versions 1–8 are
 embedded; an unrelated nonempty SQLite database or unsupported format is
 rejected rather than overwritten. The shared ID sequence is persisted and
 updated atomically with inserts. Area, reading and monetary values use scaled integers;
@@ -346,7 +349,7 @@ migrates populated version-1 and version-2 files, and reopens a database in a se
 process, in both assertion modes.
 
 **Existing database:** back up the file with all applications closed before
-opening it with the updated executable. The migrations add the missing tables and indexes without rewriting existing data or identities. See [migration/README.md](migration/README.md).
+opening it with the updated executable. The migrations add the missing tables, indexes and invoice allocation flag without rewriting existing data or identities. See [migration/README.md](migration/README.md).
 
 One owning Ada task and one active context per process remain supported.
 Concurrent application writers and public multi-entity transactions are not

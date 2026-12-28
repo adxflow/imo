@@ -1,5 +1,6 @@
 with IMO.Types; use IMO.Types;
 with NAT.Buttons;
+with NAT.Checkboxes;
 with NAT.Labels;
 with NAT.Panels;
 with GUI.Fields;
@@ -18,6 +19,8 @@ package GUI.Editors is
                         Caption : String);
    procedure Add_Selector (Item : in out Editor_Type;
                            Field : in out GUI.Selectors.Selector_Field_Type; Caption : String);
+   procedure Add_Checkbox (Item : in out Editor_Type;
+                           Field : in out NAT.Checkboxes.Checkbox_Type; Caption : String);
    procedure Set_Selected (Item : in out Editor_Type; Selected : Boolean);
    procedure Set_Title (Item : in out Editor_Type; Title : String);
    procedure Set_Status (Item : in out Editor_Type; Message : String);

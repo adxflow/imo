@@ -16,6 +16,11 @@ package body IMO.Backend.SQL_Values is
       DB.Bind_Integer (Index, Long_Long_Integer (Value));
    end Bind;
 
+   procedure Bind (DB : in out Connection_Type'Class; Index : Positive; Value : Boolean) is
+   begin
+      DB.Bind_Integer (Index, Boolean'Pos (Value));
+   end Bind;
+
    procedure Bind (DB : in out Connection_Type'Class; Index : Positive; Value : Unbounded_String) is
    begin
       DB.Bind_Text (Index, To_String (Value));
@@ -74,6 +79,15 @@ package body IMO.Backend.SQL_Values is
 
    function Read_Integer (DB : Connection_Type'Class; Column : Natural) return Integer is
      (Integer (DB.Get_Integer (Column)));
+
+   function Read_Boolean (DB : Connection_Type'Class; Column : Natural) return Boolean is
+   begin
+      case DB.Get_Integer (Column) is
+         when 0 => return False;
+         when 1 => return True;
+         when others => raise Data_Error with "Invalid Boolean value in SQL record";
+      end case;
+   end Read_Boolean;
 
    function Read_Text (DB : Connection_Type'Class; Column : Natural) return Unbounded_String is
      (To_Unbounded_String (DB.Get_Text (Column)));

@@ -1,30 +1,47 @@
-with NAT.Core.Lifetime;
-with NAT.Backend;
-with System;
-with System.Address_To_Access_Conversions;
+with NAT.Backend.Selected;
+with NAT.Core.Objects;
 package body NAT.Checkboxes is
-   package Targets is new System.Address_To_Access_Conversions (Checkbox_Type'Class);
-   procedure Dispatch (Item : System.Address) is
+   package Objects renames NAT.Core.Objects;
+
+   type Checkbox_Access is access all Backend.Checkbox_Type'Class;
+   function Native (Item : Objects.Public_Object) return not null Checkbox_Access is
+     (Checkbox_Access (Objects.Native (Item)));
+
+   procedure Dispatch (Target : in out Objects.Public_Object) is
    begin
-      Targets.To_Pointer (Item).all.On_Change;
+      Checkbox_Type'Class (Target).On_Change;
    end Dispatch;
+
    procedure On_Change (Item : in out Checkbox_Type) is
    begin
       null;
    end On_Change;
+
    procedure Create (Item : in out Checkbox_Type;
                      Parent : in out Containers.Container_Type'Class;
                      Text : String := ""; Checked : Boolean := False) is
+      function Factory
+        (Owner : in out Backend.Object_Type'Class;
+         Ids : Objects.Event_Array) return Backend.Object_Type'Class is
+         Driver : constant not null access Backend.Driver_Type'Class := Backend.Selected.Driver;
+      begin
+         return Driver.Checkbox_Create (Backend.Container_Type'Class (Owner), Text, Checked, Ids (1));
+      end Factory;
    begin
-      Core.Lifetime.Create (Item'Address, Parent'Address, Backend.Checkbox,
-                            Text, Width => Boolean'Pos (Checked), On_Click => Dispatch'Access);
+      Objects.Create_Child (Item, Parent, Factory'Access, Handlers => (1 => Dispatch'Access));
    end Create;
+
    procedure Set_Checked (Item : in out Checkbox_Type; Checked : Boolean) is
    begin
-      Core.Lifetime.Set_Checked (Item'Address, Checked);
+      Native (Item).Checkbox_Set_Checked (Checked);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Set_Checked;
+
    function Is_Checked (Item : Checkbox_Type) return Boolean is
    begin
-      return Core.Lifetime.Is_Checked (Item'Address);
+      return Native (Item).Checkbox_Is_Checked;
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Is_Checked;
 end NAT.Checkboxes;

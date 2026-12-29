@@ -2,7 +2,7 @@
 setlocal EnableExtensions DisableDelayedExpansion
 pushd "%~dp0" || exit /b 1
 
-rem Use the same Windows toolchain as the existing NAT2 and IMO GUI builds.
+rem Use the same Windows toolchain discovery as the IMO vendor NAT build.
 if not defined MSYS2_ROOT set "MSYS2_ROOT=%SystemDrive%\msys64"
 if not defined NAT_TOOLCHAIN if exist "%USERPROFILE%\immobilienverwaltung\obj\buildtools\win\ucrt64\bin\gprbuild.exe" set "NAT_TOOLCHAIN=%USERPROFILE%\immobilienverwaltung\obj\buildtools\win\ucrt64\bin"
 if exist "%MSYS2_ROOT%\ucrt64\bin" set "PATH=%MSYS2_ROOT%\ucrt64\bin;%PATH%"

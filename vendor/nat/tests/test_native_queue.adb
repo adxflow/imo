@@ -25,12 +25,20 @@ procedure Test_Native_Queue is
    type Test_Button is new NAT.Buttons.Button_Type with record
       Count : Natural := 0;
       Target : Positive := 1;
+      Stop_Loop : Boolean := False;
    end record;
    overriding procedure On_Click (Item : in out Test_Button);
    overriding procedure On_Click (Item : in out Test_Button) is
    begin
       Item.Count := Item.Count + 1;
-      if Item.Count = Item.Target then Window.Destroy; end if;
+      if Item.Count = Item.Target then
+         if Item.Stop_Loop then
+            App.Stop;
+            App.Stop;
+         else
+            Window.Destroy;
+         end if;
+      end if;
    end On_Click;
    Button : Test_Button;
    type Test_Selector is new NAT.Selectors.Selector_Type with record
@@ -134,6 +142,26 @@ begin
       App.Run;
       Check (Button.Count = 20, "Lost queued events");
       Check (not Window.Is_Alive, "Window not destroyed");
+      Window.Create (App, "Stop and restart", 320, 200);
+      Panel.Create (Window);
+      Button.Create (Panel, "Stop");
+      Button.Count := 0;
+      Button.Target := 1;
+      Button.Stop_Loop := True;
+      Window.Show;
+      App.Stop;
+      Check (Queue_Clicks (4) /= 0, "Stop injection failed");
+      App.Run;
+      Check (Button.Count = 1 and App.Is_Alive and Window.Is_Alive and Button.Is_Alive,
+             "Stop did not preserve the widget tree or discarded callbacks incorrectly");
+      -- Do not show the window again: Run must reuse the visible window.
+      App.Stop;
+      Button.Target := 3;
+      Check (Queue_Clicks (2) /= 0, "Restart injection failed");
+      App.Run;
+      Check (Button.Count = 3 and Window.Is_Alive, "Restart failed");
+      Button.Stop_Loop := False;
+      Window.Destroy;
       Window.Create (App, "Stale", 320, 200);
       Panel.Create (Window);
       Button.Create (Panel, "Old");

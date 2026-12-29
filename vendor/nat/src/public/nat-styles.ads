@@ -6,4 +6,5 @@ package NAT.Styles is
       Blue  : Color_Component;
    end record;
    type Font_Weight_Type is (Normal, Bold);
+   type Text_Alignment_Type is (Left, Center, Right);
 end NAT.Styles;

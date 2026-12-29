@@ -1,6 +1,6 @@
 # NAT Minimal 0.6.0
 
-Experimental clean-room Ada 2012 GUI toolkit with a standard-library-only default mock backend and native GTK3 and wxWidgets backends. The mock backend has no visible window. The versioned sections below retain the project's implementation history; see the NAT 0.6.0 section for the current verification status.
+Experimental clean-room Ada 2012 GUI toolkit with a standard-library-only default Mock backend and native GTK3, wxWidgets and Windows x64 Win32 backends. The mock backend has no visible window. The versioned sections below retain the project's implementation history. All four adapters share the same object contract; the user verified the three original backends and completed Windows verification of the Win32 adapter before its integration into main.
 
 ```sh
 gprbuild -p -P nat.gpr
@@ -8,26 +8,145 @@ gprbuild -p -P nat.gpr
 ./bin/test_lifetime
 ```
 
-Public widgets are limited controlled objects. Core lifetime tracks object identities by address (never dereferenced) and native handles in a vector; absence of a bound identity represents Unbound. Parent-child relationships are tracked by stable Ada object addresses. This is a deliberately small prototype, not a final intrusive tree design. All object operations and finalization must occur on the session owner task. Lifecycle operations reject reentrant mutation. Backend Create must roll back on failure; failed Destroy must leave its handle valid for retry. A failed parent destruction may already have removed children. Automatic Finalize uses Destroy. Backend cleanup during finalization must succeed; failure at scope exit can leave an invalid registry address and continued GUI use is unsupported. Explicit Destroy failures remain retryable. The registry assumes stable addresses of tagged by-reference objects and normal finalization; do not override Finalize without ensuring NAT's cleanup runs. Audit the backend contract and conformance coverage before adding further native backends.
+Public widgets are limited controlled objects. Each wrapper owns a private typed binding in `NAT.Core.Objects`; the binding owns its class-wide backend object and links directly to the parent and children. Destroy invalidates the wrapper and recursively releases descendants, while Finalize also frees the binding. `NAT.Core.Events` maps non-reused event identities to typed callback targets; `NAT.Core.Session` enforces the owner task. Widget-specific operations belong to the corresponding public package body and delegate directly to the backend contract. There is no global widget registry, address conversion or core widget-kind enumeration. All object operations and finalization must occur on the session owner task. Lifecycle operations reject reentrant mutation. Backend Create rolls back on failure; failed Destroy leaves its backend object alive for retry, although some children may already be destroyed. Failed cleanup at scope exit is unsupported. Do not override Finalize without ensuring NAT's cleanup runs.
 
 Run `./tests/run.sh` to test with assertions enabled and disabled. Mock faults are one-shot and internal to the test backend.
 
-## Local IMO redraw batching extension
+## Backend selection
 
-An already shown `NAT.Windows.Window_Type` offers `Begin_Update` and
-`End_Update` for short synchronous batches of visual changes. Pair calls even
-when an exception occurs; nested batches are supported. The wxWidgets port uses
-its portable `wxWindowUpdateLocker`, and the GTK/mock ports may ignore the
-visual hint. No native handles are exposed. A live window with outstanding
-locks releases them on destruction. Do not keep a batch open across a modal
-dialog or event-loop iteration. This extension belongs to the bundled IMO
-snapshot, not the pinned upstream commit; native verification is pending.
+The common interface remains in `nat-backend.ads`. Concrete implementations are
+`NAT.Backend.Mock`, `NAT.Backend.GTK`, `NAT.Backend.WxWidgets` and
+`NAT.Backend.Win32`. The
+`NAT_BACKEND` scenario variable in `nat.gpr` includes only the selected backend
+directory. Its `nat-backend-selected.ads` is a package renaming, for example:
+
+```ada
+with NAT.Backend.GTK;
+package NAT.Backend.Selected renames NAT.Backend.GTK;
+```
+
+There is no `Selected` package body or runtime backend selection.
+
+The single `nat-backend.ads` specification defines 19 limited interfaces:
+the independent Driver and an object hierarchy with Object, Widget, Container,
+Application, Window, Panel, Button, Label, Entry, Checkbox, Selector, Table,
+Menu_Bar, Menu, Menu_Item, Tab_Bar, Tab and Dialog. Typed driver factories
+return limited class-wide objects; operations dispatch on those objects.
+Menus are objects but not ordinary widgets. Core owns the backend Ada
+objects' storage; each adapter owns its platform resources. Native handles
+and widget-kind enums remain implementation-local, not part of the shared
+contract. Compile-time selection remains unchanged. All 63 contract operations follow
+`Object_Operation` naming, with the declaring interface's prefix (e.g.
+`Object_Destroy`, `Container_Set_Layout`, `Label_Set_Text`,
+`Table_Clear`, `Dialog_Confirm`, `Dialog_Run_Modal` and
+`Driver_Set_Event_Callbacks`). The 15 factories keep their existing names,
+such as `Label_Create`. The five synchronous standard dialog operations use
+the `Dialog_` prefix on the Driver and take an explicit live parent window.
+Reusable custom dialogs dispatch on Dialog objects. Inherited operations keep their declaring
+interface's prefix. Application-facing names remain unprefixed.
+
+`Backend_Error` is independent of the public `NAT.GUI_Error`; Core translates
+native failures at its boundary and preserves application callback exceptions.
+The new backend contract also defines layout on every container, optional
+redraw batching on windows, minimum sizes, horizontal text alignment and
+panel expansion. The public application API additionally provides `Stop`.
+
+All four adapters implement the same contract. A direct, backend-independent test
+(`test_backend_contract`) is registered alongside the existing public API tests.
+The user verified Mock, GTK3 and wxWidgets in both assertion modes before merging
+the object-backend branch; 104 successful test messages and 6000 conformance widget
+trees were reported. The Win32 verification is recorded below.
+
+## Win32 (Windows x64)
+
+The native Unicode Win32/GDI implementation is adapted from
+`adxflow/imo/vendor/nat/src/backend/win32` (source blob
+`f384f9f9ecc79509f0d279aceaf6c9ba71a63e47`). It is now isolated in
+`NAT.Backend.Win32`, with the same object interfaces and compile-time selection
+as the existing adapters. It does not import NAT.Core, public GUI packages,
+or other backends.
+
+Build and test on Windows x64 from CMD:
+
+```bat
+build-win32.bat
+tests\run-win32.bat
+bin\win32\win32_preview.exe
+bin\win32\tabs.exe
+bin\win32\dialogs.exe
+```
+
+The IMO-derived batch build locates GPRbuild via the installed PATH, the
+MSYS2 UCRT64 directory (default %SystemDrive%\msys64), or NAT_TOOLCHAIN,
+which may be set to a custom Ada toolchain bin directory. The test script
+runs with assertions enabled and disabled, including the native selector
+and redraw-batching regressions from IMO. The latter uses typed backend
+objects because redraw batching is not exposed by the current public
+Window API. The preview example exits through Application.Stop.
+
+The separate Win32 build directories are `obj/win32` and `bin/win32`.
+Use the Windows batch scripts above for native builds and tests. Run
+`bin/win32/hello.exe` or `bin/win32/test_native_events.exe` on a Windows
+desktop. For cross-compilation, invoke `gprbuild -f -p -P nat.gpr -XNAT_BACKEND=win32`
+directly with an appropriate Windows-target Ada toolchain. Execution requires
+a Windows runtime.
+
+Win32 implements the complete object contract: windows, panels, labels,
+buttons, entries, checkboxes, selectors, tables, menus, styling, layout,
+tabs and reusable custom modal dialogs. Standard dialogs use MessageBoxW
+and the native Unicode Windows Common Item Dialog (IFileDialog), including
+file open, save with overwrite confirmation and folder selection. These
+operations return UTF-8 paths, or an empty string on cancellation; they do
+not open, create or modify files. The Common Item Dialog uses the Windows
+COM STA and links ole32. There is no C/C++ shim.
+
+Tabs use SysTabControl32 with real child window pages. Programmatic
+selection and page removal are silent; native selection changes dispatch
+deferred NAT events. Custom dialogs have independent content and response
+button layouts, disable other ordinary windows for the modal scope, hide
+on completion, preserve widget state, and restore the previous enabled
+states. Closing via the title bar or Escape cancels the modal; Stop from
+a nested application modal cancels it and preserves ordinary windows.
+
+The Win32 batch test script includes the shared backend contract,
+conformance, dialog lifecycle, deferred native queue and dialog widget
+integration tests, as well as native Win32 tab visibility/selection and
+modal response/Stop/exception regressions. Use the existing interactive
+examples to verify real mouse and keyboard interaction and the shell
+dialogs: select an existing file, cancel an open dialog, save with a
+default name and confirm/decline overwriting an existing file, select a
+folder, and exercise a path containing non-ASCII characters. Use a
+temporary test file; the dialog itself never writes it. The automated
+tests do not open interactive standard dialogs.
+
+Win32 uses the same shared contract, Core and public API as the other
+backends. Verification (2026-12-29, 91b4870): the user's Windows test
+output confirms the deferred native queue, dialog widget integration, tab
+and native modal tests passed, followed by the interactive native event
+test (self-destruction, parent destruction and callback exception).
+The tabs and dialogs examples ran, and open, save, folder selection and
+custom person form returned results. The supplied log is a tail of the
+test run, not the complete output for both assertion modes. These results
+support integrating Win32 into main. No additional build or tests were
+executed during integration; platform-specific rendering differences and
+unreported interactive edge cases are not independently certified.
+
+## Application lifecycle
+
+`Application.Create` initializes the session, `Application.Run` enters the
+event loop and `Application.Stop` requests its exit after the current callback.
+Stop does not destroy or hide ordinary windows; it is harmless on a live
+application outside Run and may be called repeatedly. Pending callbacks of
+the stopped run are discarded, and a subsequent Run can reuse the same
+visible windows. If Stop is called from a nested custom modal, the modal
+returns Cancelled without destroying its form. Only Destroy (or finalization)
+releases the application resources. The owner-task restriction still applies.
 
 ## Events (experimental)
-Override `NAT.Buttons.On_Click` on a derived button. Mock clicks dispatch synchronously on the owner task. Core-issued event identities are never reused across incarnations or sessions; stale events are ignored even when backend handles are reused. The internal address conversion is valid only for live, normally finalized tagged objects. Handler exceptions propagate in the mock; native adapters contain application callback exceptions at foreign boundaries. Nested dispatch and application destruction during dispatch or Run are rejected.
+Override `NAT.Buttons.On_Click` on a derived button. Mock clicks dispatch synchronously on the owner task. Core-issued event identities are never reused across incarnations or sessions; stale events are ignored even when backend handles are reused. Event registrations borrow typed references to live tagged objects; destruction unregisters them before finalization. Handler exceptions propagate in the mock; native adapters contain application callback exceptions at foreign boundaries. Nested dispatch and application destruction during dispatch or Run are rejected.
 
 ## wxWidgets backend (experimental)
-On Debian/Ubuntu install `g++ libwxgtk3.2-dev` and run `./build-wx.sh`, then `./bin/hello` or `./bin/test_native_events`. The mock remains the default. Native builds require the GUI owner to be the process main thread. Closing a frame hides it and exits the loop when no visible frames remain; explicit Ada destruction releases resources. Button clicks are queued by event identity; handler exceptions are captured at the C boundary and re-raised after Run. Native cleanup and repeated initialization require platform testing. Shared build directories are retained; the build scripts force recompilation.
+On Debian/Ubuntu install `g++ libwxgtk3.2-dev libgtk-3-dev pkg-config` and run `./build-wx.sh`, then `./bin/hello` or `./bin/test_native_events`. The mock remains the default. Native builds require the GUI owner to be the process main thread. Closing a frame hides it and exits the loop when no visible frames remain; explicit Ada destruction releases resources. Button clicks are queued by event identity; handler exceptions are captured at the C boundary and re-raised after Run. Native cleanup and repeated initialization require platform testing. Shared build directories are retained; the build scripts force recompilation.
 
 ## Native hardening tests
 Run `./tests/run.sh` for mock tests and `./tests/run-wx.sh` for native conformance in both assertion modes (requires a graphical display). Run `./bin/test_native_events` and follow the prompts for self-destruction, parent destruction and handler exception propagation. For optional diagnostics run `valgrind --leak-check=full ./bin/test_conformance` after the native build; toolkit allocations require separate interpretation. Sanitizer and physical native interaction verification remain outstanding; the native queue-injection tests cover stale-event identities.
@@ -227,3 +346,74 @@ backend/assertion-mode runs, including the new tab lifetime test in each
 configuration and 6000 conformance widget trees. No compiler warnings,
 errors or GTK criticals were reported. Physical native event tests remain
 unconfirmed. NAT 0.6.0 is ready for merge.
+
+## Portable layout and presentation extensions
+
+The public API now exposes capabilities already present in the object backend
+contract. No backend interface, runtime selection or application-specific
+dependency was added.
+
+```ada
+Sidebar.Create (Window, Expand => False);
+Sidebar.Set_Minimum_Size (240);
+Navigation.Set_Text_Alignment (NAT.Styles.Left);
+Heading.Set_Text_Alignment (NAT.Styles.Center);
+Navigation.Set_Minimum_Size (0, 32);
+
+-- For an already visible window:
+Window.Begin_Update;
+begin
+   -- Rebuild or update content.
+   null;
+exception
+   when others =>
+      Window.End_Update;
+      raise;
+end;
+Window.End_Update;
+```
+
+- Panel expansion defaults to True; False prevents extra growth along the
+  parent box layout's main axis. Grid placement is unchanged.
+- Minimum dimensions use logical pixels; zero restores the native default.
+  This applies to widgets, not menus or menu items.
+- Labels and buttons support Left, Center and Right text alignment.
+- Redraw batches can be nested and must be paired even on error. They do
+  not change window visibility or dispatch events. Win32 and wxWidgets
+  batch native redraws; GTK3 and Mock may treat them as no-ops.
+- GTK panels use a native drawable event box for explicit background colors.
+  wxWidgets recalculates text geometry after text and font changes, preserves
+  requested minimum sizes across layouts, and lets grid columns grow.
+  On wxGTK3 text alignment is applied to the underlying native labels.
+  The shared `wx-env.sh` obtains wx-config flags and, only on wxGTK3,
+  GTK3 flags through pkg-config.
+- Toolkit-specific CSS and alternate menu-bar placement are deliberately
+  not part of this portable API. Native themes may still limit appearance.
+
+Tests: existing `test_styles` and `test_layout` exercise the public API.
+`tests/run-wx.sh` also builds and runs a native C++ regression for changing
+label geometry, sidebar width and nested redraw batches. The styles example
+demonstrates the new operations. Source changes and script syntax were
+reviewed; compilation, automated tests and visual verification are pending.
+
+### Win32 minimum-size hardening
+
+Explicit minima propagate through nested containers, box layouts and equal
+grid cells. Win32 grows a normal window (or dialog) when necessary, and
+supplies client-size-derived native tracking limits via WM_GETMINMAXINFO.
+Live minimum-size changes re-layout the visible owner; a redraw batch defers
+this until the outer End_Update. Zero removes the corresponding explicit
+limit without shrinking the frame. Minimized/maximized windows are not
+forcibly resized; when the available area is insufficient, content may be
+clipped rather than violate a requested layout-cell minimum. Native selector
+closed-field height remains governed by the native combo box.
+
+`tests/run-win32.bat` includes `test_win32_minimum_sizes` to check actual HWND
+geometry, tracking limits, live changes, nested batches and reset behavior.
+The wxWidgets process shutdown releases remaining redraw lockers before
+native runtime cleanup. The single backend contract and public API are
+unchanged. Native builds and all test execution remain pending.
+
+## Object Core refactor
+
+The internal core is split into Objects (typed bindings, creation and ownership), Events (dispatch, deferred FIFO and modal state), and Session (task ownership). The existing public declarations, single backend contract and four concrete backends are unchanged. The ownership and event regression tests include sibling detachment/rebinding and duplicate creation with an existing event registration. This refactor has been statically reviewed; compilation and tests have not been run.

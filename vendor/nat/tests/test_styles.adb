@@ -30,8 +30,14 @@ begin
    end;
 
    begin
-      Window.Begin_Update;
-      raise Program_Error with "Unbound update target accepted";
+      Label.Set_Minimum_Size (80, 20);
+      raise Program_Error with "Unbound minimum size accepted";
+   exception
+      when NAT.GUI_Error => null;
+   end;
+   begin
+      Button.Set_Text_Alignment (NAT.Styles.Left);
+      raise Program_Error with "Unbound alignment accepted";
    exception
       when NAT.GUI_Error => null;
    end;
@@ -43,17 +49,19 @@ begin
       Label.Create (Panel, "Label");
       Entry_Field.Create (Panel, "Entry");
       Button.Create (Panel, "Button");
-      Menu_Bar.Create (Window, At_Top => False);
-      Menu_Bar.Set_Native_Style ("background-color: #ffffff;");
+      Menu_Bar.Create (Window);
 
       Panel.Set_Background ((245, 245, 245));
-      Panel.Set_Minimum_Size (200, 100);
-      Panel.Set_Native_Style ("border: 1px solid #cccccc; border-radius: 4px;");
-      Label.Set_Left_Aligned;
-      Button.Set_Left_Aligned;
-      Window.Show;
-      Window.Begin_Update;
-      Window.Begin_Update;
+      Panel.Set_Minimum_Size (180);
+      Window.Set_Minimum_Size (320, 200);
+      Label.Set_Minimum_Size (100, 24);
+      Button.Set_Minimum_Size (0, 32);
+      for Alignment in NAT.Styles.Text_Alignment_Type loop
+         Label.Set_Text_Alignment (Alignment);
+         Button.Set_Text_Alignment (Alignment);
+      end loop;
+      Label.Set_Minimum_Size (0);
+      Button.Set_Minimum_Size (0, 0);
       for I in 1 .. 20 loop
          Label.Set_Font_Size (10 + I);
          Label.Set_Font_Weight (NAT.Styles.Bold);
@@ -62,19 +70,22 @@ begin
          Label.Set_Font_Weight (NAT.Styles.Normal);
          Label.Set_Font_Size (12);
       end loop;
-      Window.End_Update;
-      Window.End_Update;
       Entry_Field.Set_Background ((255, 255, 255));
       Entry_Field.Set_Foreground ((0, 0, 0));
       Entry_Field.Set_Font_Size (12);
       Entry_Field.Set_Font_Weight (NAT.Styles.Bold);
       Button.Set_Background ((37, 99, 235));
       Button.Set_Foreground ((255, 255, 255));
-      Button.Set_Native_Style ("border: none; box-shadow: none;");
       Check (Label.Get_Text = "Label" and Entry_Field.Get_Text = "Entry", "styles changed text");
       begin
          Menu_Bar.Set_Font_Size (12);
          raise Program_Error with "Unsupported menu style accepted";
+      exception
+         when NAT.GUI_Error => null;
+      end;
+      begin
+         Menu_Bar.Set_Minimum_Size (120);
+         raise Program_Error with "Unsupported menu minimum size accepted";
       exception
          when NAT.GUI_Error => null;
       end;
@@ -87,13 +98,23 @@ begin
          Local.Set_Background ((255, 0, 0));
       end;
       Check (Panel.Is_Alive, "child finalization");
-      -- Cleanup must release an outstanding redraw batch too.
-      Window.Begin_Update;
       Window.Destroy;
       Check (not Label.Is_Alive and not Entry_Field.Is_Alive, "parent destruction");
       begin
-         Entry_Field.Set_Native_Style ("border: none;");
+         Entry_Field.Set_Background ((0, 0, 0));
          raise Program_Error with "Destroyed style target accepted";
+      exception
+         when NAT.GUI_Error => null;
+      end;
+      begin
+         Label.Set_Text_Alignment (NAT.Styles.Right);
+         raise Program_Error with "Destroyed alignment target accepted";
+      exception
+         when NAT.GUI_Error => null;
+      end;
+      begin
+         Button.Set_Minimum_Size (100);
+         raise Program_Error with "Destroyed minimum size target accepted";
       exception
          when NAT.GUI_Error => null;
       end;

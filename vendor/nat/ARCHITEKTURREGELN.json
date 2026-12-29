@@ -87,7 +87,11 @@
           "visibility": "private"
         },
         {
-          "name": "NAT.Core.Lifetime",
+          "name": "NAT.Core.Objects",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Core.Events",
           "visibility": "public"
         },
         {
@@ -109,6 +113,18 @@
         {
           "name": "NAT.Backend.Selected",
           "visibility": "public"
+        },
+        {
+          "name": "NAT.Backend.Mock",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Backend.GTK",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.Backend.WxWidgets",
+          "visibility": "public"
         }
       ]
     }
@@ -121,6 +137,9 @@
     "foreign_callbacks": "Contain exceptions at the C ABI boundary and re-raise saved Ada exceptions after the native event loop returns.",
     "native_runtime": "Native toolkit runtime lifetime is backend-owned and may span multiple application sessions; session destruction must release session resources without reinitializing process-global toolkits.",
     "native_close": "A native window close hides the window without invalidating the Ada wrapper. The event loop ends when no windows are visible. Explicit Destroy and Finalize release resources; modal close cancels without destroying the dialog.",
-    "finalization_failure": "Automatic Finalize uses the same Destroy mechanism. Backend cleanup during finalization must succeed on the session owner task. Explicit Destroy failures leave retryable handles; failed cleanup at scope exit is an unsupported exceptional case and may leave an invalid wrapper address. No retired-object recovery mechanism."
+    "finalization_failure": "Automatic Finalize uses the same Destroy mechanism. Backend cleanup during finalization must succeed on the session owner task. Explicit Destroy failures leave retryable live backend objects; failed cleanup at scope exit is an unsupported exceptional case and may leave an invalid borrowed wrapper reference. No retired-object recovery mechanism.",
+    "backend_selection": "nat.gpr selects exactly one concrete backend directory at build time. NAT.Backend.Selected is only an ordinary package renaming of that directory’s named backend package; no body or runtime backend selection.",
+    "backend_contract": "All backend-neutral types, errors, callbacks and abstract operations are declared in nat-backend.ads only. Use limited interfaces, typed class-wide factories and object dispatch; no common native handles or widget-kind enum. Every backend primitive follows Object_Operation naming with the declaring interface prefix; factories retain the created object prefix and standard dialogs on Driver use the Dialog_ prefix with an explicit live window parent. Inherited operations keep their original prefix. Public API names remain unprefixed. Concrete backends have no dependencies on NAT.Core, public widgets or sibling backends; NAT.Application registers Core.Events callbacks; Core.Objects owns backend object storage; public package bodies delegate typed operations and translate Backend_Error to public GUI_Error.",
+    "object_core": "Each controlled wrapper owns a typed binding. Core.Objects manages ownership and lifecycle; Core.Events manages event identities and modal dispatch; Core.Session enforces task ownership. No raw Ada address registry, global widget vector or kind enumeration. Widget-specific operations live in their public package bodies."
   }
 }

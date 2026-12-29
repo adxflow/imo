@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 for mode in enabled disabled; do
     ./build-gtk.sh -XNAT_ASSERTIONS="$mode"
+    ./bin/test_backend_contract
     ./bin/test_conformance
     ./bin/test_layout
     ./bin/test_labels

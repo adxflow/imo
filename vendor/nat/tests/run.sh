@@ -10,6 +10,7 @@ for mode in enabled disabled; do
     ./bin/nat-test_faults
     ./bin/nat-test_events
     ./bin/nat-test_dialogs
+    ./bin/test_backend_contract
     ./bin/test_conformance
     ./bin/test_layout
     ./bin/test_labels

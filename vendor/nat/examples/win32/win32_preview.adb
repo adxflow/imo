@@ -82,7 +82,7 @@ procedure Win32_Preview is
    overriding procedure On_Activate (Item : in out Exit_Item) is
       pragma Unreferenced (Item);
    begin
-      Window.Destroy;
+      App.Stop;
    end On_Activate;
    Bar : NAT.Menus.Menu_Bar_Type;
    File_Menu : NAT.Menus.Menu_Type;

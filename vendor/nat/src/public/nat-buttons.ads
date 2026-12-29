@@ -1,9 +1,11 @@
 with NAT.Containers;
 with NAT.Widgets;
+with NAT.Styles;
 package NAT.Buttons is
    type Button_Type is new Widgets.Widget_Type with private;
    procedure Create (Item : in out Button_Type; Parent : in out Containers.Container_Type'Class; Text : String) with Post => Item.Is_Alive;
    procedure On_Click (Item : in out Button_Type);
+   procedure Set_Text_Alignment (Item : in out Button_Type; Alignment : Styles.Text_Alignment_Type);
 private
    type Button_Type is new Widgets.Widget_Type with null record;
 end NAT.Buttons;

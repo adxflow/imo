@@ -14,13 +14,6 @@ package GUI.Style is
    Muted      : constant NAT.Styles.Color_Type := (93, 110, 125);
    Green      : constant NAT.Styles.Color_Type := (31, 119, 88);
 
-   Card_Style : constant String :=
-     "border: 1px solid #d5d9dc; border-radius: 6px;";
-   Nav_Style : constant String :=
-     "border: none; box-shadow: none; background-image: none; border-radius: 3px;"
-     & " padding: 6px 12px; min-height: 20px;";
-
-
    procedure Style_Card (Item : in out NAT.Panels.Panel_Type);
    procedure Style_Label (Item : in out NAT.Labels.Label_Type; Color : NAT.Styles.Color_Type);
    procedure Style_Table (Item : in out NAT.Tables.Table_Type'Class);

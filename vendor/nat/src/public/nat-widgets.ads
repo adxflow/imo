@@ -10,12 +10,9 @@ package NAT.Widgets is
    procedure Set_Foreground (Item : in out Widget_Type; Color : Styles.Color_Type);
    procedure Set_Font_Size (Item : in out Widget_Type; Size : Positive);
    procedure Set_Font_Weight (Item : in out Widget_Type; Weight : Styles.Font_Weight_Type);
-   -- Optional native styling: GTK declarations or complete local CSS rules.
-   -- Non-GTK drivers may ignore these rules.
-   procedure Set_Native_Style (Item : in out Widget_Type; Rule : String);
-   procedure Set_Left_Aligned (Item : in out Widget_Type);
+   -- Zero requests the native default for that dimension.
    procedure Set_Minimum_Size (Item : in out Widget_Type; Width : Natural; Height : Natural := 0);
 private
-   type Widget_Type is abstract new Ada.Finalization.Limited_Controlled with null record;
+   type Widget_Type is abstract new Managed_Object_Type with null record;
    overriding procedure Finalize (Item : in out Widget_Type);
 end NAT.Widgets;

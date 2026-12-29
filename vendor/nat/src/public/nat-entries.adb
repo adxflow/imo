@@ -1,29 +1,46 @@
-with NAT.Core.Lifetime;
-with NAT.Backend;
-with System;
-with System.Address_To_Access_Conversions;
+with NAT.Backend.Selected;
+with NAT.Core.Objects;
 package body NAT.Entries is
-   package Targets is new System.Address_To_Access_Conversions (Entry_Type'Class);
-   procedure Dispatch (Item : System.Address) is
+   package Objects renames NAT.Core.Objects;
+
+   type Entry_Access is access all Backend.Entry_Type'Class;
+   function Native (Item : Objects.Public_Object) return not null Entry_Access is
+     (Entry_Access (Objects.Native (Item)));
+
+   procedure Dispatch (Target : in out Objects.Public_Object) is
    begin
-      Targets.To_Pointer (Item).all.On_Change;
+      Entry_Type'Class (Target).On_Change;
    end Dispatch;
+
    procedure On_Change (Item : in out Entry_Type) is
    begin
       null;
    end On_Change;
+
    procedure Create (Item : in out Entry_Type;
-                     Parent : in out Containers.Container_Type'Class;
-                     Text : String := "") is
+                     Parent : in out Containers.Container_Type'Class; Text : String := "") is
+      function Factory
+        (Owner : in out Backend.Object_Type'Class;
+         Ids : Objects.Event_Array) return Backend.Object_Type'Class is
+         Driver : constant not null access Backend.Driver_Type'Class := Backend.Selected.Driver;
+      begin
+         return Driver.Entry_Create (Backend.Container_Type'Class (Owner), Text, Ids (1));
+      end Factory;
    begin
-      Core.Lifetime.Create (Item'Address, Parent'Address, Backend.Text_Entry, Text, On_Click => Dispatch'Access);
+      Objects.Create_Child (Item, Parent, Factory'Access, Handlers => (1 => Dispatch'Access));
    end Create;
+
    procedure Set_Text (Item : in out Entry_Type; Text : String) is
    begin
-      Core.Lifetime.Set_Text (Item'Address, Text);
+      Native (Item).Entry_Set_Text (Text);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Set_Text;
+
    function Get_Text (Item : Entry_Type) return String is
    begin
-      return Core.Lifetime.Get_Text (Item'Address);
+      return Native (Item).Entry_Get_Text;
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Get_Text;
 end NAT.Entries;

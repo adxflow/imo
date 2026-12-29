@@ -2,25 +2,28 @@
 
 ## Project and current status
 
-NAT (Native Ada Application Toolkit), repository adxflow/nat, local checkout nat-minimal, is an experimental clean-room Ada-native GUI toolkit. Current milestone: 0.6.0 Architecture Review (2026-12-26), verified for merge. The 0.5.9 Styles implementation was merged after the user reported all three automated test suites passing in both assertion modes, and working GTK3 and wxWidgets visual examples. User log nat_tests(1).log verifies all three test scripts in both assertion modes at c88a1fd (92 successful test messages, no reported warnings or errors). User log nat_tests(2).log after e95ed25 confirms all six backend/assertion-mode runs, including the retained Create postconditions and new tab lifetime coverage (98 successful test messages, 6000 conformance widget trees, no reported warnings, errors or GTK criticals). Physical native event tests remain unconfirmed. Earlier checkpoint notes below are historical.
+NAT (Native Ada Application Toolkit), repository adxflow/nat, local checkout nat-minimal, is an experimental clean-room Ada-native GUI toolkit. Current development: Object Core refactor (public API and backend contract unchanged). Previous verified milestone: 0.6.0 Architecture Review (2026-12-26). The 0.5.9 Styles implementation was merged after the user reported all three automated test suites passing in both assertion modes, and working GTK3 and wxWidgets visual examples. User log nat_tests(1).log verifies all three test scripts in both assertion modes at c88a1fd (92 successful test messages, no reported warnings or errors). User log nat_tests(2).log after e95ed25 confirms all six backend/assertion-mode runs, including the retained Create postconditions and new tab lifetime coverage (98 successful test messages, 6000 conformance widget trees, no reported warnings, errors or GTK criticals). Physical native event tests remain unconfirmed. Earlier checkpoint notes below are historical.
 
 ## Design principles
 
 - Ada 2012, idiomatic tagged types, limited controlled objects, simple object-oriented public API.
 - Keep public widget API, core lifecycle/event management and backend adapters separate.
-- Keep the mock backend as the default; GTK3 and wxWidgets are native alternatives.
+- Keep the entire backend contract in the single `nat-backend.ads` spec (no body, no extra shared implementation package). Concrete backends must not import Core, public widget packages or another concrete backend. Register event callbacks through the contract; translate public values and delegate typed operations in the respective public package body.
+- Name every backend primitive using its declaring interface's prefix (`Object_Operation`); factories keep the created object's prefix and the five standard dialog operations on Driver use the Dialog_ prefix. Inherited primitives keep their original prefix. Public API names remain unprefixed.
+- Keep the mock backend as the default; GTK3 and wxWidgets are verified native alternatives; Win32 is a Windows x64 native backend verified by the user for integration into main; Mock remains the default.
+- Give each concrete backend its own named package (`NAT.Backend.Mock`, `NAT.Backend.GTK`, `NAT.Backend.WxWidgets`, `NAT.Backend.Win32`). `NAT_BACKEND` selects one source directory at build time; `NAT.Backend.Selected` is only a spec-level package renaming. Do not introduce runtime backend selection.
 - Use native controls and native layout rather than custom drawing. Exact native metrics may differ.
 - Avoid speculative abstractions, unnecessary refactoring and unrelated changes.
 - Prefer overridable event methods over application-side callback pointer plumbing.
 - Programmatic initialization and setters must not emit user change events.
-- Keep public behavior consistent across all three backends.
+- Keep public behavior consistent across backends; use native Win32 controls/dialogs rather than silently simulating missing features.
 - Extend existing contracts and tests when adding widgets; do not bypass the core.
 
 ## Lifecycle and event invariants
 
-Public widgets are limited controlled objects. Core registry tracks stable object addresses as identities (not dereferenced by the lifetime registry) and native handles. Parent-child relationships use stable Ada object addresses. Absence of a bound identity represents Unbound. Preserve the three lifecycle states Unbound, Alive and Destroying. NAT.Containers remains the type-safe parent abstraction. Do not retain active container references across callbacks.
+Public widgets and the application are limited controlled objects. Core.Objects owns a typed binding per wrapper; the binding owns its allocated class-wide backend object and links to the parent and children. No raw Ada address registry, global widget vector or widget-kind enumeration. Preserve the three lifecycle states Unbound, Alive and Destroying. NAT.Containers remains the type-safe parent abstraction. Core.Events maintains the non-reused IDs, borrowed typed targets, dispatch and modal state; Core.Session owns the task check. Never retain active container references across callbacks.
 
-All object operations and finalization occur on the session owner task; native GUI work requires the main OS thread. Reject reentrant lifecycle mutation. Backend Create rolls back on failure. Failed Destroy retains a valid handle for retry; parent destruction may already have removed children. Automatic Finalize uses the same Destroy path; backend cleanup during finalization must succeed. Failure at scope exit can leave an invalid registry address and continued GUI use is unsupported. Do not add a separate retired-resource/session-recovery mechanism.
+All object operations and finalization occur on the session owner task; native GUI work requires the main OS thread. Reject reentrant lifecycle mutation. Backend Create rolls back on failure. Failed Destroy retains a live backend object for retry; parent destruction may already have removed children. Automatic Finalize uses the same Destroy path; backend cleanup during finalization must succeed. Failure at scope exit can leave invalid borrowed references and continued GUI use is unsupported. Do not add a separate retired-resource/session-recovery mechanism.
 
 Event identities are core-issued and never reused across incarnations or sessions. Ignore stale events even when native handles are reused. Only dispatch to live objects. Reject nested dispatch and application destruction during dispatch or Run. Mock button clicks dispatch synchronously; native events are deferred in FIFO order. Exceptions must not cross foreign callback boundaries; capture and re-raise after Run as appropriate. Preserve self-destruction and parent-destruction behavior during handlers.
 
@@ -263,81 +266,288 @@ After the architecture review, the user explicitly chose to retain the simple Li
 
 The original mock fault tests for explicit destruction failure/retry and existing regressions are retained. Shared conformance covers tab creation and selection, invalid index, scope exit and recursive cleanup. User log nat_tests(2).log confirms all three scripts passed in both assertion modes after e95ed25, including Tab lifetime tests passed in all six configurations. No compiler warnings, errors or GTK criticals were reported. Physical native event tests remain outstanding.
 
-## Local IMO snapshot — redraw batching
+## Backend package separation (2026-12-29)
 
-The bundled snapshot supports `Window.Begin_Update` / `Window.End_Update`
-as a synchronous visual batching hint. Only the wxWidgets implementation
-suppresses redraws (`wxWindowUpdateLocker`); GTK and mock retain their
-defaults. Preserve balanced and nested batches, live-window validation,
-and release all lockers before destroying the native window. Do not wrap
-arbitrary event callbacks or modal loops in implicit redraw locks. The Ada
-style test and native wx presentation regression cover the new calls,
-nested updates, page replacement and destruction with a pending lock.
-GNAT/GPRbuild and native development headers are unavailable in the editing
-environment; actual compile and visual checks remain pending.
+On `feature/backend-interface`, the concrete GTK3, wxWidgets and Mock
+implementations now live in their own named packages. Each backend directory
+contains a spec-only `NAT.Backend.Selected` package renaming, selected by
+`nat.gpr`. No runtime selector or factory was added; the existing driver
+accessor, abstract operations, public widgets, core and native event logic
+are unchanged. The mock fault injection self-reference now uses the concrete
+package name. All three existing backend source directories and build
+commands remain unchanged.
 
-## Local Win32 preview
+Local Linux GNAT 14.2.0/GPRbuild verification: `./tests/run.sh` passed in
+both assertion modes (including 2,000 conformance widget trees total). All
+GTK programs compiled and linked in both modes against the installed GTK3
+runtime libraries using local linker flags. The wxWidgets Ada adapter and
+core lifetime body compiled in both modes. No warnings or test failures
+were reported in these checks. Native runtime tests and the full wxWidgets
+C++ build remain pending: no graphical display or wx development headers
+are available here. Re-run `./tests/run-gtk.sh` and `./tests/run-wx.sh` on a
+system with the native development packages and a display before merging.
 
-The additional build selection is intentionally isolated: Windows x64,
-direct Unicode Win32 C imports from Ada, native basic widgets, box layout
-and deferred events using core-issued identities. No new public API or
-core lifecycle changes. Unsupported abstract operations raise GUI_Error;
-do not silently simulate them. The preview is not a full conformance
-backend yet. Build with build-win32.bat and run bin/win32/win32_preview.exe.
-The developer confirmed the initial basic window working. The next local
-milestone adds native checkbox, selector, report-mode ListView and HMENU
-menu support. No change to public types, core dispatch or other adapters.
-Keep 1-based selection, native cell ownership, silent programmatic changes
-and deferred user events. Native menu bars remain at the system position.
-The shared checkbox, selector, table, cell and menu tests are built by
-build-win32.bat and run in both assertion modes by tests/run-win32.bat.
-The new controls and event paths await native Windows verification.
+## Independent backend contract (2026-12-29)
 
-The IMO GUI trial adds content-based non-expanding panel sizing, uniform
-grid layout, minimum sizes, native fonts, GDI background brushes and label,
-entry and table foreground colours; release owned GDI resources on native
-destruction. Button/selector/checkbox colours follow the Windows theme.
-Native message and confirmation dialogs use MessageBoxW (No is default).
-File/custom dialogs and tabs remain unsupported; CSS and redraw batching
-retain no-op defaults. Keep public/core and GTK/wx/mock unchanged. The
-new src/frontend/gui/build_win32.bat target keeps IMO's diagnostic console
-and produces bin/imo_gui_win32.exe. Compilation and visual verification
-of this milestone remain pending on Windows.
+All common backend value types, handles, GUI_Error identity, event callbacks
+and 35 abstract operations now reside in the single `nat-backend.ads` spec.
+The contract has only an Ada standard-library context dependency; concrete
+backends have no Core, public-widget or sibling-backend dependency. Core
+registers the library-lifetime event handler and active-modal-event query
+before application creation and translates public layout, style, table and
+dialog types without changing any public widget package. The mock's reentry
+fault injection receives the same Core.Destroy operation from the fault test
+as a test-only callback, preserving the original lifecycle checks. Backend
+selection remains a compile-time package renaming. Native bindings, C++ ABI
+and lifecycle/event semantics are intended to remain unchanged.
 
-### Win32 presentation polish
+Static source/dependency and override-coverage checks passed. At the user's
+request, no compilation or runtime test was performed for this change. Run
+all three existing test scripts in both assertion modes when requested.
 
-The developer confirmed the initial IMO GUI running on Windows (screenshot
-also shows field-level validation). Preserve native BUTTON input and event
-semantics; use the standard BS_OWNERDRAW paint hook only for explicitly
-coloured buttons, with native pressed/focus indicators. No new public
-widget API or GUI application code. Unstyled panels borrow the nearest
-ancestor brush only while painting; they do not own it. Text controls
-use owned 10 pt Segoe UI fonts by default, including the list-view header.
-The Win32 script now runs the existing style test in both assertion modes.
-The follow-up visual polish and automated tests await Windows verification.
+## Typed creation and standard-dialog contract (2026-12-29)
 
-### Win32 redraw batching
+The single backend spec now declares 52 abstract operations, including 15
+specific Create_* operations instead of a generic abstract Create. Only
+applicable parameters are passed, including positive window/dialog sizes,
+typed event identities and Boolean Checked. Object_Handle excludes zero
+for successful creation and object operations; the core uses it for live
+registry nodes and retains Handle_Type/No_Handle for transitional values.
+Kind_Type is retained only for Core/adapter classification, and each concrete
+backend independently reuses its own private creation/rollback helper.
+The wxWidgets C++ ABI is unchanged; initial checkbox state is converted to
+its pre-existing native encoding only inside the wx adapter.
 
-The developer confirmed the presentation polish and reported navigation
-flicker. IMO already pairs Window.Begin_Update / End_Update including on
-exceptions; keep the application and public/core API unchanged. Win32 now
-tracks a per-frame nesting depth, sends WM_SETREDRAW only on the outer
-batch of a shown frame, defers layout during Show/WM_SIZE, moves controls
-with repaint disabled, and schedules client/child redrawing at thaw rather
-than invalidating the native menu or title bar. Close and destroy cancel
-an outstanding suspension; exceptional exit from update/layout thaws the
-frame before re-raising. The new Windows-only test exercises hidden and
-unrelated frames, nested batches, page replacement, final native geometry,
-close during update and destruction with pending update. The test scripts
-include it in both assertion modes. Native compilation and flicker testing
-remain pending in the Windows environment.
+Row_Index, Column_Index and Item_Index document 1-based positional indices;
+Row_Selection and Item_Selection allow zero for no selection. Message, Confirm,
+Open_File, Save_File and Select_Directory replace the generic standard-dialog
+operations. The native adapters can still use their private mode helpers.
+Core retains the existing exception-safe modal scope and the public widget
+specifications are unchanged. Extended existing mock dialog and fault tests
+for one-shot message consumption, selected/cancelled file and directory
+results and nonzero handles.
 
-### Win32 selector presentation
+Static operation-profile and dependency checks passed for all three adapters;
+no compilation or runtime test execution was performed per the user's request.
 
-At ef1d92e the developer reported seven passing Win32 tests in both assertion
-modes. Keep the native COMBOBOX and shared selector API; empty Win32 selectors
-are disabled until populated, and the popup height follows the native font
-and number of items up to ten rows. A Windows-only test covers enable/disable,
-geometry before and after layout/font changes, and preserving selection. Run
-it through tests/run-win32.bat in both assertion modes. Native verification
-of the new regression remains pending.
+## Internal widget classification
+
+`Kind_Type` is removed from `nat-backend.ads` because none of the 52 abstract
+operations requires it. Each concrete adapter owns its local widget-kind
+enum; Core owns the separate enum used by its lifetime registry. Public
+widget bodies refer only to Core.Lifetime for creation classifications and
+no longer import NAT.Backend. No new shared package or generic factory was
+introduced. Native mappings, callback behavior and public specifications are
+unchanged. Static dependency and contract checks passed; no compilation or
+runtime tests were performed per the user's request.
+
+## Backend contract readability review
+
+The single spec groups creation and operations by capability and uses consistent
+declaration formatting. Preserve the existing Table_, Menu_ and Dialog_
+prefixes; Table_Clear_Rows, Table_Set_Selected_Row, Table_Get_Selected_Row and
+Dialog_Add_Response_Button describe their exact effects. Standard backend
+dialogs use Show_Message, Confirm, Select_File, Select_Save_Path and
+Select_Directory; reusable custom modals use Create_Dialog,
+Dialog_Add_Response_Button, Run_Modal and End_Modal. Public widget API names
+remain unchanged. Set_Layout requires positive Columns and the event query
+parameter is named Belongs_To_Active_Dialog. Add operation-specific GUI_Error
+diagnostic messages rather than a shared logging subsystem. Keep all 52
+abstract operations and existing callback/lifetime behavior; do not introduce
+additional shared packages or speculative widget operations.
+
+Static operation-profile and dependency checks passed for all three adapters.
+No compilation or runtime test execution was performed per the user's request.
+
+## Explicit Object_Operation backend names
+
+All 56 abstract operations use the Object_Operation naming convention, including
+creation, application lifecycle and dialogs. Label and Entry text operations and
+Selector and Tab_Bar selection operations are independent contract primitives;
+tab setters take positive Tab_Index and tab getters return Tab_Selection (zero
+means no selection). Shared capabilities use Object_Destroy, Widget_Show,
+Widget_Set_* styles, Container_Set_Layout (panel/tab) and Driver_Set_Event_Callbacks.
+Concrete adapters may reuse their own private implementation helpers without
+adding shared backend packages. The public application API, compile-time backend
+selection and native ABI are unchanged.
+
+Static operation-profile and dependency checks passed for all three adapters.
+No compilation or runtime test execution was performed per the user's request.
+
+
+## Object backend contract development branch (2026-12-29)
+
+On `feature/object-backend`, replace the former handle-based Driver
+contract with the agreed Ada-native hierarchy of 19 limited interfaces
+(including Driver). The contract remains a single file with no body,
+`Backend_Error : exception;`, typed limited class-wide factories and
+object-specific dispatch. No contract-wide handles, kind enums or
+platform pointers. Core owns each class-wide allocation and frees it
+after successful native Destroy; public wrapper identities and existing
+lifetime/event/modal invariants remain. Only Backend_Error is translated
+to public GUI_Error; preserve application callback exceptions.
+
+The adapters for GTK3, wxWidgets and Mock reuse their own native helpers
+and local native identities; they may be simplified independently later.
+All four container types support layout, including window content separate
+from menu bars and custom dialog content separate from response buttons.
+New contract capabilities include minimum sizes, panel expansion, label/
+button alignment and optional window redraw batching. Public specifications
+are unchanged. Win32 remains a future standalone adapter (the older IMO
+vendor implementation was consulted during design, not imported).
+The direct object-contract test is integrated into all three test scripts
+in both assertion modes, alongside the existing public API tests.
+
+No compilation or test execution per explicit user instruction. Static
+source/interface checks only. Run the tests on request before merging.
+Native alignment, new layouts, class-wide allocation/deallocation and
+native modal/lifetime behavior require verification.
+
+
+## Object backend naming convention (2026-12-29)
+
+All 62 contract operations (60 abstract, two optional null operations) use
+Object_Operation names. This includes Driver_Set_Event_Callbacks, inherited
+Object_/Widget_/Container_ operations, Window_ standard dialogs and updates,
+and Dialog_ custom modal operations. The 15 typed factories retain their
+existing names. Only primitive identifiers and their references are renamed
+in the contract, three backend adapters, Core and the direct backend test.
+The public API, native bindings, operation profiles and behavior are unchanged
+by design. No compilation or tests were run at the user's request.
+
+
+## Standard dialog ownership (2026-12-29)
+
+The five synchronous standard dialogs are Driver operations with an explicit
+live Window_Type'Class parent and the Dialog_ prefix: Dialog_Show_Message,
+Dialog_Confirm, Dialog_Select_File, Dialog_Select_Save_Path and
+Dialog_Select_Directory. Window is not responsible for creating dialogs.
+Reusable Dialog_Type operations remain unchanged. Core preserves its modal
+scope and error translation; the GTK3, wxWidgets and Mock adapters preserve
+their native behavior and local helpers. No compilation or tests were run.
+
+
+## Application_Stop (2026-12-29)
+
+The contract now has 63 operations (61 abstract, two optional null). The
+public NAT.Application.Stop dispatches to Application_Stop on the live
+backend object. The owner-task and lifetime checks remain enforced.
+Stop is idempotent, exits after the current callback, preserves ordinary
+windows and widgets, discards queued callbacks of the stopped run, and
+allows Run again. A modal nested in Run is cancelled without destruction;
+a standalone modal is not an application Run. New modal calls during
+stopping are rejected. GTK quits its outer loop after modal unwinding,
+wxWidgets invalidates posted NAT events by epoch, and Mock simulates stop.
+The existing backend contract, mock event/modal and native queue tests
+cover idle stop, callback stop, lifecycle and restart. Compilation and
+test execution remain pending by user request.
+
+
+## Win32 preview import (2026-12-29)
+
+Imported the Unicode Windows x64 adapter from adxflow/imo, vendor source blob
+f384f9f9ecc79509f0d279aceaf6c9ba71a63e47. Ported its native helpers to the
+63-operation limited-object contract, with callback registration, typed
+factories, Stop and backend-local native handles. No public API or shared
+contract changes. Select win32 at compile time in nat.gpr. Existing
+GTK3, wxWidgets and Mock implementations remain unchanged.
+
+This is a preview, not a fully conforming fourth backend: custom Dialog,
+Tab_Bar/Tab and file/directory selectors remain unsupported as in the
+vendor source, and raise Backend_Error. Preview smoke/regression tests are
+separate from the existing full suites. Native layout/style/event parity
+and Windows x64 ABI behavior need verification. No compilation or tests
+were performed per user instruction. Keep this on feature/win32-backend
+until Windows verification and completion of the missing functionality.
+
+
+## Windows build scripts (2026-12-29)
+
+Use the IMO-derived build-win32.bat and tests/run-win32.bat on Windows x64;
+toolchain discovery retains the vendor MSYS2 UCRT64 and NAT_TOOLCHAIN
+options. Isolate Win32 build outputs in obj/win32 and bin/win32. The vendor
+Win32 preview and
+selector regression are retained, and the vendor update-batching regression
+now exercises typed backend objects directly (no new public API).
+No compilation or test execution performed.
+
+
+## Win32 contract completion (2026-12-29)
+
+The user reported the initial Windows build and preview working. Implemented
+native file open/save/folder selection with IFileDialog (COM STA, ole32,
+Unicode paths, cancellation and ownership cleanup), reusable custom dialogs
+with native response buttons and modal-aware deferred dispatch, and
+SysTabControl32 tabs with independent child page layouts. Modal scopes
+restore enabled states and discard events belonging to the closed modal;
+Stop cancels a nested modal without destroying widgets. The shared
+63-operation contract, Core, public API and other adapters remain unchanged.
+
+The Windows batch runner includes the shared contract,
+conformance, dialog lifecycle, native queue/widget integration and
+Win32-specific tab/modal regression tests in both assertion modes.
+Interactive dialogs.exe and tabs.exe are built on Win32 as well. The
+interactive file/directory dialogs are not opened by automated tests.
+No compilation or test execution was performed by the assistant per user
+instruction. The subsequent user verification is recorded below.
+
+
+## Win32 verification and integration (2026-12-29)
+
+The user's Windows log at 91b4870 confirms PASS for test_native_queue
+(deferred queue and dialog widget integration), test_win32_tabs and
+test_win32_dialogs. The user also ran test_native_events: REMOVE_SELF,
+REMOVE_PARENT and FAIL passed. tabs.exe and dialogs.exe ran successfully;
+file open, save path, folder selection and custom person form returned
+results. The provided test log is a tail; it does not enumerate every
+test or both assertion modes. Do not invent additional verification.
+
+The user approved merging feature/win32-backend into main. Main now has
+four independent compile-time-selectable backend implementations using
+the unchanged 19-interface, 63-operation contract. No public API, Core,
+backend contract or other adapter changes were needed for Win32. No
+additional build or test execution was performed during integration.
+
+
+## Windows scripts cleanup (2026-12-29)
+
+Removed the redundant Win32 shell wrappers. Use build-win32.bat and
+tests/run-win32.bat on Windows; cross-compilation remains possible by
+invoking GPRbuild directly with the appropriate target toolchain.
+No compilation or tests were run.
+
+## Portable layout/presentation extension (2026-12-29)
+
+The user approved extending NAT on main before migrating IMO's vendored fork.
+The public API exposes the existing contract's Panel.Create Expand option,
+Widget.Set_Minimum_Size, Label/Button.Set_Text_Alignment (NAT.Styles.Left,
+Center, Right), and Window.Begin_Update/End_Update. Existing defaults and the
+single nat-backend.ads contract remain unchanged. Core performs validation
+and dispatch; Mock and Win32 already implement the required contract. GTK
+panels have an event-box wrapper for explicit backgrounds; wxWidgets updates
+text geometry, minimum-size layout, growable grid columns and scoped native
+redraw batching. wxGTK3 alignment uses native GTK3 controls; wx builds now
+source wx-env.sh (GTK3 development flags needed only for wxGTK3). No raw CSS,
+alternate menu position or IMO changes. Added public API regression scenarios,
+a native wx label-layout regression and updated styles example. Static review
+and shell syntax checks only; per user instruction, do not compile or run
+tests unless explicitly asked. All new build and runtime verification remains
+pending.
+
+## Minimum-size implementation review
+
+The follow-up review identified Win32 minimum sizes being stored without
+native tracking or live relayout, and a wxWidgets shutdown ordering risk.
+The Win32 adapter now propagates explicit constraints through nested
+containers and box/grid layouts, enforces top-level tracking limits,
+grows normal frames when needed and updates visible layouts immediately
+or at the end of a redraw batch. Zero restores the native default without
+forcing a shrink; maximized/minimized frames are not forcibly resized.
+The native combo-box closed field retains native height behavior. wxWidgets
+releases redraw lockers before wxEntryCleanup. Added Win32 native geometry
+regression coverage. No new public methods, backend contract changes, IMO
+changes, builds or test runs.
+
+### Object Core refactor (current)
+
+Replaces the historical Core.Lifetime unit with Core.Objects and Core.Events; Core.Session is retained. The public package bodies dispatch widget-specific operations directly through typed backend interfaces. Visible public declarations, the backend contract, and all concrete backends stay unchanged. No compilation or tests were requested; perform only static review until the user explicitly requests a build or test run.

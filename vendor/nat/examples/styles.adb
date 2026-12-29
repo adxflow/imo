@@ -23,6 +23,7 @@ begin
 
    Heading.Create (Panel, "Native Ada Application Toolkit");
    Heading.Set_Font_Size (20);
+   Heading.Set_Text_Alignment (NAT.Styles.Center);
    Heading.Set_Font_Weight (NAT.Styles.Bold);
    Heading.Set_Foreground ((36, 54, 75));
 
@@ -33,9 +34,11 @@ begin
    Entry_Field.Set_Foreground ((34, 34, 34));
    Entry_Field.Set_Font_Size (12);
 
-   Actions.Create (Panel);
+   Actions.Create (Panel, Expand => False);
    Actions.Set_Layout (NAT.Layout.Horizontal, Padding => 0, Spacing => 8);
    Primary.Create (Actions, "Primary Button");
+   Primary.Set_Minimum_Size (160, 36);
+   Primary.Set_Text_Alignment (NAT.Styles.Left);
    Primary.Set_Background ((37, 99, 235));
    Primary.Set_Foreground ((255, 255, 255));
    Primary.Set_Font_Weight (NAT.Styles.Bold);
@@ -45,6 +48,7 @@ begin
    Success.Set_Foreground ((255, 255, 255));
 
    Warning.Create (Panel, "Warning Label");
+   Warning.Set_Text_Alignment (NAT.Styles.Right);
    Warning.Set_Background ((254, 242, 242));
    Warning.Set_Foreground ((185, 28, 28));
    Warning.Set_Font_Weight (NAT.Styles.Bold);

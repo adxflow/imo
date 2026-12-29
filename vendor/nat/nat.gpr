@@ -20,21 +20,20 @@ project NAT is
       when "gtk" =>
          for Languages use ("Ada");
          for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/gtk", "examples", "tests");
-      when "win32" =>
-         for Languages use ("Ada");
-         for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/win32", "examples/win32", "tests", "tests/win32");
       when "wxwidgets" =>
          for Languages use ("Ada", "C++");
          for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/wxwidgets", "examples", "tests");
+      when "win32" =>
+         for Languages use ("Ada");
+         for Source_Dirs use ("src/public", "src/core", "src/backend", "src/backend/win32", "examples", "examples/win32", "tests", "tests/win32");
    end case;
    case Backend is
       when "mock" =>
-         for Excluded_Source_Files use ("test_native_events.adb", "test_native_queue.adb");
+         for Excluded_Source_Files use ("test_native_events.adb", "test_native_queue.adb", "test_win32_preview.adb");
       when "gtk" | "wxwidgets" =>
-         for Excluded_Source_Files use ("nat-test_faults.adb", "nat-test_events.adb", "nat-test_dialogs.adb");
+         for Excluded_Source_Files use ("nat-test_faults.adb", "nat-test_events.adb", "nat-test_dialogs.adb", "test_win32_preview.adb");
       when "win32" =>
-         for Excluded_Source_Files use ("nat-test_faults.adb", "nat-test_events.adb", "nat-test_dialogs.adb",
-                                        "test_native_events.adb", "test_native_queue.adb");
+         for Excluded_Source_Files use ("nat-test_faults.adb", "nat-test_events.adb", "nat-test_dialogs.adb");
    end case;
    case Backend is
       when "win32" =>
@@ -45,16 +44,19 @@ project NAT is
          for Exec_Dir use "bin";
    end case;
    case Backend is
-      when "win32" =>
-         for Main use ("win32_preview.adb", "test_checkboxes.adb", "test_selectors.adb",
-                       "test_tables.adb", "test_table_cells.adb", "test_menus.adb", "test_styles.adb",
-                       "test_win32_updates.adb", "test_win32_selectors.adb");
       when "mock" =>
-   for Main use ("hello.adb", "layout.adb", "labels.adb", "entries.adb", "checkboxes.adb", "selectors.adb", "tables.adb", "menus.adb", "dialogs.adb", "tabs.adb", "styles.adb", "test_styles.adb", "test_dialogs.adb", "test_menus.adb", "test_table_cells.adb", "test_tables.adb", "test_selectors.adb", "test_checkboxes.adb", "test_entries.adb", "test_labels.adb", "test_lifetime.adb",
+   for Main use ("hello.adb", "layout.adb", "labels.adb", "entries.adb", "checkboxes.adb", "selectors.adb", "tables.adb", "menus.adb", "dialogs.adb", "tabs.adb", "styles.adb", "test_styles.adb", "test_backend_contract.adb", "test_dialogs.adb", "test_menus.adb", "test_table_cells.adb", "test_tables.adb", "test_selectors.adb", "test_checkboxes.adb", "test_entries.adb", "test_labels.adb", "test_lifetime.adb",
                  "test_ownership.adb", "test_exceptions.adb",
                  "test_finalization.adb", "test_stress.adb", "nat-test_faults.adb", "nat-test_events.adb", "nat-test_dialogs.adb", "test_conformance.adb", "test_layout.adb");
       when "wxwidgets" | "gtk" =>
-         for Main use ("hello.adb", "layout.adb", "labels.adb", "entries.adb", "checkboxes.adb", "selectors.adb", "tables.adb", "menus.adb", "dialogs.adb", "tabs.adb", "styles.adb", "test_styles.adb", "test_dialogs.adb", "test_menus.adb", "test_table_cells.adb", "test_tables.adb", "test_selectors.adb", "test_checkboxes.adb", "test_entries.adb", "test_labels.adb", "test_native_events.adb", "test_native_queue.adb", "test_conformance.adb", "test_layout.adb");
+         for Main use ("hello.adb", "layout.adb", "labels.adb", "entries.adb", "checkboxes.adb", "selectors.adb", "tables.adb", "menus.adb", "dialogs.adb", "tabs.adb", "styles.adb", "test_styles.adb", "test_backend_contract.adb", "test_dialogs.adb", "test_menus.adb", "test_table_cells.adb", "test_tables.adb", "test_selectors.adb", "test_checkboxes.adb", "test_entries.adb", "test_labels.adb", "test_native_events.adb", "test_native_queue.adb", "test_conformance.adb", "test_layout.adb");
+      when "win32" =>
+         for Main use ("hello.adb", "layout.adb", "labels.adb", "entries.adb", "checkboxes.adb", "selectors.adb", "tables.adb", "menus.adb", "dialogs.adb", "tabs.adb", "styles.adb", "win32_preview.adb",
+                       "test_win32_preview.adb", "test_win32_updates.adb", "test_win32_minimum_sizes.adb", "test_win32_selectors.adb", "test_win32_tabs.adb", "test_win32_dialogs.adb",
+                       "test_lifetime.adb", "test_ownership.adb", "test_exceptions.adb", "test_finalization.adb", "test_stress.adb",
+                       "test_backend_contract.adb", "test_conformance.adb", "test_dialogs.adb", "test_native_queue.adb",
+                       "test_layout.adb", "test_labels.adb", "test_styles.adb", "test_entries.adb", "test_checkboxes.adb",
+                       "test_selectors.adb", "test_table_cells.adb", "test_tables.adb", "test_menus.adb", "test_native_events.adb");
    end case;
    package Compiler is
       for Default_Switches ("C++") use ("-std=c++11", "-g") & Wx_Cxxflags & San_Flags;
@@ -72,7 +74,7 @@ project NAT is
          when "gtk" =>
             for Default_Switches ("Ada") use Gtk_Libs & San_Flags;
          when "win32" =>
-            for Default_Switches ("Ada") use ("-luser32", "-lgdi32", "-lkernel32", "-lcomctl32") & San_Flags;
+            for Default_Switches ("Ada") use ("-luser32", "-lgdi32", "-lcomctl32", "-lkernel32", "-lole32") & San_Flags;
          when "mock" =>
             for Default_Switches ("Ada") use San_Flags;
       end case;

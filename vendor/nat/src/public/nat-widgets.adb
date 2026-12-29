@@ -1,39 +1,85 @@
-with NAT.Core.Lifetime;
+with NAT.Backend;
+with NAT.Core.Objects;
 
 package body NAT.Widgets is
-   function Is_Alive (Item : Widget_Type) return Boolean is (Core.Lifetime.Is_Alive (Item'Address));
+   package Objects renames NAT.Core.Objects;
+   type Widget_Access is access all Backend.Widget_Type'Class;
+
+   function Native (Item : Widget_Type) return not null Widget_Access is
+      Object : constant Objects.Object_Access := Objects.Native (Item);
+   begin
+      if Object.all not in Backend.Widget_Type'Class then
+         raise GUI_Error with "Styles are not supported for this widget";
+      end if;
+      return Widget_Access (Object);
+   end Native;
+
+   function Is_Alive (Item : Widget_Type) return Boolean is (Objects.Is_Alive (Item));
+
    procedure Destroy (Item : in out Widget_Type) is
-   begin Core.Lifetime.Destroy (Item'Address); end Destroy;
+   begin
+      Objects.Destroy (Item);
+   end Destroy;
+
    overriding procedure Finalize (Item : in out Widget_Type) is
-   begin Destroy (Item); end Finalize;
+   begin
+      Objects.Finalize (Item);
+   end Finalize;
+
    procedure Show (Item : in out Widget_Type) is
-   begin Core.Lifetime.Show (Item'Address); end Show;
+      Object : constant Objects.Object_Access := Objects.Native (Item);
+   begin
+      if Object.all in Backend.Dialog_Type'Class then
+         raise GUI_Error with "Use Show_Modal for dialogs";
+      elsif Object.all in Backend.Widget_Type'Class then
+         Backend.Widget_Type'Class (Object.all).Widget_Show;
+      end if;
+      -- Native menus and their items are shown with their owning frame.
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
+   end Show;
+
    procedure Set_Background (Item : in out Widget_Type; Color : Styles.Color_Type) is
    begin
-      Core.Lifetime.Set_Background (Item'Address, Color);
+      Native (Item).Widget_Set_Background
+        ((Backend.Color_Component (Color.Red),
+          Backend.Color_Component (Color.Green),
+          Backend.Color_Component (Color.Blue)));
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Set_Background;
+
    procedure Set_Foreground (Item : in out Widget_Type; Color : Styles.Color_Type) is
    begin
-      Core.Lifetime.Set_Foreground (Item'Address, Color);
+      Native (Item).Widget_Set_Foreground
+        ((Backend.Color_Component (Color.Red),
+          Backend.Color_Component (Color.Green),
+          Backend.Color_Component (Color.Blue)));
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Set_Foreground;
+
    procedure Set_Font_Size (Item : in out Widget_Type; Size : Positive) is
    begin
-      Core.Lifetime.Set_Font_Size (Item'Address, Size);
+      Native (Item).Widget_Set_Font_Size (Size);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Set_Font_Size;
+
    procedure Set_Font_Weight (Item : in out Widget_Type; Weight : Styles.Font_Weight_Type) is
    begin
-      Core.Lifetime.Set_Font_Weight (Item'Address, Weight);
+      Native (Item).Widget_Set_Font_Weight
+        ((case Weight is
+           when Styles.Normal => Backend.Normal,
+           when Styles.Bold => Backend.Bold));
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Set_Font_Weight;
-   procedure Set_Native_Style (Item : in out Widget_Type; Rule : String) is
-   begin
-      Core.Lifetime.Set_Native_Style (Item'Address, Rule);
-   end Set_Native_Style;
-   procedure Set_Left_Aligned (Item : in out Widget_Type) is
-   begin
-      Core.Lifetime.Set_Left_Aligned (Item'Address);
-   end Set_Left_Aligned;
+
    procedure Set_Minimum_Size (Item : in out Widget_Type; Width : Natural; Height : Natural := 0) is
    begin
-      Core.Lifetime.Set_Minimum_Size (Item'Address, Width, Height);
+      Native (Item).Widget_Set_Minimum_Size (Width, Height);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Set_Minimum_Size;
 end NAT.Widgets;

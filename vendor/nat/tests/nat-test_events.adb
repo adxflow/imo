@@ -20,6 +20,7 @@ procedure NAT.Test_Events is
       Remove_Parent : Boolean := False;
       Nested : Boolean := False;
       Nested_Run : Boolean := False;
+      Stop_Loop : Boolean := False;
       Event : NAT.Backend.Event_Id := NAT.Backend.No_Event;
    end record;
    overriding procedure On_Click (Item : in out Test_Button);
@@ -31,6 +32,15 @@ procedure NAT.Test_Events is
       if Item.Remove_Parent then Panel.Destroy; end if;
       if Item.Nested then Mock.Click (Item.Event); end if;
       if Item.Nested_Run then App.Run; end if;
+      if Item.Stop_Loop then
+         App.Stop;
+         App.Stop; -- Idempotent while unwinding.
+         begin
+            App.Destroy;
+            raise Program_Error with "Destroyed application before Run returned";
+         exception when GUI_Error => null;
+         end;
+      end if;
    end On_Click;
    Button : Test_Button;
    type Test_Selector is new NAT.Selectors.Selector_Type with record
@@ -77,9 +87,9 @@ procedure NAT.Test_Events is
    Action : Test_Menu_Item;
    function U (Source : String) return Ada.Strings.Unbounded.Unbounded_String
      renames Ada.Strings.Unbounded.To_Unbounded_String;
-   Old_Handle : NAT.Backend.Handle_Type;
+   Old_Handle : Mock.Handle_Type;
    Old_Event, New_Event, Old_Activation : NAT.Backend.Event_Id;
-   use type NAT.Backend.Handle_Type;
+   use type Mock.Handle_Type;
    procedure Check (Condition : Boolean) is
    begin
       if not Condition then raise Program_Error with "Event test failed"; end if;
@@ -91,6 +101,12 @@ begin
    Button.Create (Panel, "Click");
    Old_Handle := Mock.Last_Handle;
    Old_Event := Mock.Last_Event;
+   -- A rejected duplicate Create must not invalidate the original event.
+   begin
+      Button.Create (Panel, "Duplicate");
+      raise Program_Error with "Duplicate Create accepted";
+   exception when GUI_Error => null;
+   end;
    Mock.Click (Old_Event);
    Check (Button.Count = 1);
    Button.Fail := True;
@@ -245,5 +261,25 @@ begin
    Check (Action.Count = 3);
    App.Destroy;
    Mock.Click (New_Event);
+   -- Stop from a callback leaves the session and widget tree alive.
+   App.Create;
+   Window.Create (App, "Stop", 400, 300);
+   Panel.Create (Window);
+   Button.Create (Panel, "Stop");
+   Button.Count := 0;
+   Button.Remove_Parent := False;
+   Button.Stop_Loop := True;
+   New_Event := Mock.Last_Event;
+   Window.Show;
+   App.Stop;
+   Mock.Queue_Click (New_Event);
+   App.Run;
+   Check (Button.Count = 1 and App.Is_Alive and Window.Is_Alive and Button.Is_Alive);
+   App.Stop;
+   Mock.Queue_Click (New_Event);
+   App.Run;
+   Check (Button.Count = 2 and Window.Is_Alive and Button.Is_Alive);
+   App.Destroy;
+   Check (not Button.Is_Alive and Mock.Live_Count = 0);
    Ada.Text_IO.Put_Line ("Event tests passed");
 end NAT.Test_Events;

@@ -4,12 +4,11 @@ package body GUI.Style is
    procedure Style_Card (Item : in out NAT.Panels.Panel_Type) is
    begin
       Item.Set_Background (White);
-      Item.Set_Native_Style (Card_Style);
    end Style_Card;
 
    procedure Style_Label (Item : in out NAT.Labels.Label_Type; Color : NAT.Styles.Color_Type) is
    begin
-      Item.Set_Left_Aligned;
+      Item.Set_Text_Alignment (NAT.Styles.Left);
       Item.Set_Foreground (Color);
    end Style_Label;
 
@@ -17,9 +16,6 @@ package body GUI.Style is
    begin
       Item.Set_Background (White);
       Item.Set_Foreground (Navy);
-      Item.Set_Native_Style
-        ("* { border: none; background-image: none; } "
-         & "*:selected { background-color: #b9d7ee; color: #223448; }");
    end Style_Table;
 
    procedure Set_Field_Message (Label : in out NAT.Labels.Label_Type;

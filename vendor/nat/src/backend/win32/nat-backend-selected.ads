@@ -1,3 +1,4 @@
-package NAT.Backend.Selected is
-   function Driver return not null access Driver_Type'Class;
-end NAT.Backend.Selected;
+with NAT.Backend.Win32;
+
+-- Selected by nat.gpr at build time; no runtime backend selection.
+package NAT.Backend.Selected renames NAT.Backend.Win32;

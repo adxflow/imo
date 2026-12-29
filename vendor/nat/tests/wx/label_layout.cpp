@@ -1,4 +1,4 @@
-// Native geometry regression: dynamic labels and flat navigation controls.
+// Native geometry regression: dynamic labels, minimum sizes and redraw batching.
 #include "nat_wx.h"
 #include <wx/wx.h>
 #ifdef NAT_WX_GTK3
@@ -68,10 +68,7 @@ int main() {
     auto button = dynamic_cast<wxButton*>(wxWindow::FindWindowByLabel("Navigation"));
     require(button != nullptr, "find navigation button");
     require(nat_wx_set_background(nav, 247, 249, 250), "navigation background");
-    require(nat_wx_set_native_style(nav,
-        "border: none; box-shadow: none; background-image: none; border-radius: 3px;"
-        " padding: 6px 12px; min-height: 20px;"), "navigation CSS");
-    require(nat_wx_set_left_aligned(nav), "navigation alignment");
+    require(nat_wx_set_text_alignment(nav, 0), "navigation alignment");
     require(nat_wx_set_minimum_size(nav, 0, 32), "navigation minimum height");
     const int content = create(2, body);
     const int value = create(4, content, "0");
@@ -91,11 +88,6 @@ int main() {
     auto child = native_label(native);
     require(GTK_IS_LABEL(child) && gtk_label_get_xalign(GTK_LABEL(child)) == 0.0f,
             "navigation text is not left-aligned");
-    auto context = gtk_widget_get_style_context(native);
-    GtkBorder border;
-    gtk_style_context_get_border(context, GTK_STATE_FLAG_NORMAL, &border);
-    require(border.left == 0 && border.right == 0 && border.top == 0 && border.bottom == 0,
-            "navigation button still has a native border");
 #endif
     require(nat_wx_set_background(nav, 219, 234, 248), "selected navigation color");
     require(nat_wx_set_font_weight(nav, 1), "selected navigation weight");
@@ -109,10 +101,7 @@ int main() {
 
     require(button->GetSize().y >= 32, "navigation minimum lost after font change");
 #ifdef NAT_WX_GTK3
-    // State updates must retain the scoped flat style and alignment.
-    gtk_style_context_get_border(context, GTK_STATE_FLAG_NORMAL, &border);
-    require(border.left == 0 && border.right == 0 && border.top == 0 && border.bottom == 0,
-            "navigation style lost after selection");
+    // Font changes must preserve alignment.
     child = native_label(native);
     require(GTK_IS_LABEL(child) && gtk_label_get_xalign(GTK_LABEL(child)) == 0.0f,
             "navigation alignment lost after selection");

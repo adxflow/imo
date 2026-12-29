@@ -47,15 +47,16 @@ enum Widget_Kind : int {
     Kind_Tab = 14
 };
 struct Node { Widget_Kind kind; wxWindow* window; long long event; nat_click click; int spacing; wxSizer* content; int mode; std::string plain_text; bool updating; bool selection_pending; long long activation;
-    wxMenuBar* bar; wxMenu* menu; wxMenuItem* item; int parent; wxSizer* actions;
-    wxSize minimum;
-    bool background_set;
-    bool left_aligned;
+    wxMenuBar* bar; wxMenu* menu; wxMenuItem* item; int parent; wxSizer* actions; int minimum_width; int minimum_height;
+    int text_alignment; // 0 = native default, 1..3 = explicit alignment
     std::vector<std::unique_ptr<wxWindowUpdateLocker>> update_locks;
 };
 std::map<int, Node> nodes;
 int last = 0;
 bool running = false;
+bool stop_requested = false;
+// A stop invalidates already posted NAT callbacks, even on a later Run.
+unsigned long long event_epoch = 0;
 wxDialog* active_modal = nullptr;
 int active_custom = 0;
 unsigned long long modal_generation = 0;
@@ -68,6 +69,9 @@ std::thread::id runtime_owner;
 void shutdown_runtime() noexcept {
     if (!runtime_ready) return;
     try {
+        // Lockers hold native window pointers. Release them before wxEntryCleanup
+        // destroys the remaining windows, not during static map destruction.
+        for (auto& pair : nodes) pair.second.update_locks.clear();
         wxTheApp->DeletePendingEvents();
         wxTheApp->ProcessIdle();
         wxTheApp->OnExit();
@@ -108,20 +112,25 @@ int event_dialog(long long event) {
     return 0;
 }
 void deliver_event(long long event, nat_click click, unsigned long long generation) {
-    if (!loop_active() || (generation && (!active_custom || generation != modal_generation ||
-                                           !active_modal->IsModal()))) return;
+    if (!loop_active() || stop_requested ||
+        (generation && (!active_custom || generation != modal_generation ||
+                        !active_modal->IsModal()))) return;
     if (click && !click(event)) {
         if (active_modal && active_modal->IsModal()) active_modal->EndModal(wxID_CANCEL);
         else if (running) wxTheApp->ExitMainLoop();
     }
+    // A stop from a modal child first ends that modal. Once the outer
+    // callback returns, the application loop is again the active loop.
+    if (running && stop_requested && !active_modal) wxTheApp->ExitMainLoop();
 }
 void post_event(long long event, nat_click click) {
-    if (!loop_active() || !event) return;
+    if (!loop_active() || stop_requested || !event) return;
     const int owner = event_dialog(event);
     if (owner && owner != active_custom) return;
     const auto generation = owner ? modal_generation : 0;
-    wxTheApp->CallAfter([event, click, generation]() {
-        deliver_event(event, click, generation);
+    const auto epoch = event_epoch;
+    wxTheApp->CallAfter([event, click, generation, epoch]() {
+        if (epoch == event_epoch) deliver_event(event, click, generation);
     });
 }
 struct Modal_Scope {
@@ -169,7 +178,7 @@ void update_text_minimum(wxWindow* w, const wxSize& requested = wxSize(0, 0)) {
 }
 
 void stop_if_hidden() {
-    if (!running) return;
+    if (!running || stop_requested) return;
     for (const auto& pair : nodes)
         if (pair.second.kind == Kind_Window && pair.second.window &&
             pair.second.window->IsShown()) return;
@@ -245,6 +254,7 @@ extern "C" int nat_wx_create(int kind_id, int parent, const char* text,
             auto dialog = new wxDialog(p->second.window, wxID_ANY, label, wxDefaultPosition,
                 wxSize(width, height), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
             w.reset(dialog);
+            dialog->SetClientSize(width, height);
             auto root = new wxBoxSizer(wxVERTICAL);
             dialog->SetSizer(root);
             auto content = new wxBoxSizer(wxVERTICAL);
@@ -267,9 +277,12 @@ extern "C" int nat_wx_create(int kind_id, int parent, const char* text,
             auto frame = new wxFrame(nullptr, wxID_ANY, label, wxDefaultPosition,
                                      wxSize(width, height));
             w.reset(frame);
+            frame->SetClientSize(width, height);
             frame->SetSizer(new wxBoxSizer(wxVERTICAL));
-            frame->Bind(wxEVT_CLOSE_WINDOW, [frame](wxCloseEvent& e) {
+            frame->Bind(wxEVT_CLOSE_WINDOW, [frame, id](wxCloseEvent& e) {
                 if (e.CanVeto()) e.Veto();
+                auto it = nodes.find(id);
+                if (it != nodes.end()) it->second.update_locks.clear();
                 frame->Hide();
                 stop_if_hidden();
             });
@@ -297,10 +310,9 @@ extern "C" int nat_wx_create(int kind_id, int parent, const char* text,
                 post_event(event, click);
             });
         } else if (kind == Kind_Label && container) {
-            wxString literal = label;
-            literal.Replace("&", "&&");
-            auto control = new wxStaticText(p->second.window, wxID_ANY, literal);
+            auto control = new wxStaticText(p->second.window, wxID_ANY, wxEmptyString);
             w.reset(control);
+            control->SetLabelText(label);
             update_text_minimum(control);
         } else if (kind == Kind_Text_Entry && container) {
             auto entry = new wxTextCtrl(p->second.window, wxID_ANY, label);
@@ -330,13 +342,15 @@ extern "C" int nat_wx_create(int kind_id, int parent, const char* text,
             control->SetMinSize(wxSize(240, 150));
             auto changed = [id, event, click](wxListEvent&) {
                 auto it = nodes.find(id);
-                if (!loop_active() || it == nodes.end() || it->second.updating ||
+                if (!loop_active() || stop_requested || it == nodes.end() || it->second.updating ||
                     it->second.selection_pending) return;
                 const int owner = event_dialog(event);
                 if (owner && owner != active_custom) return;
                 const auto generation = owner ? modal_generation : 0;
                 it->second.selection_pending = true;
-                wxTheApp->CallAfter([id, event, click, generation]() {
+                const auto epoch = event_epoch;
+                wxTheApp->CallAfter([id, event, click, generation, epoch]() {
+                    if (epoch != event_epoch) return;
                     auto current = nodes.find(id);
                     if (current == nodes.end() || current->second.event != event) return;
                     if (generation && (!active_custom || generation != modal_generation)) return;
@@ -367,7 +381,7 @@ extern "C" int nat_wx_create(int kind_id, int parent, const char* text,
                     ? static_cast<int>(wxALIGN_TOP) : static_cast<int>(wxEXPAND);
                 const int border = parent_node.mode == 1 ? wxRIGHT : wxBOTTOM;
                 parent_node.content->Add(w.get(),
-                    ((kind == Kind_Panel && expand != 0) || kind == Kind_Table || kind == Kind_Tab_Bar) && parent_node.mode != 2 ? 1 : 0,
+                    ((kind == Kind_Panel && expand) || kind == Kind_Table || kind == Kind_Tab_Bar) && parent_node.mode != 2 ? 1 : 0,
                     flags | border, parent_node.spacing);
             }
         } catch (...) { nodes.erase(id); throw; }
@@ -410,8 +424,6 @@ extern "C" int nat_wx_destroy(int handle) {
             nodes.erase(it);
         } else {
             auto w = it->second.window;
-            // Release outstanding redraw locks before destroying their window.
-            it->second.update_locks.clear();
             if (it->second.kind == Kind_Tab) {
                 auto p = nodes.find(it->second.parent);
                 if (p == nodes.end()) return 0;
@@ -431,6 +443,7 @@ extern "C" int nat_wx_destroy(int handle) {
                 for (const auto& pair : nodes)
                     if (pair.second.window == parent && pair.second.content)
                         pair.second.content->Detach(w);
+            it->second.update_locks.clear();
             w->Hide();
             // Top-level windows must use wxWidgets deferred destruction.
             if (it->second.kind == Kind_Window) {
@@ -456,7 +469,9 @@ extern "C" int nat_wx_show(int handle) {
         if (it == nodes.end() || !it->second.window) return 0;
         if (it->second.kind == Kind_Window) {
             auto window = it->second.window;
-            const wxSize minimum = window->GetSizer()->GetMinSize();
+            wxSize minimum = window->GetSizer()->GetMinSize();
+            if (it->second.minimum_width > minimum.x) minimum.x = it->second.minimum_width;
+            if (it->second.minimum_height > minimum.y) minimum.y = it->second.minimum_height;
             // Respect the current frame size instead of fitting it down
             // to the initial contents (e.g. a short status label).
             // Empty sizers must not produce zero-size GTK resize requests.
@@ -479,6 +494,7 @@ extern "C" int nat_wx_begin_update(int handle) {
         auto it = nodes.find(handle);
         if (it == nodes.end() || it->second.kind != Kind_Window) return 0;
         auto& node = it->second;
+        if (!node.window->IsShown()) return 1;
         std::unique_ptr<wxWindowUpdateLocker> lock(new wxWindowUpdateLocker(node.window));
         node.update_locks.push_back(std::move(lock));
         return 1;
@@ -500,7 +516,7 @@ extern "C" int nat_wx_end_update(int handle) {
 extern "C" int nat_wx_run(int handle) {
     try {
         auto it = nodes.find(handle);
-        if (it == nodes.end() || it->second.kind != Kind_Application || running) return 0;
+        if (it == nodes.end() || it->second.kind != Kind_Application || running || active_modal) return 0;
         bool visible = false;
         for (const auto& pair : nodes)
             if (pair.second.kind == Kind_Window && pair.second.window->IsShown()) visible = true;
@@ -508,11 +524,31 @@ extern "C" int nat_wx_run(int handle) {
         // OnRun may enable exit-on-last-frame by default; use MainLoop
         // directly so only NAT controls the end of each session loop.
         wxTheApp->SetExitOnFrameDelete(false);
+        stop_requested = false;
         running = true;
         wxTheApp->MainLoop();
         running = false;
+        stop_requested = false;
         return 1;
-    } catch (...) { running = false; return 0; }
+    } catch (...) { running = false; stop_requested = false; return 0; }
+}
+
+extern "C" int nat_wx_stop(int handle) {
+    try {
+        auto it = nodes.find(handle);
+        if (it == nodes.end() || it->second.kind != Kind_Application) return 0;
+        if (!running || stop_requested) return 1;
+        stop_requested = true;
+        ++event_epoch;
+        for (auto& pair : nodes) pair.second.selection_pending = false;
+        if (active_modal) {
+            if (active_modal->IsModal()) active_modal->EndModal(wxID_CANCEL);
+            // deliver_event exits the outer loop after modal unwinding.
+        } else {
+            wxTheApp->ExitMainLoop();
+        }
+        return 1;
+    } catch (...) { return 0; }
 }
 
 static int queue_test(int count, bool activation, bool buttons_only = false) {
@@ -531,9 +567,10 @@ static int queue_test(int count, bool activation, bool buttons_only = false) {
         const auto click = button->click;
         // The test can deliberately queue a click before ShowModal begins.
         const auto generation = event_dialog(event) ? modal_generation + 1 : 0;
+        const auto epoch = event_epoch;
         for (int i = 0; i < count; ++i)
-            wxTheApp->CallAfter([event, click, generation]() {
-                deliver_event(event, click, generation);
+            wxTheApp->CallAfter([event, click, generation, epoch]() {
+                if (epoch == event_epoch) deliver_event(event, click, generation);
             });
         return 1;
     } catch (...) { return 0; }
@@ -554,7 +591,7 @@ extern "C" int nat_wx_message_dialog(int parent, const char* title, const char* 
                                       int kind, int confirm) {
     try {
         auto p = nodes.find(parent);
-        if (p == nodes.end() || p->second.kind != Kind_Window || active_modal || kind < 0 || kind > 2) return -1;
+        if (p == nodes.end() || p->second.kind != Kind_Window || active_modal || stop_requested || kind < 0 || kind > 2) return -1;
         const long icon = kind == 0 ? wxICON_INFORMATION : (kind == 1 ? wxICON_WARNING : wxICON_ERROR);
         const long style = confirm ? wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION : wxOK | icon;
         wxMessageDialog dialog(p->second.window, wxString::FromUTF8(text), wxString::FromUTF8(title), style);
@@ -567,7 +604,7 @@ extern "C" int nat_wx_message_dialog(int parent, const char* title, const char* 
 extern "C" const char* nat_wx_file_dialog(int parent, const char* title, const char* name, int mode) {
     try {
         auto p = nodes.find(parent);
-        if (p == nodes.end() || p->second.kind != Kind_Window || active_modal || mode < 0 || mode > 2) return nullptr;
+        if (p == nodes.end() || p->second.kind != Kind_Window || active_modal || stop_requested || mode < 0 || mode > 2) return nullptr;
         static std::string path;
         wxString value;
         path.clear();
@@ -613,7 +650,7 @@ extern "C" int nat_wx_dialog_add_button(int handle, const char* text, int result
 extern "C" int nat_wx_show_modal(int handle) {
     try {
         auto it = nodes.find(handle);
-        if (it == nodes.end() || it->second.kind != Kind_Dialog || active_modal) return -1;
+        if (it == nodes.end() || it->second.kind != Kind_Dialog || active_modal || stop_requested) return -1;
         auto dialog = static_cast<wxDialog*>(it->second.window);
         Modal_Scope scope(dialog, handle);
         dialog->Layout();
@@ -645,8 +682,10 @@ extern "C" int nat_wx_menu_add_separator(int handle) {
 extern "C" int nat_wx_layout(int handle, int mode, int padding, int spacing, int columns) {
     try {
         auto it = nodes.find(handle);
-        if (it == nodes.end() || (it->second.kind != Kind_Panel && it->second.kind != Kind_Tab) || columns <= 0 ||
-            mode < 0 || mode > 2 || padding < 0 || spacing < 0) return 0;
+        if (it == nodes.end() ||
+            (it->second.kind != Kind_Window && it->second.kind != Kind_Panel &&
+             it->second.kind != Kind_Dialog && it->second.kind != Kind_Tab) ||
+            columns <= 0 || mode < 0 || mode > 2 || padding < 0 || spacing < 0) return 0;
         auto w = it->second.window;
         if (it->second.content->GetItemCount() != 0) return 0;
         std::unique_ptr<wxSizer> inner;
@@ -656,12 +695,24 @@ extern "C" int nat_wx_layout(int handle, int mode, int padding, int spacing, int
             inner = std::move(grid);
         }
         else inner.reset(new wxBoxSizer(mode == 0 ? wxVERTICAL : wxHORIZONTAL));
-        std::unique_ptr<wxBoxSizer> outer(new wxBoxSizer(wxVERTICAL));
         auto content = inner.get();
-        outer->Add(content, 1, wxEXPAND | wxALL, padding);
-        outer->SetMinSize(it->second.minimum);
-        inner.release();
-        w->SetSizer(outer.release());
+        if (it->second.kind == Kind_Dialog) {
+            // Replace only the content slot. The native response row is independent.
+            auto root = w->GetSizer();
+            auto slot = root->GetItem(static_cast<size_t>(0));
+            if (!slot || slot->GetSizer() != it->second.content) return 0;
+            // AssignSizer releases the old, empty content sizer.
+            slot->AssignSizer(inner.release());
+            content->SetContainingWindow(w);
+            slot->SetBorder(padding);
+            slot->SetFlag(wxEXPAND | wxALL);
+        } else {
+            std::unique_ptr<wxBoxSizer> outer(new wxBoxSizer(wxVERTICAL));
+            outer->Add(content, 1, wxEXPAND | wxALL, padding);
+            inner.release();
+            outer->SetMinSize(wxSize(it->second.minimum_width, it->second.minimum_height));
+            w->SetSizer(outer.release());
+        }
         it->second.content = content;
         it->second.spacing = mode == 2 ? 0 : spacing;
         it->second.mode = mode;
@@ -679,9 +730,8 @@ bool valid_rgb(int red, int green, int blue) {
 }
 void refresh_geometry(Node& node) {
     auto w = node.window;
-    // Keep alignment when the selected button's font weight changes.
-    if (node.left_aligned) {
 #ifdef NAT_WX_GTK3
+    if (node.text_alignment) {
         auto widget = w->GetHandle() ? GTK_WIDGET(w->GetHandle()) : nullptr;
         while (widget && !GTK_IS_LABEL(widget) && GTK_IS_BIN(widget)) {
             widget = gtk_bin_get_child(GTK_BIN(widget));
@@ -689,75 +739,65 @@ void refresh_geometry(Node& node) {
         }
         if (widget && GTK_IS_LABEL(widget)) {
             gtk_widget_set_halign(widget, GTK_ALIGN_FILL);
-            gtk_label_set_xalign(GTK_LABEL(widget), 0.0f);
+            gtk_label_set_xalign(GTK_LABEL(widget), (node.text_alignment - 1) * 0.5f);
         }
-#else
-        if (node.kind == Kind_Button && !(w->GetWindowStyleFlag() & wxBU_LEFT))
-            w->SetWindowStyleFlag((w->GetWindowStyleFlag() & ~wxBU_RIGHT) | wxBU_LEFT);
-#endif
     }
-    update_text_minimum(w, node.minimum);
-    // Invalidate all ancestors before laying out from the outside in.
-    // Otherwise an inner sizer can be laid out using its old allocation.
+#endif
+    update_text_minimum(w, wxSize(node.minimum_width, node.minimum_height));
     std::vector<wxWindow*> parents;
     for (auto parent = w->GetParent(); parent; parent = parent->GetParent()) {
         parent->InvalidateBestSize();
         parents.push_back(parent);
     }
-    for (auto parent = parents.rbegin(); parent != parents.rend(); ++parent) {
+    // Lay out from the outside in, using the new parent allocations.
+    if (w->IsTopLevel() && w->IsShownOnScreen()) w->Layout();
+    for (auto parent = parents.rbegin(); parent != parents.rend(); ++parent)
         if ((*parent)->IsShownOnScreen()) (*parent)->Layout();
-    }
+    if (!w->IsTopLevel() && w->GetSizer() && w->IsShownOnScreen()) w->Layout();
     w->Refresh();
 }
-#ifdef NAT_WX_GTK3
-// wxGTK uses real GTK widgets. Scope CSS to the native widget's context;
-// never register it on the screen, where it could restyle unrelated controls.
-constexpr const char* native_style_key = "nat-wx-native-style";
-constexpr const char* background_style_key = "nat-wx-background";
-GtkWidget* gtk_widget(wxWindow* w) {
-    return w && w->GetHandle() ? GTK_WIDGET(w->GetHandle()) : nullptr;
-}
-bool apply_css(GtkWidget* widget, const char* key, const std::string& rule,
-               guint priority = GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1) {
-    if (!widget) return false;
-    const std::string css = rule.find('{') == std::string::npos
-        ? "* { " + rule + " }" : rule;
-    GtkCssProvider* provider = gtk_css_provider_new();
-    GError* error = nullptr;
-    if (!gtk_css_provider_load_from_data(provider, css.c_str(), -1, &error)) {
-        if (error) {
-            std::fprintf(stderr, "NAT wxGTK CSS: %s\n", error->message);
-            g_error_free(error);
-        }
-        g_object_unref(provider);
-        return false;
-    }
-    GtkStyleContext* context = gtk_widget_get_style_context(widget);
-    auto previous = static_cast<GtkCssProvider*>(g_object_get_data(G_OBJECT(widget), key));
-    gtk_style_context_add_provider(context, GTK_STYLE_PROVIDER(provider),
-                                   priority);
-    if (previous) gtk_style_context_remove_provider(context, GTK_STYLE_PROVIDER(previous));
-    // The widget owns our provider reference; GTK owns the context reference.
-    g_object_set_data_full(G_OBJECT(widget), key, provider, g_object_unref);
-    gtk_widget_queue_resize(widget);
-    return true;
-}
-bool apply_button_background(wxWindow* w) {
-    auto widget = gtk_widget(w);
-    if (!widget || !GTK_IS_BUTTON(widget) ||
-        !g_object_get_data(G_OBJECT(widget), native_style_key)) return true;
-    const wxColour color = w->GetBackgroundColour();
-    if (!color.IsOk()) return true;
-    return apply_css(widget, background_style_key,
-        "background-color: rgb(" + std::to_string(color.Red()) + "," +
-        std::to_string(color.Green()) + "," + std::to_string(color.Blue()) + ");");
-}
-#endif
 wxFont current_font(wxWindow* w) {
     wxFont font = w->GetFont();
     if (!font.IsOk()) font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
     return font;
 }
+}
+extern "C" int nat_wx_set_minimum_size(int handle, int width, int height) {
+    try {
+        auto w = style_window(handle);
+        if (!w || width < 0 || height < 0) return 0;
+        const wxSize minimum(width == 0 ? -1 : width, height == 0 ? -1 : height);
+        auto& node = nodes.at(handle);
+        node.minimum_width = width;
+        node.minimum_height = height;
+        if (w->GetSizer()) w->GetSizer()->SetMinSize(wxSize(width, height));
+        if (w->IsTopLevel()) w->SetMinClientSize(minimum);
+        else if (node.kind != Kind_Label && node.kind != Kind_Button)
+            w->SetMinSize(minimum);
+        refresh_geometry(node);
+        return 1;
+    } catch (...) { return 0; }
+}
+extern "C" int nat_wx_set_text_alignment(int handle, int alignment) {
+    try {
+        auto it = nodes.find(handle);
+        if (it == nodes.end() || alignment < 0 || alignment > 2) return 0;
+        auto w = it->second.window;
+        if (it->second.kind == Kind_Button) {
+            long flags = w->GetWindowStyleFlag() & ~(wxBU_LEFT | wxBU_RIGHT);
+            if (alignment == 0) flags |= wxBU_LEFT;
+            else if (alignment == 2) flags |= wxBU_RIGHT;
+            w->SetWindowStyleFlag(flags);
+        } else if (it->second.kind == Kind_Label) {
+            long flags = w->GetWindowStyleFlag() & ~(wxALIGN_RIGHT | wxALIGN_CENTER_HORIZONTAL);
+            if (alignment == 1) flags |= wxALIGN_CENTER_HORIZONTAL;
+            else if (alignment == 2) flags |= wxALIGN_RIGHT;
+            w->SetWindowStyleFlag(flags);
+        } else return 0;
+        it->second.text_alignment = alignment + 1;
+        refresh_geometry(it->second);
+        return 1;
+    } catch (...) { return 0; }
 }
 extern "C" int nat_wx_set_background(int handle, int red, int green, int blue) {
     try {
@@ -765,10 +805,6 @@ extern "C" int nat_wx_set_background(int handle, int red, int green, int blue) {
         if (!w || !valid_rgb(red, green, blue)) return 0;
         // Native controls may retain theme-specific rendering.
         w->SetBackgroundColour(wxColour(red, green, blue));
-        nodes.at(handle).background_set = true;
-#ifdef NAT_WX_GTK3
-        if (!apply_button_background(w)) return 0;
-#endif
         w->Refresh();
         return 1;
     } catch (...) { return 0; }
@@ -803,50 +839,6 @@ extern "C" int nat_wx_set_font_weight(int handle, int weight) {
         font.SetWeight(weight == 1 ? wxFONTWEIGHT_BOLD : wxFONTWEIGHT_NORMAL);
         w->SetFont(font);
         refresh_geometry(nodes.at(handle));
-        return 1;
-    } catch (...) { return 0; }
-}
-
-extern "C" int nat_wx_set_native_style(int handle, const char* rule) {
-    try {
-        auto it = nodes.find(handle);
-        if (it == nodes.end() || !rule) return 0;
-        // A wxFrame menu bar is managed natively, outside the content sizer.
-        if (it->second.kind == Kind_Menu_Bar) return 1;
-#ifdef NAT_WX_GTK3
-        auto w = it->second.window;
-        if (!w || !apply_css(gtk_widget(w), native_style_key, rule,
-                             GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 2)) return 0;
-        if (it->second.kind == Kind_Button && it->second.background_set &&
-            !apply_button_background(w)) return 0;
-        refresh_geometry(it->second);
-#endif
-        return 1;
-    } catch (...) { return 0; }
-}
-extern "C" int nat_wx_set_left_aligned(int handle) {
-    try {
-        auto it = nodes.find(handle);
-        if (it == nodes.end() || (it->second.kind != Kind_Button && it->second.kind != Kind_Label)) return 0;
-        it->second.left_aligned = true;
-        refresh_geometry(it->second);
-        return 1;
-    } catch (...) { return 0; }
-}
-extern "C" int nat_wx_set_minimum_size(int handle, int width, int height) {
-    try {
-        auto it = nodes.find(handle);
-        if (it == nodes.end() || width < 0 || height < 0) return 0;
-        if (it->second.kind == Kind_Menu_Bar) return 1;
-        auto w = it->second.window;
-        if (!w) return 0;
-        const wxSize minimum(width, height);
-        it->second.minimum = minimum;
-        // A container's requested floor must not override its children's minima.
-        if (auto sizer = w->GetSizer()) sizer->SetMinSize(minimum);
-        else if (it->second.kind != Kind_Button && it->second.kind != Kind_Label)
-            w->SetMinSize(wxSize(width ? width : -1, height ? height : -1));
-        refresh_geometry(it->second);
         return 1;
     } catch (...) { return 0; }
 }

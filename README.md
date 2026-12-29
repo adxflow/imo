@@ -384,7 +384,7 @@ The default GUI does not compile or link SQLite sources. The default
 application and tests do not depend on NAT.
 
 NAT is included as a full source snapshot under `vendor/nat` at upstream
-commit `e43bd34`, with documented local layout and GTK presentation extensions. No separate checkout, submodule, `NAT_DIR` or external
+commit `8c5be5523d4cb88f1799f8612aae40eead49a106`, without local patches. No separate checkout, submodule, `NAT_DIR` or external
 `GPR_PROJECT_PATH` is needed. See [vendor/README.md](vendor/README.md) for
 provenance and update policy. Native GTK or wxWidgets system libraries are
 still required for the corresponding real GUI backend.
@@ -461,12 +461,11 @@ The script selects the SQLite executable for dependency collection and keeps
 a console for startup diagnostics. This new Windows SQLite combination
 requires verification on a Windows machine.
 
-### Experimental native Windows GUI
+### Native Windows GUI
 
-The bundled Ada-only Win32 adapter can now be selected for the IMO GUI.
+The bundled Ada-only Win32 adapter can be selected for the IMO GUI.
 The application and every entity page use the same public NAT API as GTK
-and wxWidgets. The experimental build keeps a separate executable and
-console diagnostics. From the repository root in PowerShell:
+and wxWidgets. This build keeps a separate executable and console diagnostics. From the repository root in PowerShell:
 
 ```powershell
 .\src\frontend\gui\build_win32.bat
@@ -485,17 +484,17 @@ $env:Path = "C:\msys64\ucrt64\bin;$env:Path"
 ```
 
 This optional Win32 SQLite build has not yet been verified or packaged for
-standalone distribution. The existing Memory Win32 build is unchanged.
+standalone distribution. The Memory and SQLite build targets remain separate.
 
-The developer confirmed the initial IMO/Win32 build running on Windows.
-The subsequent visual polish awaits a rebuild. The driver
-supports box/grid layout, minimum sizes, basic native font and colour
-styling, table selection, system menus and MessageBoxW confirmations.
-Explicitly styled buttons honor foreground/background colours, and unstyled
-panels inherit the parent background. Other theme-drawn controls retain
-system colours. CSS is an optional no-op. Win32 supports nested window
-redraw batching, non-painting layout moves and deferred content redraw. File/custom dialogs and tabs remain
-unsupported. The default wxWidgets build is unchanged.
+The previous vendored IMO/Win32 build was confirmed running on Windows.
+The current upstream NAT snapshot adds native tabs, file/directory selection
+and modal dialogs. It supports box/grid layout, minimum sizes, basic native
+font and colour styling, table selection, system menus and redraw batching.
+The IMO GUI uses only portable NAT operations: left text alignment, colours,
+minimum sizes, layout and native menus. Local GTK CSS and custom menu placement
+have been removed. Native theme details, menu position and table selection
+appearance can differ across platforms. The updated IMO integration requires
+fresh builds, component tests and visual verification on Linux and Windows.
 
 For the standalone NAT preview:
 
@@ -505,7 +504,7 @@ For the standalone NAT preview:
 .\vendor\nat\tests\run-win32.bat
 ```
 
-See [vendor/README.md](vendor/README.md) for the scope of the local Win32 adapter.
+See [vendor/README.md](vendor/README.md) for the snapshot provenance and native backend verification status.
 
 The mock backend can be used to compile without native GUI libraries:
 

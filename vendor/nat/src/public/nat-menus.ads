@@ -8,8 +8,7 @@ package NAT.Menus is
 
    -- One native menu bar per window.
    procedure Create (Item : in out Menu_Bar_Type;
-                     Parent : in out Windows.Window_Type'Class;
-                     At_Top : Boolean := True)
+                     Parent : in out Windows.Window_Type'Class)
      with Post => Item.Is_Alive;
    procedure Create (Item : in out Menu_Type;
                      Parent : in out Menu_Bar_Type'Class; Text : String)

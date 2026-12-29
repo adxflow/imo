@@ -22,6 +22,7 @@ procedure NAT.Test_Dialogs is
    Deferred_Order : Natural := 0;
    In_Outer : Boolean := False;
    Fail_Inner : Boolean := False;
+   Stop_In_Modal : Boolean := False;
 
    procedure Check (Condition : Boolean; Text : String) is
    begin
@@ -34,9 +35,16 @@ procedure NAT.Test_Dialogs is
       pragma Unreferenced (Item);
    begin
       Outer_Count := Outer_Count + 1;
-      if Outer_Count = 1 then
+      if Stop_In_Modal then
          In_Outer := True;
-         Mock.Set_Dialog_Result (D.Accepted);
+         Mock.Queue_Modal_Click (Other_Event);
+         Mock.Queue_Modal_Click (Inner_Event);
+         Mock.Queue_Modal_Click (Inner_Event);
+         Check (Dialog.Show_Modal = D.Cancelled, "Stop must cancel the active modal");
+         In_Outer := False;
+      elsif Outer_Count = 1 then
+         In_Outer := True;
+         Mock.Set_Dialog_Result (NAT.Backend.Accepted);
          Mock.Queue_Modal_Click (Outer_Event);
          Mock.Queue_Modal_Click (Other_Event);
          Mock.Queue_Modal_Click (Inner_Event);
@@ -94,6 +102,10 @@ procedure NAT.Test_Dialogs is
       if Fail_Inner then raise GUI_Error with "Modal handler failed"; end if;
       Inner_Count := Inner_Count + 1;
       Check (In_Outer, "Modal child event outside modal");
+      if Stop_In_Modal then
+         App.Stop;
+         return;
+      end if;
       begin
          Window.Destroy;
          raise Program_Error with "Destroyed active modal owner";
@@ -147,12 +159,18 @@ begin
    Inner_Event := Mock.Last_Event;
    Dialog.Add_Button ("Cancel", D.Cancelled);
    Check (not D.Confirm (Window, "Default", "Cancel"), "Mock default positive");
+   Mock.Set_Dialog_Result (NAT.Backend.Accepted);
    D.Message (Window, "Info", "100% literal text");
+   Check (not D.Confirm (Window, "After message", "Cancel"), "Message consumed its fixture");
    Mock.Set_Dialog_Path ("/tmp/example.txt");
-   Check (D.Open_File (Window) = "/tmp/example.txt", "File result");
-   Check (D.Save_File (Window) = "", "File cancel");
+   Check (D.Open_File (Window) = "/tmp/example.txt", "Open file result");
+   Check (D.Open_File (Window) = "", "Open file cancel");
+   Mock.Set_Dialog_Path ("/tmp/save.txt");
+   Check (D.Save_File (Window, Default_Name => "save.txt") = "/tmp/save.txt", "Save file result");
+   Check (D.Save_File (Window) = "", "Save file cancel");
    Mock.Set_Dialog_Path ("/tmp");
    Check (D.Select_Directory (Window) = "/tmp", "Directory result");
+   Check (D.Select_Directory (Window) = "", "Directory cancel");
    Mock.Click (Inner_Event);
    Check (Inner_Count = 0, "Closed dialog child event");
    Mock.Click (Outer_Event);
@@ -168,11 +186,21 @@ begin
    end;
    Fail_Inner := False;
    Check (Dialog.Show_Modal = D.Cancelled, "Default modal cancel / recovered after exception");
-   Mock.Set_Dialog_Result (D.Accepted);
+   Mock.Set_Dialog_Result (NAT.Backend.Accepted);
    Check (Dialog.Show_Modal = D.Accepted, "Mock accepted result");
+   Stop_In_Modal := True;
+   Mock.Queue_Click (Outer_Event);
+   App.Run;
+   Check (App.Is_Alive and Window.Is_Alive and Dialog.Is_Alive and Field.Is_Alive,
+          "Stop destroyed modal objects");
+   Check (Inner_Count = 2 and Deferred_Order = 12212,
+          "Pending modal or deferred events survived Stop");
+   Stop_In_Modal := False;
+   Mock.Set_Dialog_Result (NAT.Backend.Accepted);
+   Check (Dialog.Show_Modal = D.Accepted, "Modal did not reopen after Stop");
    Dialog.Destroy;
    Mock.Click (Inner_Event);
-   Check (Inner_Count = 1, "Stale dialog event");
+   Check (Inner_Count = 2, "Stale dialog event");
    App.Destroy;
    Check (Mock.Live_Count = 0, "Dialog resource leak");
    Ada.Text_IO.Put_Line ("Mock modal dialog tests passed");

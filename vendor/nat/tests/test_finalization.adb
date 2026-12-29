@@ -8,7 +8,8 @@ procedure Test_Finalization is
    Application : NAT.Application.Application_Type;
    Window : NAT.Windows.Window_Type;
    Panel : NAT.Panels.Panel_Type;
-   Button : NAT.Buttons.Button_Type;
+   Button, First, Last : NAT.Buttons.Button_Type;
+   Other_Panel : NAT.Panels.Panel_Type;
    procedure Check (Condition : Boolean; Message : String) is
    begin
       if not Condition then
@@ -34,7 +35,19 @@ begin
       Local_Button.Create (Panel, "Local");
    end;
    Check (Panel.Is_Alive, "Child finalization destroyed parent");
+   First.Create (Panel, "First");
    Button.Create (Panel, "Reused");
+   Last.Create (Panel, "Last");
+   Button.Destroy;
+   Check (First.Is_Alive and Last.Is_Alive,
+          "Middle child removal invalidated siblings");
+   Other_Panel.Create (Window);
+   Button.Create (Other_Panel, "Rebound");
+   Panel.Destroy;
+   Check (not First.Is_Alive and not Last.Is_Alive and Button.Is_Alive,
+          "Parent destruction affected a rebound child");
+   Other_Panel.Destroy;
+   Check (not Button.Is_Alive, "Rebound child survived its new parent");
    Application.Destroy;
    declare
       Local_Application : NAT.Application.Application_Type;

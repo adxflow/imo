@@ -216,16 +216,13 @@ package body GUI.Main is
            (Sidebar, To_String (Pages (Kind).Icon) & "   " & To_String (Pages (Kind).Caption));
          Navigation (Kind).Set_Background (Sidebar_BG);
          Navigation (Kind).Set_Foreground (Navy);
-         Navigation (Kind).Set_Native_Style (Nav_Style);
-         Navigation (Kind).Set_Left_Aligned;
+         Navigation (Kind).Set_Text_Alignment (NAT.Styles.Left);
          Navigation (Kind).Set_Minimum_Size (0, 32);
       end Add_Navigation;
 
       procedure Build_Menu is
       begin
-         Menu_Bar.Create (Window, At_Top => False);
-         Menu_Bar.Set_Minimum_Size (0, 32);
-         Menu_Bar.Set_Native_Style ("background-color: #ffffff; background-image: none; border-bottom: 1px solid #d5d9dc;");
+         Menu_Bar.Create (Window);
          File_Menu.Create (Menu_Bar, "Datei");
          Exit_Item.Exit_Application := True;
          Exit_Item.Create (File_Menu, "Beenden");
@@ -268,7 +265,6 @@ package body GUI.Main is
       Sidebar.Set_Layout (NAT.Layout.Vertical, Padding => 10, Spacing => 5);
       Sidebar.Set_Background (Sidebar_BG);
       Sidebar.Set_Minimum_Size (250);
-      Sidebar.Set_Native_Style ("border-right: 1px solid #d5d9dc;");
       for Section in Section_Kind loop
          Nav_Headings (Section).Create
            (Sidebar, Ada.Characters.Handling.To_Upper (Section_Title (Section)));
@@ -286,7 +282,6 @@ package body GUI.Main is
       Footer.Set_Layout (NAT.Layout.Horizontal, Padding => 8, Spacing => 8);
       Footer.Set_Background (White);
       Footer.Set_Minimum_Size (0, 32);
-      Footer.Set_Native_Style ("border-top: 1px solid #d5d9dc;");
       Footer_Status.Create (Footer, "● Lokale GUI bereit   |   " & Storage_Status);
       Footer_Status.Set_Foreground (Green);
 

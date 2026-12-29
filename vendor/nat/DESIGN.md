@@ -42,19 +42,25 @@ src/
 │   └── NAT.Styles
 ├── core/
 │   ├── NAT.Core
-│   ├── NAT.Core.Lifetime
+│   ├── NAT.Core.Objects
+│   ├── NAT.Core.Events
 │   └── NAT.Core.Session
 └── backend/
     ├── NAT.Backend
-    ├── NAT.Backend.Selected (build-time selection)
-    ├── GTK
-    ├── wxWidgets
-    └── Mock
+    ├── gtk/
+    │   ├── NAT.Backend.GTK
+    │   └── NAT.Backend.Selected (renames GTK)
+    ├── wxwidgets/
+    │   ├── NAT.Backend.WxWidgets
+    │   └── NAT.Backend.Selected (renames WxWidgets)
+    └── mock/
+        ├── NAT.Backend.Mock
+        └── NAT.Backend.Selected (renames Mock)
 ```
 
-This is the logical structure of NAT 0.6.0. Other widgets (including toolbars) and additional native backends are future work; Qt5, Qt6, FLTK and GWindows remain candidates, not verified implementations. Grid is currently a layout mode, not a separate public widget package. Event dispatch lives in NAT.Core.Lifetime together with the ownership registry. Do not split packages or add abstractions solely to match a speculative target tree.
+This is the logical structure of NAT 0.6.0. Other widgets (including toolbars) and additional native backends are future work; Qt5, Qt6, FLTK and GWindows remain candidates, not verified implementations. Grid is currently a layout mode, not a separate public widget package. Core.Objects manages typed bindings and the ownership tree; Core.Events manages event identities, dispatch and modal scope; Core.Session manages the owner task.
 
-Public bodies depend on internal Core services. Core uses the abstract backend contract and the build-selected driver accessor, never a concrete backend implementation. Concrete backends implement that contract and report events through a defined interface. Avoid circular dependencies and exposure of native handles to application code. Select the concrete backend at build time.
+Public bodies depend on internal Core services. Core uses the abstract backend contract. Public package bodies use the build-selected driver accessor and typed backend interfaces, never a concrete backend implementation by name. Each concrete backend has its own package specification and body. `nat.gpr` includes exactly one backend directory, whose spec-only `NAT.Backend.Selected` is an Ada package renaming of that implementation. The existing driver accessor returns that backend’s instance; it is not a runtime backend selector. Concrete backends depend on the single `nat-backend.ads` contract, their own packages and standard/native libraries; they must never depend on Core, public widget packages or another concrete backend. That contract defines all backend-neutral values and the event callbacks. NAT.Application registers Core.Events callbacks before application creation; public package bodies translate public values and backend failures at the boundary. The public widget API remains unchanged. Avoid circular dependencies and exposure of native handles to application code.
 
 ## 3. Public — Simplicity
 
@@ -98,7 +104,7 @@ end Main;
 
 No explicit driver, native handle, allocation or mandatory manual cleanup is required in normal application code. The same source should compile against each conforming backend.
 
-Use consistent names: `Create`, `Destroy`, `Set_*`, `Get_*`, `Is_*`, `Has_*`, `Add_*`, `Remove_*`, `Clear`, `Show`, `Hide`, `Enable`, `Disable`, and `On_*`. Define distinct types for semantically different identifiers and indices. Use UTF-8 for public text strings; embedded NUL is rejected by the core. Callers must supply valid UTF-8. Specify layout units, sizing, expansion and event semantics independently of backend behavior.
+Use consistent names: `Create`, `Run`, `Stop`, `Destroy`, `Set_*`, `Get_*`, `Is_*`, `Has_*`, `Add_*`, `Remove_*`, `Clear`, `Show`, `Hide`, `Enable`, `Disable`, and `On_*`. Define distinct types for semantically different identifiers and indices. Use UTF-8 for public text strings; embedded NUL is rejected by the backend. Callers must supply valid UTF-8. Specify layout units, sizing, expansion and event semantics independently of backend behavior.
 
 ## 4. Core — Reliability
 
@@ -118,9 +124,9 @@ Destroying -- cleanup --------> Unbound
 
 Creation is transactional: a failed creation rolls back resources and leaves the object unbound. Prevent reentrant creation while initialization is in progress without exposing a partially initialized object. Destruction is idempotent and reentrant-safe. A destroyed object may be recreated.
 
-The parent-child tree coordinates native resource lifetime; it does not imply ownership of the Ada object's storage. Parent destruction invalidates descendants, and finalization detaches objects safely regardless of valid scope-exit order. Closing a native window using the title bar hides it; the wrapper and its children remain alive and may be shown again. The event loop returns when no windows remain visible. Explicit Destroy and automatic Finalize invalidate wrappers and release resources. Modal dialog close cancels the modal session without destroying the dialog. Unexpected external native destruction must eventually invalidate wrappers as well; notification-based invalidation is not implemented yet, so native resources must be destroyed through NAT. Release each native resource exactly once. Never dispatch to a destroyed object or a previous incarnation of a recreated object. Account explicitly for delayed native destruction and callbacks.
+The parent-child tree coordinates native resource lifetime; it does not imply ownership of the Ada object's storage. Parent destruction invalidates descendants, and finalization detaches objects safely regardless of valid scope-exit order. Closing a native window using the title bar hides it; the wrapper and its children remain alive and may be shown again. The event loop returns when no windows remain visible or Application.Stop requests exit. Stop preserves the ordinary window tree and visibility, discards pending callbacks of the stopped run, and permits another Run. Stop is idempotent and does nothing outside Run on a live application. A nested active modal is cancelled before the outer loop returns; no objects are destroyed. Explicit Destroy and automatic Finalize invalidate wrappers and release resources. Modal dialog close cancels the modal session without destroying the dialog. Unexpected external native destruction must eventually invalidate wrappers as well; notification-based invalidation is not implemented yet, so native resources must be destroyed through NAT. Release each native resource exactly once. Never dispatch to a destroyed object or a previous incarnation of a recreated object. Account explicitly for delayed native destruction and callbacks.
 
-The registry uses stable Ada object addresses for bound wrappers and parent-child relationships, and native handles for backend resources. Explicit Destroy failure preserves the retryable live handle and any surviving wrappers; a failed parent destruction may already have removed some descendants. Automatic Finalize uses the same Destroy mechanism. Successful backend cleanup during finalization is a required invariant: a failure at scope exit may leave an invalid wrapper address in the registry, so continued GUI use after such a failure is unsupported. Do not introduce a retired-object recovery mechanism for this exceptional case. Finalization must occur on the session owner task.
+Each controlled wrapper owns an opaque private binding. Core.Objects allocates this binding lazily, stores an owned class-wide backend object and links the binding to its parent and siblings. Destroy releases the native object and detaches the binding; Finalize also frees the binding itself. Inactive wrappers retain no parent or child links and can be created again. Core.Events maps each non-reused event identity to a borrowed typed wrapper reference and handler, never a raw Ada address. It copies registrations before callbacks and removes them when the binding is destroyed. Explicit Destroy failure preserves the retryable live backend object and any surviving wrappers; a failed parent destruction may already have removed some descendants. Successful backend cleanup during finalization is required; continued GUI use after a failure at scope exit is unsupported. Finalization must occur on the session owner task.
 
 ### Events and concurrency
 
@@ -134,9 +140,11 @@ Use `Pre`, `Post`, predicates, quantified expressions and `Type_Invariant` where
 
 ## 5. Backend — Portability
 
-Define a small, explicit contract using limited interfaces, abstract operations and dispatching. Prefer typed operations such as `Set_Width` over generic property IDs or untyped payloads. Keep native resources and platform-specific workarounds inside concrete backends. Use native controls and layouts rather than a custom renderer.
+Define the single toolkit-independent contract in `nat-backend.ads`, with no body and no dependency on other NAT GUI packages. Use Ada limited interfaces to express the object hierarchy: Object is the lifetime root; Application and the three menu types descend directly from it; Widget adds visibility, minimum size and style; Container adds layout; Window, Panel, Tab and Dialog are containers. Button, Label, Entry, Checkbox, Selector, Table and Tab_Bar are widgets. The independent Driver registers callbacks, opens temporary standard dialogs, and constructs typed limited class-wide objects with type-safe parents. No generic Create, contract-wide handle, classification enum or native pointer is exposed. Every backend operation uses its declaring interface's prefix (`Object_Operation`), including optional window operations and `Driver_Set_Event_Callbacks`. Factories retain the created object's prefix (`Window_Create`, `Label_Create`, etc.); the five standard dialog operations on Driver retain the `Dialog_` prefix. Inherited operations keep their original interface's prefix; the public API retains its shorter, unprefixed names.
 
-Every conforming backend must implement the documented public semantics. Do not silently substitute unrelated widgets or silently ignore mandatory operations. Report unsupported operations during development explicitly. A backend is not conforming until its required tests pass.
+Core owns the allocated backend Ada objects and releases their storage only after successful native destruction. Backends own their native resources and may use implementation-local handles or native objects. A failed native Object_Destroy before release leaves the backend object alive and retryable; Object_Destroy is idempotent on a released object. Factories are transactional. Keep existing public controlled wrappers and Core event/lifetime checks. Use 1-based row, column, item and tab indices and zero-inclusive selection subtypes. Container layout is configured before content children; native menus and modal response rows remain separate. Driver standard dialogs are synchronous and take a live Window as their explicit modal parent; they do not create persistent backend Ada objects. Reusable Dialog objects implement Dialog_Run_Modal/Dialog_End_Modal. Optional Window_Begin_Update/Window_End_Update do not alter visibility. Minimum sizes and dimensions are logical pixels and font sizes are points. Text alignment belongs to Label and Button.
+
+Use the independent `Backend_Error` for native failures, with operation-specific diagnostics. Core translates this exception to the public `NAT.GUI_Error`; application callback exceptions are preserved. User cancellation is a normal result. Do not silently ignore mandatory operations. Use native controls and layouts rather than a custom renderer. A backend is not conforming until its required tests pass.
 
 Keep C/C++ interoperability boundaries narrow. Define ownership, encoding, error translation and callback lifetime at each boundary. No Ada or C++ exception may propagate across an incompatible foreign ABI boundary. Share backend implementation code only where it reduces duplication without obscuring platform behavior.
 
@@ -173,3 +181,48 @@ This document defines the agreed design direction. It does not certify the curre
 **Can Ada already guarantee this property, or do we actually need to implement it ourselves?**
 
 If a simpler language-level solution exists, prefer it.
+
+
+### Win32
+
+Win32 is a compile-time-selectable Windows x64 adapter of the same
+backend contract, imported from the older IMO vendor implementation.
+Native HWND/HMENU identities and Unicode API bindings are private to it.
+The existing backend contract and Core are not specialized for Win32.
+
+- File open/save and directory selection use the common IFileDialog COM
+  interface. Each call balances its COM initialization, releases shell
+  interfaces and frees the returned path. A cancelled call returns an
+  empty string; UTF-16 paths are converted to UTF-8 without a MAX_PATH
+  buffer. Save confirms overwrites without writing the file.
+- The native tab control owns the page order and selection; each page
+  has a child HWND and independent content layout. Only the selected
+  page is visible. Removal preserves/adjusts the native selection
+  without emitting a user event.
+- A custom modal is an owned top-level HWND with independent response
+  buttons. Its nested pump can run standalone or inside Application_Run,
+  keeps Ada callbacks outside the foreign ABI, disables other ordinary
+  windows for the scope, and restores them on every exit. Modal close,
+  Stop and callback errors preserve the reusable widget tree and purge
+  captured identities belonging to the closing dialog.
+
+Windows verification (2026-12-29, 91b4870): the user reported passing
+native queue, dialog widget, tab and modal tests, all three interactive
+native event scenarios, and successful tabs and dialogs examples, including
+file open/save, folder selection and the custom form. Win32 is integrated
+into main with the same contract and compile-time selection as the other
+three adapters. No additional build or tests were run during integration.
+
+### Public layout and presentation
+
+Expose the existing backend capabilities through the typed public objects:
+`Panel.Create (Expand => False)`, `Widget.Set_Minimum_Size`,
+`Label.Set_Text_Alignment`, `Button.Set_Text_Alignment` and the optional
+`Window.Begin_Update` / `End_Update`. Core validates the live object and
+translates public values; it does not store a separate layout or style model.
+Zero minimum dimensions request native defaults. Expansion is along a parent
+box layout's main axis. Text alignment is separate from layout alignment.
+Redraw batching is nested, only an optimization, and must not affect
+visibility or event semantics. Pair calls even on exceptions.
+The single backend contract remains unchanged; do not expose native CSS
+or application-specific menu placement through it.

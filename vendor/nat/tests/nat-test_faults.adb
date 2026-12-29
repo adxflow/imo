@@ -4,6 +4,7 @@ with NAT.Panels;
 with NAT.Buttons;
 with NAT.Styles;
 with NAT.Backend.Selected;
+with System;
 with Ada.Text_IO;
 procedure NAT.Test_Faults is
    package Mock renames NAT.Backend.Selected;
@@ -12,6 +13,11 @@ procedure NAT.Test_Faults is
    Window : NAT.Windows.Window_Type;
    Panel : NAT.Panels.Panel_Type;
    Button : NAT.Buttons.Button_Type;
+   procedure Reenter (Target : System.Address) is
+      pragma Unreferenced (Target);
+   begin
+      Window.Destroy;
+   end Reenter;
    procedure Check (Condition : Boolean) is
    begin
       if not Condition then raise Program_Error with "Fault test failed"; end if;
@@ -34,7 +40,7 @@ begin
    exception when GUI_Error => null;
    end;
    Check (not Button.Is_Alive and Mock.Live_Count = 3);
-   Mock.Inject (Mock.Reentrant_Create);
+   Mock.Inject (Mock.Reentrant_Create, Reenter'Unrestricted_Access);
    begin
       Button.Create (Panel, "Reentrant");
       raise Program_Error with "Reentrant create accepted";
@@ -42,13 +48,14 @@ begin
    end;
    Check (not Button.Is_Alive and Mock.Live_Count = 3);
    Button.Create (Panel, "Valid");
+   Check (Mock.Last_Handle in Mock.Object_Handle);
    Button.Set_Background ((1, 2, 3));
    Button.Set_Foreground ((250, 251, 252));
    Button.Set_Font_Size (18);
    Button.Set_Font_Weight (NAT.Styles.Bold);
    Button.Set_Font_Size (20);
    Check (Mock.Style_Of (Mock.Last_Handle) =
-          ((1, 2, 3), (250, 251, 252), 20, NAT.Styles.Bold));
+          ((1, 2, 3), (250, 251, 252), 20, NAT.Backend.Bold));
    Check (Mock.Style_Count = 1);
    Mock.Inject (Mock.Destroy_Failure);
    begin
@@ -58,7 +65,7 @@ begin
    end;
    Check (Window.Is_Alive and Panel.Is_Alive and Button.Is_Alive);
    Check (Mock.Live_Count = 4);
-   Mock.Inject (Mock.Reentrant_Destroy);
+   Mock.Inject (Mock.Reentrant_Destroy, Reenter'Unrestricted_Access);
    begin
       Window.Destroy;
       raise Program_Error with "Reentrant destroy accepted";

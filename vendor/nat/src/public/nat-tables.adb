@@ -1,25 +1,26 @@
-with NAT.Core.Lifetime;
-with NAT.Backend;
-with System;
-with System.Address_To_Access_Conversions;
-
+with NAT.Backend.Selected;
+with NAT.Core.Objects;
 package body NAT.Tables is
-   package Targets is new System.Address_To_Access_Conversions (Table_Type'Class);
+   package Objects renames NAT.Core.Objects;
 
-   procedure Dispatch_Select (Item : System.Address) is
+   type Table_Access is access all Backend.Table_Type'Class;
+   function Native (Item : Objects.Public_Object) return not null Table_Access is
+     (Table_Access (Objects.Native (Item)));
+
+   procedure Dispatch_Select (Target : in out Objects.Public_Object) is
    begin
-      Targets.To_Pointer (Item).all.On_Select;
+      Table_Type'Class (Target).On_Select;
    end Dispatch_Select;
-
-   procedure Dispatch_Activate (Item : System.Address) is
-   begin
-      Targets.To_Pointer (Item).all.On_Activate;
-   end Dispatch_Activate;
 
    procedure On_Select (Item : in out Table_Type) is
    begin
       null;
    end On_Select;
+
+   procedure Dispatch_Activate (Target : in out Objects.Public_Object) is
+   begin
+      Table_Type'Class (Target).On_Activate;
+   end Dispatch_Activate;
 
    procedure On_Activate (Item : in out Table_Type) is
    begin
@@ -28,65 +29,91 @@ package body NAT.Tables is
 
    procedure Create (Item : in out Table_Type;
                      Parent : in out Containers.Container_Type'Class) is
+      function Factory
+        (Owner : in out Backend.Object_Type'Class;
+         Ids : Objects.Event_Array) return Backend.Object_Type'Class is
+         Driver : constant not null access Backend.Driver_Type'Class := Backend.Selected.Driver;
+      begin
+         return Driver.Table_Create (Backend.Container_Type'Class (Owner), Ids (1), Ids (2));
+      end Factory;
    begin
-      Core.Lifetime.Create (Item'Address, Parent'Address, Backend.Table,
-                            On_Click => Dispatch_Select'Access,
-                            On_Activate => Dispatch_Activate'Access);
+      Objects.Create_Child (Item, Parent, Factory'Access, Handlers => (1 => Dispatch_Select'Access, 2 => Dispatch_Activate'Access));
    end Create;
 
    procedure Add_Column (Item : in out Table_Type; Title : String; Width : Positive := 120) is
    begin
-      Core.Lifetime.Table_Add_Column (Item'Address, Title, Width);
+      Native (Item).Table_Add_Column (Title, Width);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Add_Column;
 
    procedure Set_Column_Width (Item : in out Table_Type; Column, Width : Positive) is
    begin
-      Core.Lifetime.Table_Set_Column_Width (Item'Address, Column, Width);
+      Native (Item).Table_Set_Column_Width (Column, Width);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Set_Column_Width;
 
    procedure Add_Row (Item : in out Table_Type; Cells : Cell_Array) is
    begin
-      Core.Lifetime.Table_Add_Row (Item'Address, Cells);
+      Native (Item).Table_Add_Row (Backend.Cell_Array (Cells));
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Add_Row;
 
    procedure Remove_Row (Item : in out Table_Type; Row : Positive) is
    begin
-      Core.Lifetime.Table_Remove_Row (Item'Address, Row);
+      Native (Item).Table_Remove_Row (Row);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Remove_Row;
 
    procedure Set_Cell (Item : in out Table_Type; Row, Column : Positive; Text : String) is
    begin
-      Core.Lifetime.Table_Set_Cell (Item'Address, Row, Column, Text);
+      Native (Item).Table_Set_Cell (Row, Column, Text);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Set_Cell;
 
    function Get_Cell (Item : Table_Type; Row, Column : Positive) return String is
    begin
-      return Core.Lifetime.Table_Get_Cell (Item'Address, Row, Column);
+      return Native (Item).Table_Get_Cell (Row, Column);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Get_Cell;
 
    procedure Clear (Item : in out Table_Type) is
    begin
-      Core.Lifetime.Table_Clear (Item'Address);
+      Native (Item).Table_Clear;
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Clear;
 
    function Row_Count (Item : Table_Type) return Natural is
    begin
-      return Core.Lifetime.Table_Row_Count (Item'Address);
+      return Native (Item).Table_Row_Count;
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Row_Count;
 
    function Column_Count (Item : Table_Type) return Natural is
    begin
-      return Core.Lifetime.Table_Column_Count (Item'Address);
+      return Native (Item).Table_Column_Count;
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Column_Count;
 
    procedure Select_Row (Item : in out Table_Type; Row : Natural) is
    begin
-      Core.Lifetime.Table_Select_Row (Item'Address, Row);
+      Native (Item).Table_Select_Row (Row);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Select_Row;
 
    function Selected_Row (Item : Table_Type) return Natural is
    begin
-      return Core.Lifetime.Table_Selected_Row (Item'Address);
+      return Native (Item).Table_Selected_Row;
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Selected_Row;
-
 end NAT.Tables;

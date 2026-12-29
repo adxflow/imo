@@ -50,8 +50,9 @@ struct Node { Widget_Kind kind; wxWindow* window; long long event; nat_click cli
     wxMenuBar* bar; wxMenu* menu; wxMenuItem* item; int parent; wxSizer* actions; int minimum_width; int minimum_height;
     int text_alignment; // 0 = native default, 1..3 = explicit alignment
     std::vector<std::unique_ptr<wxWindowUpdateLocker>> update_locks;
-    wxSizer* grid_cell = nullptr; // owned by the parent's grid sizer
-    bool grid_grow_row = false;
+    // Omitted aggregate members are value-initialized (C++11).
+    wxSizer* grid_cell; // owned by the parent's grid sizer
+    bool grid_grow_row;
 };
 std::map<int, Node> nodes;
 

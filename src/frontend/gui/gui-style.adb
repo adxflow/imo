@@ -46,10 +46,12 @@ package body GUI.Style is
       Caption : String) is
    begin
       Panel.Create (Parent);
+      Panel.Set_Expansion (Horizontal => True, Vertical => False);
       Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 3);
       Label.Create (Panel, Caption);
       Style_Label (Label, Muted);
       Input.Create (Panel);
+      Input.Set_Expansion (Horizontal => True, Vertical => False);
    end Add_Field;
 
    procedure Add_Selector
@@ -59,9 +61,11 @@ package body GUI.Style is
       Caption : String) is
    begin
       Panel.Create (Parent);
+      Panel.Set_Expansion (Horizontal => True, Vertical => False);
       Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 3);
       Label.Create (Panel, Caption);
       Style_Label (Label, Muted);
       Input.Create (Panel);
+      Input.Set_Expansion (Horizontal => True, Vertical => False);
    end Add_Selector;
 end GUI.Style;

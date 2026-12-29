@@ -259,6 +259,15 @@ package body NAT.Backend.GTK is
      with Import, Convention => C, External_Name => "gtk_widget_show";
    procedure Set_Valign (Widget : Pointer; Align : C.int)
      with Import, Convention => C, External_Name => "gtk_widget_set_valign";
+   procedure Set_Halign (Widget : Pointer; Align : C.int)
+     with Import, Convention => C, External_Name => "gtk_widget_set_halign";
+   procedure Set_Hexpand (Widget : Pointer; Expand : C.int)
+     with Import, Convention => C, External_Name => "gtk_widget_set_hexpand";
+   procedure Set_Vexpand (Widget : Pointer; Expand : C.int)
+     with Import, Convention => C, External_Name => "gtk_widget_set_vexpand";
+   procedure Set_Child_Packing (Box, Child : Pointer; Expand, Fill : C.int;
+                                Padding : C.unsigned; Pack_Type : C.int)
+     with Import, Convention => C, External_Name => "gtk_box_set_child_packing";
    procedure Show_All (Widget : Pointer)
      with Import, Convention => C, External_Name => "gtk_widget_show_all";
    procedure Hide (Widget : Pointer)
@@ -1503,6 +1512,29 @@ package body NAT.Backend.GTK is
                     (if Height = 0 then -1 else C.int (Height)));
    end Local_Widget_Set_Minimum_Size;
 
+   procedure Local_Widget_Set_Expansion
+     (Handle : Object_Handle; Horizontal, Vertical : Boolean) is
+      N : constant Node := Tree.Element (Handle);
+      H : constant C.int := C.int (Boolean'Pos (Horizontal));
+      V : constant C.int := C.int (Boolean'Pos (Vertical));
+      P : Node;
+   begin
+      if N.Kind not in Panel | Button | Label | Text_Entry | Checkbox |
+        Selector | Table | Tab_Bar then
+         return; -- native frame and notebook page geometry
+      end if;
+      P := Tree.Element (N.Parent);
+      Set_Hexpand (N.Widget, H);
+      Set_Vexpand (N.Widget, V);
+      -- GTK_ALIGN_FILL = 0, GTK_ALIGN_START = 1.
+      Set_Halign (N.Widget, 1 - H);
+      Set_Valign (N.Widget, 1 - V);
+      if not P.Grid then
+         Set_Child_Packing (P.Box, N.Widget,
+                            (if P.Horizontal then H else V), 1, 0, 0);
+      end if;
+   end Local_Widget_Set_Expansion;
+
    procedure Local_Set_Text_Alignment
      (Handle : Object_Handle; Alignment : Text_Alignment_Type) is
       N : constant Node := Tree.Element (Handle);
@@ -1544,6 +1576,9 @@ package body NAT.Backend.GTK is
    overriding procedure Widget_Set_Minimum_Size
      (Item : in out Native_Widget;
       Width, Height : Natural);
+   overriding procedure Widget_Set_Expansion
+     (Item : in out Native_Widget;
+      Horizontal, Vertical : Boolean);
 
    type Native_Container is abstract new Native_Widget and Container_Type with null record;
    overriding procedure Container_Set_Layout
@@ -1761,6 +1796,14 @@ package body NAT.Backend.GTK is
    begin
       Local_Widget_Set_Minimum_Size (H, Width, Height);
    end Widget_Set_Minimum_Size;
+
+   overriding procedure Widget_Set_Expansion
+     (Item : in out Native_Widget;
+      Horizontal, Vertical : Boolean) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      Local_Widget_Set_Expansion (H, Horizontal, Vertical);
+   end Widget_Set_Expansion;
 
    overriding procedure Container_Set_Layout
      (Item : in out Native_Container;

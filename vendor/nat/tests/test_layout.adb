@@ -17,6 +17,12 @@ begin
       when NAT.GUI_Error => null;
    end;
    App.Create;
+   begin
+      A.Set_Expansion (True, False);
+      raise Program_Error with "Unbound expansion accepted";
+   exception
+      when NAT.GUI_Error => null;
+   end;
    for Mode in NAT.Layout.Layout_Type loop
       Window.Create (App, "Layout", 480, 320);
       Panel.Create (Window, Expand => False);
@@ -27,6 +33,9 @@ begin
       A.Create (Panel, "One");
       B.Create (Panel, "Two");
       C.Create (Panel, "Three");
+      A.Set_Expansion (True, False);
+      B.Set_Expansion (False, True);
+      C.Set_Expansion (True, True);
       begin
          Panel.Set_Layout (Mode);
          raise Program_Error with "Layout accepted after children";
@@ -34,10 +43,13 @@ begin
          when NAT.GUI_Error => null;
       end;
       Window.Show;
+      A.Set_Expansion (False, False);
+      A.Set_Expansion (True, False);
       Window.Begin_Update;
       Window.Begin_Update;
       B.Destroy;
       B.Create (Panel, "Replacement");
+      B.Set_Expansion (True, True);
       Window.End_Update;
       Window.End_Update;
       Window.End_Update;

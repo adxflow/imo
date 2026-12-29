@@ -50,8 +50,33 @@ struct Node { Widget_Kind kind; wxWindow* window; long long event; nat_click cli
     wxMenuBar* bar; wxMenu* menu; wxMenuItem* item; int parent; wxSizer* actions; int minimum_width; int minimum_height;
     int text_alignment; // 0 = native default, 1..3 = explicit alignment
     std::vector<std::unique_ptr<wxWindowUpdateLocker>> update_locks;
+    wxSizer* grid_cell = nullptr; // owned by the parent's grid sizer
+    bool grid_grow_row = false;
 };
 std::map<int, Node> nodes;
+
+// Grid columns retain the existing default grow policy. Rows only grow
+// when a child explicitly requests vertical expansion.
+void clear_grid_rows(wxFlexGridSizer* grid) {
+    const size_t cols = grid->GetCols();
+    const size_t rows = (grid->GetItemCount() + cols - 1) / cols;
+    for (size_t row = 0; row < rows; ++row)
+        if (grid->IsRowGrowable(row)) grid->RemoveGrowableRow(row);
+}
+void refresh_grid_rows(Node& parent) {
+    auto grid = static_cast<wxFlexGridSizer*>(parent.content);
+    clear_grid_rows(grid);
+    const size_t cols = grid->GetCols();
+    for (size_t i = 0; i < grid->GetItemCount(); ++i) {
+        auto slot = grid->GetItem(i);
+        for (const auto& pair : nodes) {
+            if (pair.second.grid_cell == slot->GetSizer() && pair.second.grid_grow_row) {
+                if (!grid->IsRowGrowable(i / cols)) grid->AddGrowableRow(i / cols, 1);
+                break;
+            }
+        }
+    }
+}
 int last = 0;
 bool running = false;
 bool stop_requested = false;
@@ -380,9 +405,22 @@ extern "C" int nat_wx_create(int kind_id, int parent, const char* text,
                 const int flags = kind != Kind_Panel && kind != Kind_Table && kind != Kind_Tab_Bar && parent_node.mode == 1
                     ? static_cast<int>(wxALIGN_TOP) : static_cast<int>(wxEXPAND);
                 const int border = parent_node.mode == 1 ? wxRIGHT : wxBOTTOM;
-                parent_node.content->Add(w.get(),
-                    ((kind == Kind_Panel && expand) || kind == Kind_Table || kind == Kind_Tab_Bar) && parent_node.mode != 2 ? 1 : 0,
-                    flags | border, parent_node.spacing);
+                if (parent_node.mode == 2) {
+                    // A grid item normally expands on both axes at once.
+                    // Two box sizers allow independent horizontal/vertical
+                    // growth without changing the native widget or its parent.
+                    std::unique_ptr<wxBoxSizer> cell(new wxBoxSizer(wxVERTICAL));
+                    std::unique_ptr<wxBoxSizer> line(new wxBoxSizer(wxHORIZONTAL));
+                    line->Add(w.get(), 1, wxEXPAND);
+                    cell->Add(line.get(), 1, wxEXPAND);
+                    line.release();
+                    parent_node.content->Add(cell.get(), 0, wxEXPAND);
+                    nodes.at(id).grid_cell = cell.release();
+                } else {
+                    parent_node.content->Add(w.get(),
+                        ((kind == Kind_Panel && expand) || kind == Kind_Table || kind == Kind_Tab_Bar) ? 1 : 0,
+                        flags | border, parent_node.spacing);
+                }
             }
         } catch (...) { nodes.erase(id); throw; }
         w.release();
@@ -438,11 +476,27 @@ extern "C" int nat_wx_destroy(int handle) {
                 if (!removed) return 0;
             }
             // Core destroys descendants first. Detach from the parent's sizer.
-            if (it->second.kind != Kind_Dialog)
-              if (auto parent = w->GetParent())
-                for (const auto& pair : nodes)
-                    if (pair.second.window == parent && pair.second.content)
-                        pair.second.content->Detach(w);
+            if (it->second.grid_cell) {
+                auto& parent = nodes.at(it->second.parent);
+                auto grid = static_cast<wxFlexGridSizer*>(parent.content);
+                auto cell = it->second.grid_cell;
+                auto line = cell->GetItem(static_cast<size_t>(0))->GetSizer();
+                clear_grid_rows(grid); // before row indices can change
+                if (!grid->Detach(cell)) {
+                    refresh_grid_rows(parent);
+                    return 0;
+                }
+                line->Detach(w);
+                delete cell;
+                it->second.grid_cell = nullptr;
+                it->second.grid_grow_row = false;
+                refresh_grid_rows(parent);
+            } else if (it->second.kind != Kind_Dialog) {
+                if (auto parent = w->GetParent())
+                    for (const auto& pair : nodes)
+                        if (pair.second.window == parent && pair.second.content)
+                            pair.second.content->Detach(w);
+            }
             it->second.update_locks.clear();
             w->Hide();
             // Top-level windows must use wxWidgets deferred destruction.
@@ -774,6 +828,35 @@ extern "C" int nat_wx_set_minimum_size(int handle, int width, int height) {
         if (w->IsTopLevel()) w->SetMinClientSize(minimum);
         else if (node.kind != Kind_Label && node.kind != Kind_Button)
             w->SetMinSize(minimum);
+        refresh_geometry(node);
+        return 1;
+    } catch (...) { return 0; }
+}
+extern "C" int nat_wx_set_expansion(int handle, int horizontal, int vertical) {
+    try {
+        auto it = nodes.find(handle);
+        if (it == nodes.end() || !it->second.window) return 0;
+        auto& node = it->second;
+        if (node.kind == Kind_Window || node.kind == Kind_Dialog || node.kind == Kind_Tab)
+            return 1; // frame and notebook page geometry are native
+        auto& parent = nodes.at(node.parent);
+        if (node.grid_cell) {
+            auto slot = node.grid_cell->GetItem(static_cast<size_t>(0));
+            auto item = slot->GetSizer()->GetItem(node.window);
+            if (!item) return 0;
+            slot->SetProportion(vertical ? 1 : 0);
+            item->SetProportion(horizontal ? 1 : 0);
+            node.grid_grow_row = vertical != 0;
+            refresh_grid_rows(parent);
+        } else {
+            auto item = parent.content->GetItem(node.window);
+            if (!item) return 0;
+            const bool along = parent.mode == 1 ? horizontal != 0 : vertical != 0;
+            const bool cross = parent.mode == 1 ? vertical != 0 : horizontal != 0;
+            const int border = parent.mode == 1 ? wxRIGHT : wxBOTTOM;
+            item->SetProportion(along ? 1 : 0);
+            item->SetFlag(border | (cross ? static_cast<int>(wxEXPAND) : 0));
+        }
         refresh_geometry(node);
         return 1;
     } catch (...) { return 0; }

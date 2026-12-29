@@ -54,6 +54,8 @@ package body NAT.Backend.WxWidgets is
      with Import, Convention => C, External_Name => "nat_wx_layout";
    function Native_Minimum_Size (Handle, Width, Height : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_set_minimum_size";
+   function Native_Expansion (Handle, Horizontal, Vertical : C.int) return C.int
+     with Import, Convention => C, External_Name => "nat_wx_set_expansion";
    function Native_Text_Alignment (Handle, Alignment : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_set_text_alignment";
    function Native_Background (Handle, Red, Green, Blue : C.int) return C.int
@@ -555,6 +557,15 @@ package body NAT.Backend.WxWidgets is
       end if;
    end Local_Widget_Set_Minimum_Size;
 
+   procedure Local_Widget_Set_Expansion
+     (Handle : Object_Handle; Horizontal, Vertical : Boolean) is
+   begin
+      if Native_Expansion (C.int (Handle), C.int (Boolean'Pos (Horizontal)),
+                           C.int (Boolean'Pos (Vertical))) = 0 then
+         raise Backend_Error with "wxWidgets expansion failed";
+      end if;
+   end Local_Widget_Set_Expansion;
+
    procedure Local_Set_Text_Alignment
      (Handle : Object_Handle; Alignment : Text_Alignment_Type) is
    begin
@@ -593,6 +604,9 @@ package body NAT.Backend.WxWidgets is
    overriding procedure Widget_Set_Minimum_Size
      (Item : in out Native_Widget;
       Width, Height : Natural);
+   overriding procedure Widget_Set_Expansion
+     (Item : in out Native_Widget;
+      Horizontal, Vertical : Boolean);
 
    type Native_Container is abstract new Native_Widget and Container_Type with null record;
    overriding procedure Container_Set_Layout
@@ -813,6 +827,14 @@ package body NAT.Backend.WxWidgets is
    begin
       Local_Widget_Set_Minimum_Size (H, Width, Height);
    end Widget_Set_Minimum_Size;
+
+   overriding procedure Widget_Set_Expansion
+     (Item : in out Native_Widget;
+      Horizontal, Vertical : Boolean) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      Local_Widget_Set_Expansion (H, Horizontal, Vertical);
+   end Widget_Set_Expansion;
 
    overriding procedure Container_Set_Layout
      (Item : in out Native_Container;

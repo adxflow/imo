@@ -82,4 +82,11 @@ package body NAT.Widgets is
    exception
       when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Set_Minimum_Size;
+
+   procedure Set_Expansion (Item : in out Widget_Type; Horizontal, Vertical : Boolean) is
+   begin
+      Native (Item).Widget_Set_Expansion (Horizontal, Vertical);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
+   end Set_Expansion;
 end NAT.Widgets;

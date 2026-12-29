@@ -613,6 +613,7 @@ package body NAT.Backend.Mock is
 
    type Native_Widget is abstract new Native_Object and Widget_Type with record
       Minimum_Width, Minimum_Height : Natural := 0;
+      Expansion_Set, Expand_Horizontal, Expand_Vertical : Boolean := False;
    end record;
    overriding procedure Widget_Show
      (Item : in out Native_Widget);
@@ -631,6 +632,9 @@ package body NAT.Backend.Mock is
    overriding procedure Widget_Set_Minimum_Size
      (Item : in out Native_Widget;
       Width, Height : Natural);
+   overriding procedure Widget_Set_Expansion
+     (Item : in out Native_Widget;
+      Horizontal, Vertical : Boolean);
 
    type Native_Container is abstract new Native_Widget and Container_Type with null record;
    overriding procedure Container_Set_Layout
@@ -853,6 +857,16 @@ package body NAT.Backend.Mock is
       Item.Minimum_Width := Width;
       Item.Minimum_Height := Height;
    end Widget_Set_Minimum_Size;
+
+   overriding procedure Widget_Set_Expansion
+     (Item : in out Native_Widget;
+      Horizontal, Vertical : Boolean) is
+   begin
+      if not Object_Is_Alive (Item) then raise Backend_Error with "Object is not alive"; end if;
+      Item.Expansion_Set := True;
+      Item.Expand_Horizontal := Horizontal;
+      Item.Expand_Vertical := Vertical;
+   end Widget_Set_Expansion;
 
    overriding procedure Container_Set_Layout
      (Item : in out Native_Container;

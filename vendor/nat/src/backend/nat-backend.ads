@@ -163,6 +163,14 @@ private package NAT.Backend is
      (Item : in out Widget_Type;
       Width, Height : Natural) is abstract;
 
+   -- Request growth into available layout space on each axis. False keeps
+   -- the preferred size on that axis; native minimums and shared grid cells
+   -- still apply. Overrides creation defaults for content children only.
+   -- Silent; may be changed after creation. Unset widgets retain defaults.
+   procedure Widget_Set_Expansion
+     (Item : in out Widget_Type;
+      Horizontal, Vertical : Boolean) is abstract;
+
    ------------------------------------------------------------------------
    -- Container
    ------------------------------------------------------------------------

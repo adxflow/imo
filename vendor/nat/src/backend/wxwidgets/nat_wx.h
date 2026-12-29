@@ -36,6 +36,7 @@ int nat_wx_get_selected(int handle);
 int nat_wx_set_checked(int handle, int checked);
 int nat_wx_is_checked(int handle);
 int nat_wx_set_minimum_size(int handle, int width, int height);
+int nat_wx_set_expansion(int handle, int horizontal, int vertical);
 int nat_wx_set_text_alignment(int handle, int alignment);
 int nat_wx_layout(int handle, int mode, int padding, int spacing, int columns);
 int nat_wx_set_background(int handle, int red, int green, int blue);

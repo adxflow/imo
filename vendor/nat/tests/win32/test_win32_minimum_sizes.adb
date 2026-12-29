@@ -159,6 +159,19 @@ begin
    begin
       Check (Minimum = Native_Default, "Reset did not restore native tracking defaults");
    end;
+   -- Explicit expansion overrides the old equal-cell fill behavior.
+   First.Set_Expansion (False, False);
+   Second.Set_Expansion (True, False);
+   Check (Window_Rect (First_Handle, A'Access) /= 0
+          and then Window_Rect (Second_Handle, B'Access) /= 0,
+          "Expansion geometry unavailable");
+   Check (A.Right - A.Left < B.Right - B.Left, "Fixed label still fills the grid cell");
+   First.Set_Expansion (True, True);
+   Check (Window_Rect (First_Handle, A'Access) /= 0,
+          "Expanded label geometry unavailable");
+   Check (A.Right - A.Left = B.Right - B.Left
+          and then A.Bottom - A.Top > B.Bottom - B.Top,
+          "Independent expansion axes not applied");
    App.Destroy;
    Ada.Text_IO.Put_Line ("Win32 minimum-size tests passed");
 end Test_Win32_Minimum_Sizes;

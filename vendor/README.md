@@ -6,10 +6,16 @@
 - Snapshot: `8c5be5523d4cb88f1799f8612aae40eead49a106` (Object Core, upstream main)
 - Upstream source tree SHA: `0779c22d4e86df1f6946065df7dbdfaf85a738d8`
 - Source tree: `vendor/nat/`
-- Local changes to NAT: none
+- Local changes to NAT: explicit widget expansion (IMO integration branch)
 
-This is an exact copy of the complete tracked upstream tree, including
-documentation, examples, tests and build scripts. It is stored as ordinary
+The baseline is an exact copy of the complete tracked upstream tree, including
+documentation, examples, tests and build scripts. The local patch adds
+`Widget_Set_Expansion` / `Set_Expansion` across GTK, wxWidgets, Win32 and
+Mock, preserving creation defaults for widgets that do not call the setter.
+IMO's shared editor and field panels explicitly grow horizontally, not vertically.
+Native top-level and notebook page sizing is unchanged. Shared grid cell
+allocation and native control geometry may differ by backend.
+The new source and layout regression scenarios have not been built or run. It is stored as ordinary
 files, not a submodule. No external NAT checkout or network access is needed
 to build IMO. Update deliberately from a known NAT commit and record its SHA
 here. Never commit generated build outputs.
@@ -67,7 +73,8 @@ Run the upstream NAT test scripts under Linux and Win32 as appropriate:
 ```
 
 The upstream Object Core passed the reported Mock, GTK and wxWidgets
-automated tests in both assertion modes. This IMO integration has been
-statically reviewed only; no build, test or visual verification of the
-updated frontend has yet been performed. Recheck all GUI backends before
-merging the integration branch.
+automated tests in both assertion modes. The user subsequently reported
+working IMO GTK and wxWidgets SQLite GUIs in the integration branch.
+The local expansion patch has been statically reviewed only; no build,
+test or visual verification of this patch has been performed. Recheck all
+GUI backends before merging the integration branch.

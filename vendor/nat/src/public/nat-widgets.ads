@@ -12,6 +12,10 @@ package NAT.Widgets is
    procedure Set_Font_Weight (Item : in out Widget_Type; Weight : Styles.Font_Weight_Type);
    -- Zero requests the native default for that dimension.
    procedure Set_Minimum_Size (Item : in out Widget_Type; Width : Natural; Height : Natural := 0);
+   -- Override the parent layout's default growth on each axis.
+   -- Native minimum sizes still apply; top-level windows and tab pages
+   -- are sized by their native owner instead.
+   procedure Set_Expansion (Item : in out Widget_Type; Horizontal, Vertical : Boolean);
 private
    type Widget_Type is abstract new Managed_Object_Type with null record;
    overriding procedure Finalize (Item : in out Widget_Type);

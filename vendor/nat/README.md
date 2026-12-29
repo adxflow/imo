@@ -417,3 +417,22 @@ unchanged. Native builds and all test execution remain pending.
 ## Object Core refactor
 
 The internal core is split into Objects (typed bindings, creation and ownership), Events (dispatch, deferred FIFO and modal state), and Session (task ownership). The existing public declarations, single backend contract and four concrete backends are unchanged. The ownership and event regression tests include sibling detachment/rebinding and duplicate creation with an existing event registration. This refactor has been statically reviewed; compilation and tests have not been run.
+
+## Local IMO integration patch: widget expansion
+
+```ada
+Field_Panel.Set_Expansion (Horizontal => True, Vertical => False);
+Entry.Set_Expansion (Horizontal => True, Vertical => False);
+```
+
+The operation overrides creation defaults on live content widgets, including
+Panel.Create's box-axis Expand setting. Growth is a request to the parent
+layout, not a fixed dimension; native minimum sizes, shared grid cells and
+platform control constraints still apply. Without the setter, existing
+layout behavior is retained. Top-level windows and notebook pages remain
+natively sized. No user events are emitted by the setter.
+
+GTK maps the request to expand/alignment and box child packing, wxWidgets
+to native sizer proportions and flags, Win32 to its layout calculation,
+and Mock stores the requested policy. This patch is local to IMO; it has
+not been compiled or run.

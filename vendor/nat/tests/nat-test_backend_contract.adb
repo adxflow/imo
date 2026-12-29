@@ -76,6 +76,11 @@ package body NAT.Test_Backend_Contract is
                Button.Button_Set_Text_Alignment (Center);
                Label.Widget_Set_Minimum_Size (80, 20);
                Label.Widget_Set_Minimum_Size (0, 0);
+               Panel.Widget_Set_Expansion (True, False);
+               Label.Widget_Set_Expansion (False, False);
+               Input.Widget_Set_Expansion (True, False);
+               Check_Box.Widget_Set_Expansion (False, True);
+               Check_Box.Widget_Set_Expansion (True, False);
                Check (Label.Label_Get_Text = "Updated", "Label text");
                Input.Entry_Set_Text ("Entry");
                Check (Input.Entry_Get_Text = "Entry", "Entry text");

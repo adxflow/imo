@@ -44,6 +44,7 @@ package body GUI.Editors is
       Item.Buttons (New_Item).Create (Item.Top, "+ Neu");
 
       Item.Fields.Create (Item.Card, Expand => False);
+      Item.Fields.Set_Expansion (Horizontal => True, Vertical => False);
       Item.Fields.Set_Layout (NAT.Layout.Grid, Padding => 0, Spacing => 10, Columns => 2);
 
       Item.Actions.Create (Item.Card, Expand => False);

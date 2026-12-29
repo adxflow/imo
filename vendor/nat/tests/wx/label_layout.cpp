@@ -132,6 +132,27 @@ int main() {
     wxTheApp->Yield(true);
     check_fits(new_label);
 
+    // Expansion in a native grid: independent axes, live changes and removal
+    // of a growable row must retain normal widget ownership.
+    const int expansion_frame = create(1, app, "NAT expansion", 500, 300);
+    require(nat_wx_layout(expansion_frame, 2, 8, 8, 2), "expansion grid");
+    const int fixed_height = create(4, expansion_frame, "Expansion A");
+    const int growing_height = create(4, expansion_frame, "Expansion B");
+    auto a = find_label("Expansion A");
+    auto b = find_label("Expansion B");
+    require(nat_wx_set_expansion(fixed_height, 1, 0), "horizontal expansion");
+    require(nat_wx_set_expansion(growing_height, 1, 1), "both-axis expansion");
+    require(nat_wx_show(expansion_frame), "show expansion grid");
+    wxTheApp->Yield(true);
+    require(a->GetSize().x > a->GetBestSize().x, "grid horizontal growth missing");
+    require(b->GetSize().y > a->GetSize().y, "grid vertical growth missing");
+    require(nat_wx_set_expansion(fixed_height, 0, 0), "reset growth");
+    wxTheApp->Yield(true);
+    require(a->GetSize().x <= a->GetBestSize().x, "fixed label still expands");
+    require(nat_wx_destroy(growing_height), "destroy vertically expanding grid child");
+    require(nat_wx_destroy(fixed_height), "destroy fixed grid child");
+    require(nat_wx_destroy(expansion_frame), "destroy expansion grid");
+
     // Destroying a still-frozen frame must release its lock before native destruction.
     require(nat_wx_begin_update(frame), "begin final update");
     for (int handle : {new_value, new_content, nav, sidebar, body, right, spacer,

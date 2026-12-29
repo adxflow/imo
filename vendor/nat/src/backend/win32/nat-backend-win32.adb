@@ -472,6 +472,7 @@ package body NAT.Backend.Win32 is
       Orientation : Layout_Type := Vertical;
       Padding, Spacing : Natural := 4;
       Expand : Boolean := True;
+      Expansion_Set, Expand_Horizontal, Expand_Vertical : Boolean := False;
       Columns : Positive := 1;
       Min_Width, Min_Height : Natural := 0;
       Brush, Font : System.Address := System.Null_Address;
@@ -763,8 +764,12 @@ package body NAT.Backend.Win32 is
       if Repaint then Redraw_Contents (Handle); end if;
    end Resume_Update;
 
-   function Flexible (Item : Node) return Boolean is
-     ((Item.Kind = Panel and then Item.Expand) or else Item.Kind in Table | Tab_Bar);
+   function Expands (Item : Node; Vertical : Boolean) return Boolean is
+     (if Vertical then Item.Expand_Vertical else Item.Expand_Horizontal);
+
+   function Flexible (Item : Node; Vertical : Boolean) return Boolean is
+     (if Item.Expansion_Set then Expands (Item, Vertical)
+      else (Item.Kind = Panel and then Item.Expand) or else Item.Kind in Table | Tab_Bar);
 
    -- At this stage the layout uses simple logical-pixel measurements.
    -- Non-expanding panels derive their size from their actual content.
@@ -837,7 +842,7 @@ package body NAT.Backend.Win32 is
                Has_Minimum := Has_Minimum or else Child_Min /= 0;
                Maximum := Natural'Max (Maximum, Child_Min);
                if Along_Axis and then Item.Orientation /= Grid then
-                  Sum := Sum + (if Flexible (Child) then Child_Min
+                  Sum := Sum + (if Flexible (Child, Vertical) and then not Child.Expansion_Set then Child_Min
                                else Natural'Max (Child_Min, Preferred (Child, Vertical)));
                end if;
             end if;
@@ -894,6 +899,13 @@ package body NAT.Backend.Win32 is
       end loop;
       return 0;
    end Required_Minimum;
+
+   function Flex_Base (Item : Node; Vertical : Boolean) return Natural is
+      Minimum : constant Natural := Required_Minimum (Item, Vertical);
+   begin
+      return (if Item.Expansion_Set then Natural'Max (Minimum, Preferred (Item, Vertical))
+              else Minimum);
+   end Flex_Base;
 
    function Layout_Root (Handle : Handle_Type) return Handle_Type is
       I : Natural := Find (Handle);
@@ -968,11 +980,21 @@ package body NAT.Backend.Win32 is
       Response_X, Response_Y : Integer;
 
       procedure Place (Child : Node; X, Y, Width, Height : Integer) is
+         Actual_W : constant Integer :=
+           (if Child.Expansion_Set and then not Child.Expand_Horizontal
+            then Natural'Max (Preferred (Child, False), Required_Minimum (Child, False))
+            elsif Child.Expansion_Set then Integer'Max (Width, Flex_Base (Child, False))
+            else Width);
+         Actual_H : constant Integer :=
+           (if Child.Expansion_Set and then not Child.Expand_Vertical
+            then Natural'Max (Preferred (Child, True), Required_Minimum (Child, True))
+            elsif Child.Expansion_Set then Integer'Max (Height, Flex_Base (Child, True))
+            else Height);
       begin
          -- MoveWindow(..., TRUE) calls UpdateWindow synchronously for each
          -- widget. Move without painting; the outer operation invalidates once.
-         if Move_Window (Child.Native, C.int (X), C.int (Y), C.int (Width),
-            (if Child.Kind = Selector then Selector_Height (Child.Native) else C.int (Height)), 0) = 0
+         if Move_Window (Child.Native, C.int (X), C.int (Y), C.int (Actual_W),
+            (if Child.Kind = Selector then Selector_Height (Child.Native) else C.int (Actual_H)), 0) = 0
          then
             raise Backend_Error with "MoveWindow failed:" & C.unsigned'Image (Last_Error);
          end if;
@@ -1015,11 +1037,11 @@ package body NAT.Backend.Win32 is
          if Layout_Child (Child, Handle) then
             Count := Count + 1;
             if P.Orientation = Grid then
-               Grid_Min_W := Natural'Max (Grid_Min_W, Required_Minimum (Child, False));
-               Grid_Min_H := Natural'Max (Grid_Min_H, Required_Minimum (Child, True));
-            elsif Flexible (Child) then
+               Grid_Min_W := Natural'Max (Grid_Min_W, Flex_Base (Child, False));
+               Grid_Min_H := Natural'Max (Grid_Min_H, Flex_Base (Child, True));
+            elsif Flexible (Child, Vertical) then
                Flex_Count := Flex_Count + 1;
-               Flex_Minimum := Flex_Minimum + Required_Minimum (Child, Vertical);
+               Flex_Minimum := Flex_Minimum + Flex_Base (Child, Vertical);
             else
                Fixed := Fixed + Natural'Max (Preferred (Child, Vertical),
                                              Required_Minimum (Child, Vertical));
@@ -1048,11 +1070,11 @@ package body NAT.Backend.Win32 is
       Position := P.Padding;
       for Child of Nodes loop
          if Layout_Child (Child, Handle) then
-            if Flexible (Child) then
+            if Flexible (Child, Vertical) then
                Size := Remaining / Flex_Count;
                Remaining := Remaining - Size;
                Flex_Count := Flex_Count - 1;
-               Size := Size + Required_Minimum (Child, Vertical);
+               Size := Size + Flex_Base (Child, Vertical);
             else
                Size := Natural'Max (Preferred (Child, Vertical), Required_Minimum (Child, Vertical));
             end if;
@@ -2065,6 +2087,30 @@ package body NAT.Backend.Win32 is
       end if;
    end Local_Widget_Set_Minimum_Size;
 
+   procedure Local_Widget_Set_Expansion
+     (Handle : Handle_Type; Horizontal, Vertical : Boolean) is
+      I : constant Natural := Find (Handle);
+      Root : constant Handle_Type := Layout_Root (Handle);
+   begin
+      if I = 0 then raise Backend_Error; end if;
+      if Nodes (I).Kind not in Panel | Button | Label | Text_Entry |
+        Checkbox | Selector | Table | Tab_Bar then
+         return;
+      end if;
+      Nodes (I).Expansion_Set := True;
+      Nodes (I).Expand_Horizontal := Horizontal;
+      Nodes (I).Expand_Vertical := Vertical;
+      if Root /= No_Handle and then not Is_Updating (Root)
+        and then Is_Window_Visible (Get_Node (Root).Native) /= 0
+        and then Is_Iconic (Get_Node (Root).Native) = 0
+      then
+         Ensure_Minimum_Size (Root);
+         Arrange (Root);
+         Redraw_Contents (Root);
+         Check_Callback;
+      end if;
+   end Local_Widget_Set_Expansion;
+
    procedure Apply_Font (Handle : Handle_Type; Size : Positive; Weight : Font_Weight_Type) is
       I : constant Natural := Find (Handle);
       Item : constant Node := Get_Node (Handle);
@@ -2688,6 +2734,9 @@ package body NAT.Backend.Win32 is
    overriding procedure Widget_Set_Minimum_Size
      (Item : in out Native_Widget;
       Width, Height : Natural);
+   overriding procedure Widget_Set_Expansion
+     (Item : in out Native_Widget;
+      Horizontal, Vertical : Boolean);
 
    type Native_Container is abstract new Native_Widget and Container_Type with null record;
    overriding procedure Container_Set_Layout
@@ -2907,6 +2956,14 @@ package body NAT.Backend.Win32 is
    begin
       Local_Widget_Set_Minimum_Size (Backend_State, H, Width, Height);
    end Widget_Set_Minimum_Size;
+
+   overriding procedure Widget_Set_Expansion
+     (Item : in out Native_Widget;
+      Horizontal, Vertical : Boolean) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      Local_Widget_Set_Expansion (H, Horizontal, Vertical);
+   end Widget_Set_Expansion;
 
    overriding procedure Container_Set_Layout
      (Item : in out Native_Container;

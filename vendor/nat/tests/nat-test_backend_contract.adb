@@ -2,6 +2,7 @@ with Ada.Exceptions;
 with Ada.Strings.Unbounded;
 with Ada.Text_IO;
 with NAT.Backend.Selected;
+with Test_PNG_Data;
 
 package body NAT.Test_Backend_Contract is
    use NAT.Backend;
@@ -74,6 +75,15 @@ package body NAT.Test_Backend_Contract is
                Label.Label_Set_Text_Alignment (Left);
                Label.Label_Set_Text_Alignment (Right);
                Button.Button_Set_Text_Alignment (Center);
+               Button.Button_Set_Icon (Test_PNG_Data.PNG);
+               begin
+                  Button.Button_Set_Icon ((1, 2, 3));
+                  raise Program_Error with "Malformed backend PNG accepted";
+               exception
+                  when Backend_Error => null;
+               end;
+               Button.Button_Set_Icon (Test_PNG_Data.Empty);
+               Button.Button_Set_Icon (Test_PNG_Data.PNG);
                Label.Widget_Set_Minimum_Size (80, 20);
                Label.Widget_Set_Minimum_Size (0, 0);
                Panel.Widget_Set_Expansion (True, False);

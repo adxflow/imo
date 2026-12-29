@@ -102,6 +102,22 @@ package body NAT.Backend.GTK is
      with Import, Convention => C, External_Name => "gtk_container_set_border_width";
    function New_Button (Label : C.char_array) return Pointer
      with Import, Convention => C, External_Name => "gtk_button_new_with_label";
+   function PNG_Loader (Image_Type : C.char_array; Error : Pointer) return Pointer
+     with Import, Convention => C, External_Name => "gdk_pixbuf_loader_new_with_type";
+   function Loader_Write (Loader, Data : Pointer; Size : C.size_t; Error : Pointer) return C.int
+     with Import, Convention => C, External_Name => "gdk_pixbuf_loader_write";
+   function Loader_Close (Loader, Error : Pointer) return C.int
+     with Import, Convention => C, External_Name => "gdk_pixbuf_loader_close";
+   function Loader_Pixbuf (Loader : Pointer) return Pointer
+     with Import, Convention => C, External_Name => "gdk_pixbuf_loader_get_pixbuf";
+   function New_Image (Pixbuf : Pointer) return Pointer
+     with Import, Convention => C, External_Name => "gtk_image_new_from_pixbuf";
+   procedure Button_Image (Widget, Picture : Pointer)
+     with Import, Convention => C, External_Name => "gtk_button_set_image";
+   procedure Button_Always_Show_Image (Widget : Pointer; Enabled : C.int)
+     with Import, Convention => C, External_Name => "gtk_button_set_always_show_image";
+   procedure Button_Image_Position (Widget : Pointer; Position : C.int)
+     with Import, Convention => C, External_Name => "gtk_button_set_image_position";
    function New_Label (Text : C.char_array) return Pointer
      with Import, Convention => C, External_Name => "gtk_label_new";
    procedure Label_Alignment (Widget : Pointer; Alignment : C.C_float)
@@ -1548,6 +1564,53 @@ package body NAT.Backend.GTK is
       end case;
    end Local_Set_Text_Alignment;
 
+   procedure Local_Button_Set_Icon
+     (Handle : Object_Handle; Data : Ada.Streams.Stream_Element_Array) is
+      N : constant Node := Tree.Element (Handle);
+      Loader, Pixbuf, Picture : Pointer := Null_Pointer;
+      Closed : Boolean := False;
+      Ignored : C.int;
+      pragma Unreferenced (Ignored);
+   begin
+      if Data'Length = 0 then
+         Button_Image (N.Widget, Null_Pointer);
+         return;
+      end if;
+      Loader := PNG_Loader (C.To_C ("png"), Null_Pointer);
+      if Loader = Null_Pointer then
+         raise Backend_Error with "GTK: PNG loader unavailable";
+      end if;
+      if Loader_Write (Loader, Data (Data'First)'Address,
+                       C.size_t (Data'Length), Null_Pointer) = 0 then
+         raise Backend_Error with "GTK: invalid PNG icon";
+      end if;
+      declare
+         Status : constant C.int := Loader_Close (Loader, Null_Pointer);
+      begin
+         Closed := True;
+         if Status = 0 then raise Backend_Error with "GTK: incomplete PNG icon"; end if;
+      end;
+      Pixbuf := Loader_Pixbuf (Loader);
+      if Pixbuf = Null_Pointer then raise Backend_Error with "GTK: PNG has no image"; end if;
+      Picture := New_Image (Pixbuf);
+      if Picture = Null_Pointer then raise Backend_Error with "GTK: image allocation failed"; end if;
+      Picture := Ref_Sink (Picture);
+      Unref (Loader);
+      Loader := Null_Pointer;
+      Button_Image_Position (N.Widget, 0); -- GTK_POS_LEFT
+      Button_Always_Show_Image (N.Widget, 1);
+      Button_Image (N.Widget, Picture);
+      Unref (Picture);
+   exception
+      when others =>
+         if Picture /= Null_Pointer then Unref (Picture); end if;
+         if Loader /= Null_Pointer then
+            if not Closed then Ignored := Loader_Close (Loader, Null_Pointer); end if;
+            Unref (Loader);
+         end if;
+         raise;
+   end Local_Button_Set_Icon;
+
    -- Typed objects adapt the native implementation. No handle escapes this package.
    type Native_Object is abstract limited new Object_Type with record
       Handle : Handle_Type := No_Handle;
@@ -1600,6 +1663,9 @@ package body NAT.Backend.GTK is
    overriding procedure Button_Set_Text_Alignment
      (Item : in out Native_Button;
       Alignment : Text_Alignment_Type);
+   overriding procedure Button_Set_Icon
+     (Item : in out Native_Button;
+      Data : Ada.Streams.Stream_Element_Array);
 
    type Native_Label is new Native_Widget and Label_Type with null record;
    overriding procedure Label_Set_Text
@@ -1837,6 +1903,14 @@ package body NAT.Backend.GTK is
    begin
       Local_Set_Text_Alignment (H, Alignment);
    end Button_Set_Text_Alignment;
+
+   overriding procedure Button_Set_Icon
+     (Item : in out Native_Button;
+      Data : Ada.Streams.Stream_Element_Array) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      Local_Button_Set_Icon (H, Data);
+   end Button_Set_Icon;
 
    overriding procedure Label_Set_Text
      (Item : in out Native_Label;

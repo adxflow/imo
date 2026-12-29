@@ -436,3 +436,13 @@ GTK maps the request to expand/alignment and box child packing, wxWidgets
 to native sizer proportions and flags, Win32 to its layout calculation,
 and Mock stores the requested policy. This patch is local to IMO; it has
 not been compiled or run.
+
+## Local IMO integration patch: PNG button icons
+
+`Button.Set_Icon (Data)` takes complete PNG bytes, not a file name. Empty
+data removes the icon. The setter is silent and leaves button text intact.
+The native image is owned by the backend after return. Invalid PNG data is
+reported as GUI_Error and must leave the previous icon unchanged. Mock checks
+PNG structure and checksums without decoding pixels. The Win32 button
+continues using its native BUTTON HWND and existing owner-draw support when
+it displays an icon. Regression scenarios are provided but not yet run.

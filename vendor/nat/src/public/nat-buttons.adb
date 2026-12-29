@@ -40,4 +40,11 @@ package body NAT.Buttons is
    exception
       when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Set_Text_Alignment;
+
+   procedure Set_Icon (Item : in out Button_Type; Data : Ada.Streams.Stream_Element_Array) is
+   begin
+      Native (Item).Button_Set_Icon (Data);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
+   end Set_Icon;
 end NAT.Buttons;

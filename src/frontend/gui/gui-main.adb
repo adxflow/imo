@@ -9,6 +9,7 @@ with NAT.Buttons;
 with NAT.Menus;
 with NAT.Styles;
 with GUI.Dialogs;
+with GUI.Icons;
 with GUI.Style; use GUI.Style;
 with GUI.Overview;
 with GUI.Properties;
@@ -77,50 +78,50 @@ package body GUI.Main is
       Pages : constant array (Page_Kind) of Page_Descriptor :=
         (Overview_Page =>
            Describe (General_Section, "Übersicht",
-                     "Übersicht über alle gespeicherten Datensätze", "▦",
+                     "Übersicht über alle gespeicherten Datensätze", "layout-dashboard",
                      GUI.Overview.Build'Access, GUI.Overview.Refresh'Access,
                      Heading => "Objektübersicht"),
          Property_Page =>
-           Describe (Data_Section, "Liegenschaften", "Verwaltung der Liegenschaften", "▤",
+           Describe (Data_Section, "Liegenschaften", "Verwaltung der Liegenschaften", "building",
                      GUI.Properties.Build'Access, GUI.Properties.Refresh'Access),
          Building_Page =>
-           Describe (Data_Section, "Gebäude", "Verwaltung der Gebäude", "⌂",
+           Describe (Data_Section, "Gebäude", "Verwaltung der Gebäude", "building",
                      GUI.Buildings.Build'Access, GUI.Buildings.Refresh'Access),
          Unit_Page =>
-           Describe (Data_Section, "Einheiten", "Verwaltung der Einheiten", "▧",
+           Describe (Data_Section, "Einheiten", "Verwaltung der Einheiten", "house",
                      GUI.Units.Build'Access, GUI.Units.Refresh'Access),
          Metertype_Page =>
-           Describe (Consumption_Section, "Zählertypen", "Verbrauchserfassung", "▤",
+           Describe (Consumption_Section, "Zählertypen", "Verbrauchserfassung", "list",
                      GUI.Metertypes.Build'Access, GUI.Metertypes.Refresh'Access),
          Building_Meter_Page =>
-           Describe (Consumption_Section, "Zähler Gebäude", "Verbrauchserfassung", "◴",
+           Describe (Consumption_Section, "Zähler Gebäude", "Verbrauchserfassung", "gauge",
                      GUI.Building_Meters.Build'Access, GUI.Building_Meters.Refresh'Access),
          Building_Meter_Reading_Page =>
-           Describe (Consumption_Section, "Zählerstände Gebäude", "Verbrauchserfassung", "▤",
+           Describe (Consumption_Section, "Zählerstände Gebäude", "Verbrauchserfassung", "clipboard-list",
                      GUI.Building_Meter_Readings.Build'Access, GUI.Building_Meter_Readings.Refresh'Access),
          Unit_Meter_Page =>
-           Describe (Consumption_Section, "Zähler Einheiten", "Verbrauchserfassung", "◴",
+           Describe (Consumption_Section, "Zähler Einheiten", "Verbrauchserfassung", "gauge",
                      GUI.Unit_Meters.Build'Access, GUI.Unit_Meters.Refresh'Access),
          Unit_Meter_Reading_Page =>
-           Describe (Consumption_Section, "Zählerstände Einheiten", "Verbrauchserfassung", "▤",
+           Describe (Consumption_Section, "Zählerstände Einheiten", "Verbrauchserfassung", "clipboard-list",
                      GUI.Unit_Meter_Readings.Build'Access, GUI.Unit_Meter_Readings.Refresh'Access),
          Invoice_Page =>
-           Describe (Finance_Section, "Rechnungen", "Erfassung und Verwaltung von Rechnungen", "▤",
+           Describe (Finance_Section, "Rechnungen", "Erfassung und Verwaltung von Rechnungen", "receipt",
                      GUI.Invoices.Build'Access, GUI.Invoices.Refresh'Access),
          Tenant_Page =>
-           Describe (Rental_Section, "Mieter", "Verwaltung der Mieter", "▤",
+           Describe (Rental_Section, "Mieter", "Verwaltung der Mieter", "users",
                      GUI.Tenants.Build'Access, GUI.Tenants.Refresh'Access),
          Lease_Page =>
-           Describe (Rental_Section, "Mietverträge", "Verwaltung der Mietverträge", "▤",
+           Describe (Rental_Section, "Mietverträge", "Verwaltung der Mietverträge", "file-text",
                      GUI.Leases.Build'Access, GUI.Leases.Refresh'Access),
          Rent_Page =>
-           Describe (Rental_Section, "Mietforderungen", "Monatliche Soll-Mieten", "▤",
+           Describe (Rental_Section, "Mietforderungen", "Monatliche Soll-Mieten", "file-check",
                      GUI.Rents.Build'Access, GUI.Rents.Refresh'Access),
          Payment_Page =>
-           Describe (Finance_Section, "Zahlungen", "Erfassung geleisteter Mietzahlungen", "▤",
+           Describe (Finance_Section, "Zahlungen", "Erfassung geleisteter Mietzahlungen", "wallet",
                      GUI.Payments.Build'Access, GUI.Payments.Refresh'Access),
          Billing_Page =>
-           Describe (Billing_Section, "Nebenkostenabrechnungen", "Erfassung der Abrechnungsergebnisse", "▤",
+           Describe (Billing_Section, "Nebenkostenabrechnungen", "Erfassung der Abrechnungsergebnisse", "calculator",
                      GUI.Billing.Build'Access, GUI.Billing.Refresh'Access));
 
       App : NAT.Application.Application_Type;
@@ -213,7 +214,8 @@ package body GUI.Main is
       begin
          Navigation (Kind).Kind := Kind;
          Navigation (Kind).Create
-           (Sidebar, To_String (Pages (Kind).Icon) & "   " & To_String (Pages (Kind).Caption));
+           (Sidebar, To_String (Pages (Kind).Caption));
+         Navigation (Kind).Set_Icon (GUI.Icons.Load (To_String (Pages (Kind).Icon)));
          Navigation (Kind).Set_Background (Sidebar_BG);
          Navigation (Kind).Set_Foreground (Navy);
          Navigation (Kind).Set_Text_Alignment (NAT.Styles.Left);

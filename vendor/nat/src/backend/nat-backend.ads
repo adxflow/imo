@@ -1,3 +1,4 @@
+with Ada.Streams;
 with Ada.Strings.Unbounded;
 
 -- Single, toolkit-independent contract for all NAT backend implementations.
@@ -239,6 +240,14 @@ private package NAT.Backend is
    procedure Button_Set_Text_Alignment
      (Item : in out Button_Type;
       Alignment : Text_Alignment_Type) is abstract;
+
+   -- Complete PNG bytes; an empty array removes the icon. Decode synchronously
+   -- and own the image after return. Invalid data raises Backend_Error without
+   -- replacing the previous image. Text and events remain unchanged; the image
+   -- contributes to the preferred size.
+   procedure Button_Set_Icon
+     (Item : in out Button_Type;
+      Data : Ada.Streams.Stream_Element_Array) is abstract;
 
    ------------------------------------------------------------------------
    -- Label

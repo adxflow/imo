@@ -58,6 +58,8 @@ package body NAT.Backend.WxWidgets is
      with Import, Convention => C, External_Name => "nat_wx_set_expansion";
    function Native_Text_Alignment (Handle, Alignment : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_set_text_alignment";
+   function Native_Button_Icon (Handle : C.int; Data : System.Address; Size : C.size_t) return C.int
+     with Import, Convention => C, External_Name => "nat_wx_button_set_icon";
    function Native_Background (Handle, Red, Green, Blue : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_set_background";
    function Native_Foreground (Handle, Red, Green, Blue : C.int) return C.int
@@ -576,6 +578,16 @@ package body NAT.Backend.WxWidgets is
       end if;
    end Local_Set_Text_Alignment;
 
+   procedure Local_Button_Set_Icon
+     (Handle : Object_Handle; Data : Ada.Streams.Stream_Element_Array) is
+      Buffer : constant System.Address :=
+        (if Data'Length = 0 then System.Null_Address else Data (Data'First)'Address);
+   begin
+      if Native_Button_Icon (C.int (Handle), Buffer, C.size_t (Data'Length)) = 0 then
+         raise Backend_Error with "wxWidgets: invalid PNG icon or bitmap allocation failed";
+      end if;
+   end Local_Button_Set_Icon;
+
    -- Typed objects adapt the native implementation. No handle escapes this package.
    type Native_Object is abstract limited new Object_Type with record
       Handle : Handle_Type := No_Handle;
@@ -631,6 +643,9 @@ package body NAT.Backend.WxWidgets is
    overriding procedure Button_Set_Text_Alignment
      (Item : in out Native_Button;
       Alignment : Text_Alignment_Type);
+   overriding procedure Button_Set_Icon
+     (Item : in out Native_Button;
+      Data : Ada.Streams.Stream_Element_Array);
 
    type Native_Label is new Native_Widget and Label_Type with null record;
    overriding procedure Label_Set_Text
@@ -881,6 +896,14 @@ package body NAT.Backend.WxWidgets is
    begin
       Local_Set_Text_Alignment (H, Alignment);
    end Button_Set_Text_Alignment;
+
+   overriding procedure Button_Set_Icon
+     (Item : in out Native_Button;
+      Data : Ada.Streams.Stream_Element_Array) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      Local_Button_Set_Icon (H, Data);
+   end Button_Set_Icon;
 
    overriding procedure Label_Set_Text
      (Item : in out Native_Label;

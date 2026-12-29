@@ -74,7 +74,7 @@ project NAT is
          when "gtk" =>
             for Default_Switches ("Ada") use Gtk_Libs & San_Flags;
          when "win32" =>
-            for Default_Switches ("Ada") use ("-luser32", "-lgdi32", "-lcomctl32", "-lkernel32", "-lole32") & San_Flags;
+            for Default_Switches ("Ada") use ("-luser32", "-lgdi32", "-lcomctl32", "-lkernel32", "-lole32", "-lwindowscodecs", "-lshlwapi", "-lmsimg32") & San_Flags;
          when "mock" =>
             for Default_Switches ("Ada") use San_Flags;
       end case;

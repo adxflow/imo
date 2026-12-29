@@ -1,5 +1,7 @@
 #include "nat_wx.h"
 #include <wx/wx.h>
+#include <wx/mstream.h>
+#include <wx/imagpng.h>
 #include <wx/settings.h>
 #include <wx/choice.h>
 #include <wx/notebook.h>
@@ -26,7 +28,11 @@
 namespace {
 class NatApp : public wxApp {
 public:
-    bool OnInit() override { SetExitOnFrameDelete(false); return true; }
+    bool OnInit() override {
+        SetExitOnFrameDelete(false);
+        if (!wxImage::FindHandler(wxBITMAP_TYPE_PNG)) wxImage::AddHandler(new wxPNGHandler);
+        return true;
+    }
 };
 // Stable widget kind codes, shared with the Ada Native_Kind mapping.
 enum Widget_Kind : int {
@@ -859,6 +865,27 @@ extern "C" int nat_wx_set_expansion(int handle, int horizontal, int vertical) {
             item->SetFlag(border | (cross ? static_cast<int>(wxEXPAND) : 0));
         }
         refresh_geometry(node);
+        return 1;
+    } catch (...) { return 0; }
+}
+extern "C" int nat_wx_button_set_icon(int handle, const void* data, size_t size) {
+    try {
+        auto it = nodes.find(handle);
+        if (it == nodes.end() || it->second.kind != Kind_Button) return 0;
+        auto button = static_cast<wxButton*>(it->second.window);
+        wxBitmap bitmap;
+        if (size != 0) {
+            if (!data) return 0;
+            wxLogNull quiet;
+            wxMemoryInputStream stream(data, size);
+            wxImage image;
+            if (!image.LoadFile(stream, wxBITMAP_TYPE_PNG) || !image.IsOk()) return 0;
+            bitmap = wxBitmap(image);
+            if (!bitmap.IsOk()) return 0;
+        }
+        // wxBitmap owns the decoded data; the incoming buffer can disappear.
+        button->SetBitmap(bitmap, wxLEFT);
+        refresh_geometry(it->second);
         return 1;
     } catch (...) { return 0; }
 }

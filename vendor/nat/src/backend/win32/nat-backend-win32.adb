@@ -54,6 +54,19 @@ package body NAT.Backend.Win32 is
       Left, Top, Right, Bottom : C.long;
    end record with Convention => C;
 
+   type Bitmap_Info_Header is record
+      Size : C.unsigned;
+      Width, Height : C.long;
+      Planes, Bit_Count : C.unsigned_short;
+      Compression, Size_Image : C.unsigned;
+      X_Pels_Per_Meter, Y_Pels_Per_Meter : C.long;
+      Colors_Used, Colors_Important : C.unsigned;
+   end record with Convention => C;
+
+   type Blend_Function is record
+      Operation, Flags, Constant_Alpha, Alpha_Format : C.unsigned_char;
+   end record with Convention => C_Pass_By_Copy;
+
    -- DRAWITEMSTRUCT (Win64 C ABI): paint only explicitly styled native buttons.
    type Draw_Item is record
       Control_Kind, Control_Id, Item_Id, Action, State : C.unsigned;
@@ -215,6 +228,18 @@ package body NAT.Backend.Win32 is
      with Import, Convention => C, External_Name => "CreateSolidBrush";
    function Delete_GDI_Object (Object : System.Address) return C.int
      with Import, Convention => C, External_Name => "DeleteObject";
+   function Create_DIB (DC, Info : System.Address; Usage : C.unsigned;
+                        Bits : access System.Address; Section : System.Address;
+                        Offset : C.unsigned) return System.Address
+     with Import, Convention => C, External_Name => "CreateDIBSection";
+   function Create_Memory_DC (DC : System.Address) return System.Address
+     with Import, Convention => C, External_Name => "CreateCompatibleDC";
+   function Delete_DC (DC : System.Address) return C.int
+     with Import, Convention => C, External_Name => "DeleteDC";
+   function Blend (Dest : System.Address; X, Y, W, H : C.int;
+                   Source : System.Address; SX, SY, SW, SH : C.int;
+                   Mode : Blend_Function) return C.int
+     with Import, Convention => C, External_Name => "AlphaBlend";
    function System_Brush (Index : C.int) return System.Address
      with Import, Convention => C, External_Name => "GetSysColorBrush";
    function Paint_Rect (DC : System.Address; Area : access Rect; Brush : System.Address) return C.int
@@ -226,6 +251,9 @@ package body NAT.Backend.Win32 is
    function Draw_Text (DC, Text : System.Address; Length : C.int; Area : access Rect;
                        Format : C.unsigned) return C.int
      with Import, Convention => C, External_Name => "DrawTextW";
+   function Text_Extent (DC, Text : System.Address; Length : C.int;
+                         Size : access Native_Point) return C.int
+     with Import, Convention => C, External_Name => "GetTextExtentPoint32W";
    function Save_DC (DC : System.Address) return C.int
      with Import, Convention => C, External_Name => "SaveDC";
    function Restore_DC (DC : System.Address; Saved : C.int) return C.int
@@ -285,6 +313,21 @@ package body NAT.Backend.Win32 is
    IID_File_Dialog : aliased constant GUID :=
      (16#42F85136#, 16#DB7E#, 16#439C#, (16#85#, 16#F1#, 16#E4#, 16#07#, 16#5D#, 16#13#, 16#5F#, 16#C8#));
 
+   CLSID_WIC_Factory : aliased constant GUID :=
+     (16#CACAF262#, 16#9370#, 16#4615#, (16#A1#, 16#3B#, 16#9F#, 16#55#, 16#39#, 16#DA#, 16#4C#, 16#0A#));
+   IID_WIC_Factory : aliased constant GUID :=
+     (16#EC5EC8A9#, 16#C395#, 16#4314#, (16#9C#, 16#77#, 16#54#, 16#D7#, 16#A9#, 16#35#, 16#FF#, 16#70#));
+   WIC_PNG : constant GUID :=
+     (16#1B7CFAF4#, 16#713F#, 16#473C#, (16#BB#, 16#CD#, 16#61#, 16#37#, 16#42#, 16#5F#, 16#AE#, 16#AF#));
+   WIC_PBGRA : aliased constant GUID :=
+     (16#6FDDC324#, 16#4E03#, 16#4BFE#, (16#B1#, 16#85#, 16#3D#, 16#77#, 16#76#, 16#8D#, 16#C9#, 16#10#));
+
+   function Memory_Stream (Data : System.Address; Size : C.unsigned) return System.Address
+     with Import, Convention => C, External_Name => "SHCreateMemStream";
+   function WIC_Convert (Format, Source : System.Address;
+                         Converted : access System.Address) return C.long
+     with Import, Convention => C, External_Name => "WICConvertBitmapSource";
+
    function COM_Initialize (Reserved : System.Address; Mode : C.unsigned) return C.long
      with Import, Convention => C, External_Name => "CoInitializeEx";
    procedure COM_Uninitialize
@@ -320,6 +363,33 @@ package body NAT.Backend.Win32 is
    function As_Set_Text is new Ada.Unchecked_Conversion (System.Address, COM_Set_Text_Method);
    function As_Get_Result is new Ada.Unchecked_Conversion (System.Address, COM_Get_Result_Method);
    function As_Get_Name is new Ada.Unchecked_Conversion (System.Address, COM_Get_Name_Method);
+
+   type WIC_Decoder_Method is access function
+     (Object, Stream, Vendor : System.Address; Options : C.unsigned;
+      Decoder : access System.Address) return C.long with Convention => C;
+   type WIC_Format_Method is access function
+     (Object : System.Address; Format : access GUID) return C.long with Convention => C;
+   type WIC_Frame_Method is access function
+     (Object : System.Address; Index : C.unsigned;
+      Frame : access System.Address) return C.long with Convention => C;
+   type WIC_Size_Method is access function
+     (Object : System.Address; Width, Height : access C.unsigned) return C.long with Convention => C;
+   type WIC_Copy_Method is access function
+     (Object, Area : System.Address; Stride, Size : C.unsigned;
+      Data : System.Address) return C.long with Convention => C;
+   function As_WIC_Decoder is new Ada.Unchecked_Conversion (System.Address, WIC_Decoder_Method);
+   function As_WIC_Format is new Ada.Unchecked_Conversion (System.Address, WIC_Format_Method);
+   function As_WIC_Frame is new Ada.Unchecked_Conversion (System.Address, WIC_Frame_Method);
+   function As_WIC_Size is new Ada.Unchecked_Conversion (System.Address, WIC_Size_Method);
+   function As_WIC_Copy is new Ada.Unchecked_Conversion (System.Address, WIC_Copy_Method);
+
+   -- IWICImagingFactory::CreateDecoderFromStream, IWICBitmapDecoder methods,
+   -- and IWICBitmapSource methods (IUnknown occupies slots 0..2).
+   WIC_Decoder_Slot : constant := 4;
+   WIC_Format_Slot : constant := 5;
+   WIC_Frame_Slot : constant := 13;
+   WIC_Size_Slot : constant := 3;
+   WIC_Copy_Slot : constant := 7;
 
    -- Vtable slots include the three IUnknown methods.
    COM_Release_Slot : constant := 2;
@@ -476,6 +546,8 @@ package body NAT.Backend.Win32 is
       Columns : Positive := 1;
       Min_Width, Min_Height : Natural := 0;
       Brush, Font : System.Address := System.Null_Address;
+      Icon_Bitmap : System.Address := System.Null_Address;
+      Icon_Width, Icon_Height : Natural := 0;
       Background, Foreground : C.unsigned := 0;
       Has_Foreground : Boolean := False;
       Owner_Draw : Boolean := False;
@@ -817,6 +889,10 @@ package body NAT.Backend.Win32 is
             when Button | Checkbox | Response_Button =>
                Value := (if Vertical then Natural'Max (32, Pixels + 12)
                          else Natural'Max (80, Caption_Width + 24));
+               if Item.Icon_Bitmap /= System.Null_Address then
+                  Value := (if Vertical then Natural'Max (Value, Item.Icon_Height + 8)
+                            else Natural'Max (80, Caption_Width + Item.Icon_Width + 32));
+               end if;
             when Table => Value := 160;
             when others => Value := 0;
          end case;
@@ -1088,8 +1164,27 @@ package body NAT.Backend.Win32 is
       end loop;
    end Arrange;
 
+   procedure Paint_Icon (Item : Node; DC : System.Address; X, Y : C.long;
+                         Width, Height : C.int) is
+      Mem : constant System.Address := Create_Memory_DC (DC);
+      Previous : System.Address;
+      Restored : System.Address;
+      pragma Unreferenced (Restored);
+      Ignored : C.int;
+      pragma Unreferenced (Ignored);
+   begin
+      if Mem = System.Null_Address then return; end if;
+      Previous := Select_GDI_Object (Mem, Item.Icon_Bitmap);
+      if Previous /= System.Null_Address and then Previous /= SSE.To_Address (Word'Last) then
+         Ignored := Blend (DC, C.int (X), C.int (Y), Width, Height, Mem, 0, 0,
+                           C.int (Item.Icon_Width), C.int (Item.Icon_Height), (0, 0, 255, 1));
+         Restored := Select_GDI_Object (Mem, Previous);
+      end if;
+      Ignored := Delete_DC (Mem);
+   end Paint_Icon;
+
    -- BUTTON still owns hit testing, capture, focus and BN_CLICKED. Only its
-   -- paint request is handled here when the caller supplied custom colours.
+   -- paint request is handled here for explicitly styled or image buttons.
    procedure Paint_Button (Item : Node; Request : Draw_Item) is
       DC : constant System.Address := Request.DC;
       Area : aliased Rect := Request.Area;
@@ -1103,7 +1198,11 @@ package body NAT.Backend.Win32 is
       Buffer : aliased C.wchar_array (0 .. C.size_t (Text_Length (Item.Native))) :=
         (others => C.wide_nul);
       Format : constant C.unsigned := DT_Vcenter or DT_Singleline or DT_Noprefix or DT_Endellipsis
-        or (case Item.Alignment is when Left => 0, when Center => DT_Center, when Right => 2);
+        or (if Item.Icon_Bitmap /= System.Null_Address then 0
+            else (case Item.Alignment is when Left => 0, when Center => DT_Center, when Right => 2));
+      Extent : aliased Native_Point := (0, 0);
+      Icon_W, Icon_H, Group_W, Icon_X, Icon_Y : C.long;
+      Copied : C.int;
       Saved : constant C.int := Save_DC (DC);
       Ignored : C.int;
       Ignored_Color : C.unsigned;
@@ -1120,12 +1219,31 @@ package body NAT.Backend.Win32 is
       end if;
       Ignored_Color := Text_Color (DC, Color);
       Ignored := Background_Mode (DC, 1); -- TRANSPARENT
-      Ignored := Read_Window_Text (Item.Native, Buffer'Address, C.int (Buffer'Length));
+      Copied := Read_Window_Text (Item.Native, Buffer'Address, C.int (Buffer'Length));
       Text_Area.Left := Text_Area.Left + (if Item.Alignment = Left then 12 else 4);
       Text_Area.Right := C.long'Max (Text_Area.Left, Text_Area.Right - 4);
       if Pressed then
          Text_Area.Left := Text_Area.Left + 1;
          Text_Area.Top := Text_Area.Top + 1;
+      end if;
+      if Item.Icon_Bitmap /= System.Null_Address then
+         Icon_W := C.long'Min (C.long (Item.Icon_Width),
+                               C.long'Max (0, Text_Area.Right - Text_Area.Left));
+         Icon_H := C.long'Min (C.long (Item.Icon_Height),
+                               C.long'Max (0, Text_Area.Bottom - Text_Area.Top - 4));
+         if Icon_W > 0 and then Icon_H > 0 then
+            if Copied > 0 then Ignored := Text_Extent (DC, Buffer'Address, Copied, Extent'Access); end if;
+            Group_W := C.long'Min (Text_Area.Right - Text_Area.Left,
+                                    Icon_W + (if Copied > 0 then 8 + Extent.X else 0));
+            Icon_X := (case Item.Alignment is
+                         when Left => Text_Area.Left,
+                         when Center => Text_Area.Left +
+                           (Text_Area.Right - Text_Area.Left - Group_W) / 2,
+                         when Right => Text_Area.Right - Group_W);
+            Icon_Y := Text_Area.Top + (Text_Area.Bottom - Text_Area.Top - Icon_H) / 2;
+            Paint_Icon (Item, DC, Icon_X, Icon_Y, C.int (Icon_W), C.int (Icon_H));
+            Text_Area.Left := C.long'Min (Text_Area.Right, Icon_X + Icon_W + 8);
+         end if;
       end if;
       Ignored := Draw_Text (DC, Buffer'Address, -1, Text_Area'Access, Format);
       if (Request.State and ODS_Focus) /= 0 and then (Request.State and ODS_Nofocusrect) = 0
@@ -1748,6 +1866,7 @@ package body NAT.Backend.Win32 is
       end if;
       if Item.Brush /= System.Null_Address then Ignored := Delete_GDI_Object (Item.Brush); end if;
       if Item.Font /= System.Null_Address then Ignored := Delete_GDI_Object (Item.Font); end if;
+      if Item.Icon_Bitmap /= System.Null_Address then Ignored := Delete_GDI_Object (Item.Icon_Bitmap); end if;
       Nodes.Delete (I);
       if Item.Kind = Dialog then
          -- DestroyWindow already released the owned response HWNDs. Free
@@ -2418,6 +2537,129 @@ package body NAT.Backend.Win32 is
       end if;
    end Check_COM;
 
+   -- Decode from memory and copy pixels into an independently owned top-down
+   -- DIB, so neither the original PNG nor any COM stream survives the call.
+   procedure Decode_PNG
+     (Data : Ada.Streams.Stream_Element_Array;
+      Bitmap : out System.Address; Width, Height : out Natural) is
+      Factory, Stream, Decoder, Frame, Converted : aliased System.Address := System.Null_Address;
+      Bits : aliased System.Address := System.Null_Address;
+      W, H : aliased C.unsigned := 0;
+      Format : aliased GUID;
+      Info : aliased Bitmap_Info_Header;
+      Image_Size : C.unsigned;
+      Initialized : Boolean := False;
+      Result : System.Address := System.Null_Address;
+      Ignored : C.int;
+      pragma Unreferenced (Ignored);
+
+      procedure Release (Object : in out System.Address) is
+         Count : C.unsigned;
+         pragma Unreferenced (Count);
+      begin
+         if Object /= System.Null_Address then
+            Count := As_Release (COM_Method (Object, COM_Release_Slot)).all (Object);
+            Object := System.Null_Address;
+         end if;
+      end Release;
+
+      procedure Cleanup is
+      begin
+         Release (Converted);
+         Release (Frame);
+         Release (Decoder);
+         Release (Stream);
+         Release (Factory);
+         if Initialized then COM_Uninitialize; Initialized := False; end if;
+      end Cleanup;
+   begin
+      Bitmap := System.Null_Address;
+      Width := 0;
+      Height := 0;
+      if Data'Length = 0 then return; end if;
+      if Data'Length > Long_Long_Integer (C.unsigned'Last) then
+         raise Backend_Error with "Win32: PNG buffer too large";
+      end if;
+      Check_COM (COM_Initialize (System.Null_Address, 2), "CoInitializeEx");
+      Initialized := True;
+      Check_COM (COM_Create (CLSID_WIC_Factory'Address, System.Null_Address, 1,
+                             IID_WIC_Factory'Address, Factory'Access), "WIC factory");
+      Stream := Memory_Stream (Data (Data'First)'Address, C.unsigned (Data'Length));
+      if Stream = System.Null_Address then raise Backend_Error with "Win32: PNG stream allocation failed"; end if;
+      Check_COM (As_WIC_Decoder (COM_Method (Factory, WIC_Decoder_Slot)).all
+                 (Factory, Stream, System.Null_Address, 0, Decoder'Access), "WIC PNG decoder");
+      Check_COM (As_WIC_Format (COM_Method (Decoder, WIC_Format_Slot)).all
+                 (Decoder, Format'Access), "WIC container format");
+      if Format /= WIC_PNG then raise Backend_Error with "Win32: icon must be PNG"; end if;
+      Check_COM (As_WIC_Frame (COM_Method (Decoder, WIC_Frame_Slot)).all
+                 (Decoder, 0, Frame'Access), "WIC PNG frame");
+      Check_COM (WIC_Convert (WIC_PBGRA'Address, Frame, Converted'Access), "WIC PBGRA conversion");
+      Check_COM (As_WIC_Size (COM_Method (Converted, WIC_Size_Slot)).all
+                 (Converted, W'Access, H'Access), "WIC image size");
+      if W = 0 or else H = 0 or else W > C.unsigned (C.long'Last)
+        or else H > C.unsigned (C.long'Last)
+        or else W > C.unsigned'Last / H / 4 then
+         raise Backend_Error with "Win32: PNG dimensions out of range";
+      end if;
+      Image_Size := 4 * W * H;
+      Info := (C.unsigned (Bitmap_Info_Header'Size / System.Storage_Unit),
+               C.long (W), -C.long (H), 1, 32, 0, Image_Size, 0, 0, 0, 0);
+      Result := Create_DIB (System.Null_Address, Info'Address, 0, Bits'Access, System.Null_Address, 0);
+      if Result = System.Null_Address or else Bits = System.Null_Address then
+         raise Backend_Error with "Win32: CreateDIBSection failed";
+      end if;
+      Check_COM (As_WIC_Copy (COM_Method (Converted, WIC_Copy_Slot)).all
+                 (Converted, System.Null_Address, W * 4, Image_Size, Bits), "WIC CopyPixels");
+      Cleanup;
+      Width := Natural (W);
+      Height := Natural (H);
+      Bitmap := Result;
+   exception
+      when others =>
+         Cleanup;
+         if Result /= System.Null_Address then Ignored := Delete_GDI_Object (Result); end if;
+         raise;
+   end Decode_PNG;
+
+   procedure Local_Button_Set_Icon
+     (Handle : Handle_Type; Data : Ada.Streams.Stream_Element_Array) is
+      I : constant Natural := Find (Handle);
+      Item : constant Node := Get_Node (Handle);
+      Root : constant Handle_Type := Layout_Root (Handle);
+      Bitmap : System.Address := System.Null_Address;
+      W, H : Natural := 0;
+      Replaced : Boolean := False;
+      Ignored : C.int;
+      pragma Unreferenced (Ignored);
+   begin
+      Decode_PNG (Data, Bitmap, W, H);
+      if Bitmap /= System.Null_Address then Enable_Button_Colours (Handle); end if;
+      Nodes (I).Icon_Bitmap := Bitmap;
+      Nodes (I).Icon_Width := W;
+      Nodes (I).Icon_Height := H;
+      Replaced := True;
+      if Root /= No_Handle and then not Is_Updating (Root)
+        and then Is_Window_Visible (Get_Node (Root).Native) /= 0
+        and then Is_Iconic (Get_Node (Root).Native) = 0 then
+         Ensure_Minimum_Size (Root);
+         Arrange (Root);
+         Redraw_Contents (Root);
+         Check_Callback;
+      end if;
+      Ignored := Invalidate (Item.Native, System.Null_Address, 1);
+      if Item.Icon_Bitmap /= System.Null_Address then Ignored := Delete_GDI_Object (Item.Icon_Bitmap); end if;
+   exception
+      when others =>
+         if Replaced then
+            Nodes (I).Icon_Bitmap := Item.Icon_Bitmap;
+            Nodes (I).Icon_Width := Item.Icon_Width;
+            Nodes (I).Icon_Height := Item.Icon_Height;
+            Ignored := Invalidate (Item.Native, System.Null_Address, 1);
+         end if;
+         if Bitmap /= System.Null_Address then Ignored := Delete_GDI_Object (Bitmap); end if;
+         raise;
+   end Local_Button_Set_Icon;
+
    function Local_File_Dialog (Driver : in out Native_State; Parent : Handle_Type;
       Title, Default_Name : String; Mode : File_Dialog_Mode) return String is
       pragma Unreferenced (Driver);
@@ -2760,6 +3002,9 @@ package body NAT.Backend.Win32 is
    overriding procedure Button_Set_Text_Alignment
      (Item : in out Native_Button;
       Alignment : Text_Alignment_Type);
+   overriding procedure Button_Set_Icon
+     (Item : in out Native_Button;
+      Data : Ada.Streams.Stream_Element_Array);
 
    type Native_Label is new Native_Widget and Label_Type with null record;
    overriding procedure Label_Set_Text
@@ -3007,6 +3252,14 @@ package body NAT.Backend.Win32 is
    begin
       Local_Set_Text_Alignment (Backend_State, H, Alignment);
    end Button_Set_Text_Alignment;
+
+   overriding procedure Button_Set_Icon
+     (Item : in out Native_Button;
+      Data : Ada.Streams.Stream_Element_Array) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      Local_Button_Set_Icon (H, Data);
+   end Button_Set_Icon;
 
    overriding procedure Label_Set_Text
      (Item : in out Native_Label;

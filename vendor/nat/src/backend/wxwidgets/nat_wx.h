@@ -1,5 +1,6 @@
 #ifndef NAT_WX_H
 #define NAT_WX_H
+#include <stddef.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -38,6 +39,7 @@ int nat_wx_is_checked(int handle);
 int nat_wx_set_minimum_size(int handle, int width, int height);
 int nat_wx_set_expansion(int handle, int horizontal, int vertical);
 int nat_wx_set_text_alignment(int handle, int alignment);
+int nat_wx_button_set_icon(int handle, const void* data, size_t size);
 int nat_wx_layout(int handle, int mode, int padding, int spacing, int columns);
 int nat_wx_set_background(int handle, int red, int green, int blue);
 int nat_wx_set_foreground(int handle, int red, int green, int blue);

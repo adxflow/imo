@@ -652,12 +652,21 @@ package body NAT.Backend.Mock is
    type Native_Window is new Native_Container and Window_Type with null record;
    type Native_Panel is new Native_Container and Panel_Type with null record;
 
+   package Icon_Bytes is new Ada.Containers.Vectors
+     (Index_Type => Natural, Element_Type => Ada.Streams.Stream_Element,
+      "=" => Ada.Streams."=");
+
    type Native_Button is new Native_Widget and Button_Type with record
       Alignment_Value : Text_Alignment_Type := Center;
+      Icon : Icon_Bytes.Vector;
    end record;
    overriding procedure Button_Set_Text_Alignment
      (Item : in out Native_Button;
       Alignment : Text_Alignment_Type);
+   overriding procedure Button_Set_Icon
+     (Item : in out Native_Button;
+      Data : Ada.Streams.Stream_Element_Array);
+   overriding procedure Object_Destroy (Item : in out Native_Button);
 
    type Native_Label is new Native_Widget and Label_Type with record
       Alignment_Value : Text_Alignment_Type := Center;
@@ -902,6 +911,85 @@ package body NAT.Backend.Mock is
       if not Object_Is_Alive (Item) then raise Backend_Error with "Object is not alive"; end if;
       Item.Alignment_Value := Alignment;
    end Button_Set_Text_Alignment;
+
+   overriding procedure Object_Destroy (Item : in out Native_Button) is
+   begin
+      Object_Destroy (Native_Object (Item));
+      Item.Icon := Icon_Bytes.Empty_Vector;
+   end Object_Destroy;
+
+   -- Mock checks encoded framing and checksums, but does not decompress pixels.
+   procedure Check_PNG (Data : Ada.Streams.Stream_Element_Array) is
+      use Ada.Streams;
+      type U32 is mod 2 ** 32;
+      Signature : constant Stream_Element_Array := (137, 80, 78, 71, 13, 10, 26, 10);
+      Size : constant Stream_Element_Offset := Data'Length;
+      P : Stream_Element_Offset := 8;
+      Has_Header, Has_Data : Boolean := False;
+
+      function Byte_At (Offset : Stream_Element_Offset) return U32 is
+        (U32 (Data (Data'First + Offset)));
+
+      function Read_U32 (Offset : Stream_Element_Offset) return U32 is
+        (Byte_At (Offset) * 16#1000000# + Byte_At (Offset + 1) * 16#10000# +
+         Byte_At (Offset + 2) * 256 + Byte_At (Offset + 3));
+
+      procedure Invalid is
+      begin
+         raise Backend_Error with "Mock: invalid PNG icon";
+      end Invalid;
+   begin
+      if Size < 8 or else Data (Data'First .. Data'First + 7) /= Signature then
+         Invalid;
+      end if;
+      while Size - P >= 12 loop
+         declare
+            Length : constant U32 := Read_U32 (P);
+            Code : constant U32 := Read_U32 (P + 4);
+            Last : Stream_Element_Offset;
+            CRC : U32 := 16#FFFFFFFF#;
+         begin
+            if Long_Long_Integer (Length) > Long_Long_Integer (Size - P - 12) then Invalid; end if;
+            Last := P + 8 + Stream_Element_Offset (Length);
+            for I in P + 4 .. Last - 1 loop
+               CRC := CRC xor Byte_At (I);
+               for Bit in 1 .. 8 loop
+                  CRC := (CRC / 2) xor (if (CRC and 1) /= 0 then 16#EDB88320# else 0);
+               end loop;
+            end loop;
+            if (not CRC) /= Read_U32 (Last) then Invalid; end if;
+            if not Has_Header then
+               if Code /= 16#49484452# or else Length /= 13
+                 or else Read_U32 (P + 8) = 0 or else Read_U32 (P + 12) = 0 then
+                  Invalid;
+               end if;
+               Has_Header := True;
+            elsif Code = 16#49484452# then
+               Invalid; -- duplicate IHDR
+            elsif Code = 16#49444154# then
+               Has_Data := True;
+            elsif Code = 16#49454E44# then
+               if Length = 0 and Has_Data and Last + 4 = Size then return; end if;
+               Invalid;
+            end if;
+            P := Last + 4;
+         end;
+      end loop;
+      Invalid;
+   end Check_PNG;
+
+   overriding procedure Button_Set_Icon
+     (Item : in out Native_Button;
+      Data : Ada.Streams.Stream_Element_Array) is
+      New_Icon : Icon_Bytes.Vector;
+   begin
+      if not Object_Is_Alive (Item) then raise Backend_Error with "Object is not alive"; end if;
+      if Data'Length /= 0 then
+         Check_PNG (Data);
+         for B of Data loop New_Icon.Append (B); end loop;
+      end if;
+      Item.Icon.Move (New_Icon);
+   end Button_Set_Icon;
 
    overriding procedure Label_Set_Text
      (Item : in out Native_Label;

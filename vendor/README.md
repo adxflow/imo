@@ -6,7 +6,7 @@
 - Snapshot: `8c5be5523d4cb88f1799f8612aae40eead49a106` (Object Core, upstream main)
 - Upstream source tree SHA: `0779c22d4e86df1f6946065df7dbdfaf85a738d8`
 - Source tree: `vendor/nat/`
-- Local changes to NAT: explicit widget expansion (IMO integration branch)
+- Local changes to NAT: explicit widget expansion and PNG button icons (IMO integration branch)
 
 The baseline is an exact copy of the complete tracked upstream tree, including
 documentation, examples, tests and build scripts. The local patch adds
@@ -78,3 +78,15 @@ working IMO GTK and wxWidgets SQLite GUIs in the integration branch.
 The local expansion patch has been statically reviewed only; no build,
 test or visual verification of this patch has been performed. Recheck all
 GUI backends before merging the integration branch.
+
+### PNG icon extension
+
+`NAT.Buttons.Set_Icon` accepts encoded PNG bytes via
+`Ada.Streams.Stream_Element_Array`. Empty data removes the icon. NAT owns
+the decoded image independently of the caller; invalid image data must not
+replace the previous icon. The non-rendering Mock validates PNG chunk framing
+and checksums rather than decompressing pixels. IMO reads its original 20×20
+PNGs from `data/icons/` and passes bytes through the public API. Win32 uses
+native WIC decoding and the existing owner-draw button path, with native
+bitmap alpha blending; GTK and wxWidgets attach image resources to native
+buttons. This patch and its new test cases have not been built or executed.

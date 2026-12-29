@@ -8,6 +8,7 @@ with NAT.Entries;
 with NAT.Buttons;
 with NAT.Menus;
 with NAT.Styles;
+with Test_PNG_Data;
 
 procedure Test_Styles is
    App : NAT.Application.Application_Type;
@@ -38,6 +39,13 @@ begin
    begin
       Button.Set_Text_Alignment (NAT.Styles.Left);
       raise Program_Error with "Unbound alignment accepted";
+   exception
+      when NAT.GUI_Error => null;
+   end;
+
+   begin
+      Button.Set_Icon (Test_PNG_Data.Empty);
+      raise Program_Error with "Unbound icon accepted";
    exception
       when NAT.GUI_Error => null;
    end;
@@ -76,6 +84,15 @@ begin
       Entry_Field.Set_Font_Weight (NAT.Styles.Bold);
       Button.Set_Background ((37, 99, 235));
       Button.Set_Foreground ((255, 255, 255));
+      Button.Set_Icon (Test_PNG_Data.PNG);
+      begin
+         Button.Set_Icon ((1, 2, 3));
+         raise Program_Error with "Malformed PNG accepted";
+      exception
+         when NAT.GUI_Error => null;
+      end;
+      Button.Set_Icon (Test_PNG_Data.Empty);
+      Button.Set_Icon (Test_PNG_Data.PNG);
       Check (Label.Get_Text = "Label" and Entry_Field.Get_Text = "Entry", "styles changed text");
       begin
          Menu_Bar.Set_Font_Size (12);

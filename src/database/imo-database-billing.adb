@@ -34,7 +34,7 @@ package body IMO.Database.Billing is
      (Record_Type => Billing_Record_Type,
       Vectors     => Billing_Vectors,
       Table_Name  => "billing",
-      Columns     => "lease_id, start_date, end_date, costs_centi, prepayments_centi, info",
+      Columns     => "lease_id, start_date, end_date, costs, prepayments, info",
       Entity_Name => "Billing",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

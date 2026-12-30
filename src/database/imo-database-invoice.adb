@@ -38,7 +38,7 @@ package body IMO.Database.Invoice is
      (Record_Type => Invoice_Record_Type,
       Vectors     => Invoice_Vectors,
       Table_Name  => "invoices",
-      Columns     => "building_id, invoice_number, invoice_date, due_date, supplier, amount_centi, info, allocatable",
+      Columns     => "building_id, invoice_number, invoice_date, due_date, supplier, amount, info, allocatable",
       Entity_Name => "Invoice",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

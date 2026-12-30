@@ -1,7 +1,6 @@
 """Regression tests for the explicit v9 -> v10 migration (synthetic data only)."""
 import importlib.util
 from pathlib import Path
-import re
 import sqlite3
 import sys
 import tempfile
@@ -21,17 +20,10 @@ MIDNIGHT = "2026-01-01 00:00:00|0.0|0"
 
 
 def create_fixture(path):
-    source = (ROOT / "src/database/sqlite/imo-database.adb").read_text()
-    create = source.split("procedure Create_Schema", 1)[1].split("end Create_Schema;", 1)[0]
-    commands = [
-        "".join(re.findall(r'"([^"]*)"', expr))
-        for expr in re.findall(r'DB\.Execute\s*\((.*?)\);', create, re.S)
-    ]
     assert not path.exists()
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
-        for sql in commands:
-            db.execute(sql)
+        db.executescript((ROOT / "tests/sqlite/schema_v10.sql").read_text())
         db.execute("PRAGMA user_version=9")
         db.execute("UPDATE imo_identity SET last_id=15")
         rows = {

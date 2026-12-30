@@ -1,5 +1,45 @@
 # SQLite migrations
 
+## Version 10 to 11: exact decimal text
+
+Close all IMO processes. From the repository root:
+
+```sh
+python3 migration/sqlite/011_decimal_text.py demo.db
+```
+
+For a version-9 file, run the time migration below first. Version 11 is the
+current runtime schema; neither migration runs automatically.
+
+All thirteen decimal columns in nine tables change from scaled integers to
+canonical TEXT in the original business units: area and monetary amounts
+have exactly two fractional digits, readings exactly four. Examples:
+
+| Old scaled integer | New storage | Domain |
+| --- | --- | --- |
+| 8550 | `85.50` | Area |
+| -5025 | `-50.25` | Deposit movement |
+| 123456 | `12.3456` | Meter reading |
+
+The old suffixes `_centi` and `_units` are removed from column names:
+`area`, `amount`, `reading_value`, `base_rent`, `service_charges`,
+`deposit`, `costs` and `prepayments`. Values are converted using integer
+division and remainder, with no floating point. The migration rejects values
+outside the declared decimal precision, unexpected column layouts, custom
+views/triggers or unexpected indexes on rebuilt tables instead of losing data.
+It preserves IDs, foreign keys, standard indexes, timestamps and other data.
+An online backup including committed WAL data is written to `demo.db.v10.bak`;
+existing backups are never overwritten. The rebuild and version update are
+one transaction, with integrity and foreign-key checks before commit.
+Re-running on version 11 is a no-op. Keep the backup until verified.
+
+For direct numeric SQL ordering use `CAST(replace(amount, '.', '') AS INTEGER)`
+(scaled cents). Integer SUM is exact up to SQLite's signed 64-bit sum limit;
+use appropriately sized exact Ada fixed-point accumulators for totals. Do not
+sort decimal TEXT lexicographically or cast it to REAL.
+
+Test: `python3 tests/sqlite/test_decimal_migration.py`.
+
 ## Version 9 to 10: NATDB time format
 
 Close all IMO processes. Run with Python 3.8 or newer from the repository root:
@@ -30,7 +70,7 @@ migration, keep it under a different name before retrying.
 Keep the backup until you've verified the migrated database with the new
 IMO build. To revert, close IMO, restore the backup to a separate file and
 use a version-9 executable; do not overwrite a live SQLite database.
-Version 9 is not automatically opened or migrated by the version-10 runtime.
+Version 9 is not automatically opened or migrated; continue with the version-11 migration above.
 
 Tests:
 

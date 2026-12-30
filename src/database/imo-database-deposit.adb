@@ -30,7 +30,7 @@ package body IMO.Database.Deposit is
      (Record_Type => Deposit_Record_Type,
       Vectors     => Deposit_Vectors,
       Table_Name  => "deposits",
-      Columns     => "lease_id, entry_date, amount_centi, info",
+      Columns     => "lease_id, entry_date, amount, info",
       Entity_Name => "Deposit",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

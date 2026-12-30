@@ -32,7 +32,7 @@ package body IMO.Database.Payment is
      (Record_Type => Payment_Record_Type,
       Vectors     => Payment_Vectors,
       Table_Name  => "payments",
-      Columns     => "lease_id, entry_date, amount_centi, payment_reference, info",
+      Columns     => "lease_id, entry_date, amount, payment_reference, info",
       Entity_Name => "Payment",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

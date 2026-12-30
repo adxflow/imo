@@ -38,7 +38,7 @@ package body IMO.Database.Lease is
      (Record_Type => Lease_Record_Type,
       Vectors     => Lease_Vectors,
       Table_Name  => "leases",
-      Columns     => "unit_id, tenant_id, start_date, end_date, base_rent_centi, service_charges_centi, deposit_centi, info",
+      Columns     => "unit_id, tenant_id, start_date, end_date, base_rent, service_charges, deposit, info",
       Entity_Name => "Lease",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

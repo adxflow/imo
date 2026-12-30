@@ -294,31 +294,45 @@ IMO.Application.SQLite.Initialize ("demo.imo");
 IMO.Application.Shutdown;
 ```
 
-The complete initial schema is embedded, with version 10 and the existing
-application ID, constraints, indexes and exact scaled integer encodings.
+The complete initial schema is embedded, with version 11 and the existing
+application ID, constraints and indexes. Area, money and meter readings use
+NATDB's Text_Type with exactly 2, 2 and 4 decimal places respectively (e.g.
+`85.50`, `-50.25`, `12345.6789`). No floating-point conversion is used.
+The domain types and the fixed-point calculations remain unchanged.
 Time values are bound and fetched through NATDB's typed Time_Type operations.
 SQLite stores UTC timestamps with fractional seconds; No_Time remains the
-1901-01-01 midnight sentinel. The GNAT SQLite migration preserves up to nine
-fractional digits and refuses leap seconds or invalid values without changes.
+1901-01-01 midnight sentinel.
 
-Empty databases are initialized in a transaction. Version-9 files require a
-one-time explicit migration before opening. Close IMO, then run (Python 3.8+):
+Empty databases are initialized in a transaction. Close IMO before migrating
+existing files (Python 3.8+). If the database is still version 9, first run:
 
 ```sh
 python3 migration/sqlite/010_natdb_time.py demo.db
 ```
 
-The migration creates `demo.db.v9.bak` first, never overwrites an existing
-backup, and changes only the timestamp fields and schema version in one
-transaction. Re-running on version 10 is a no-op. Other schema versions and
-unrelated databases are rejected. Keep the v9 backup until the new executable
-and your data have been verified. See [migration/README.md](migration/README.md).
-There is no automatic migration at application startup.
+For version 10, run:
+
+```sh
+python3 migration/sqlite/011_decimal_text.py demo.db
+```
+
+The latter creates `demo.db.v10.bak`, preserves identities, relationships,
+timestamps and exact decimal values, and changes the schema to version 11 in
+one transaction. Both scripts refuse to overwrite backups. Keep the backups
+until the new executable and your data have been verified. See
+[migration/README.md](migration/README.md). There is no automatic migration
+at application startup.
+
+Database lists remain ordered by ID; totals and business comparisons use Ada
+fixed-point arithmetic. For direct SQLite numeric ordering, use
+`CAST(replace(amount, '.', '') AS INTEGER)` (scaled cents), not text ordering
+or REAL. SQL integer SUM is exact within the signed 64-bit accumulator range.
+
 Writes commit before returning, rollback on failure and use a persisted
 global ID sequence. One active context and owning Ada task are supported.
 No public multi-entity transaction API or concurrent writers are claimed.
 
-The SQLite test runner requires Python 3.8+ for the SQL schema and migration tests. These can also be run separately: `python3 tests/sqlite/test_initial_schema.py` and `python3 tests/sqlite/test_time_migration.py`.
+The SQLite test runner requires Python 3.8+ for the SQL schema and migration tests. These can also be run separately: `python3 tests/sqlite/test_initial_schema.py` and `python3 tests/sqlite/test_time_migration.py` and `python3 tests/sqlite/test_decimal_migration.py`.
 
 The refactor requires fresh compiler and runtime verification. Historical
 test results from the removed backends do not establish NATDB integration

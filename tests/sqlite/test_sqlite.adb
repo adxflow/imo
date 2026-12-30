@@ -116,6 +116,7 @@ begin
          if Ada.Command_Line.Argument (2) = "migrated" then
             IMO.Application.SQLite.Initialize (Path);
             Check_Lists (1);
+            U2.Open (3);
             BM2.Open (5); BR2.Open (6); UM2.Open (7); UR2.Open (8);
             Invoice_2.Open (9);
             Check (BM2.Get_Installed_At = Installed and BM2.Get_Removed_At = Reading_Date
@@ -124,6 +125,9 @@ begin
                    and UR2.Get_Date = Reading_Date
                    and Invoice_2.Get_Date = Installed and Invoice_2.Get_Due_Date = Reading_Date,
                    "Migrated NATDB timestamps did not round-trip");
+            Check (U2.Get_Area = 85.50 and BR2.Get_Value = 1.0000
+                   and UR2.Get_Value = 2.0000 and Invoice_2.Get_Amount = 12.34,
+                   "Migrated decimal values did not round-trip");
             BR2.Save;
             Invoice_2.Save;
             IMO.Application.Shutdown;
@@ -172,6 +176,15 @@ begin
       end;
       Check (not IMO.Application.Is_Initialized, "Failed migration check left context active");
 
+      Raw_Execute (Path & ".foreign", "PRAGMA user_version=10");
+      begin
+         IMO.Application.SQLite.Initialize (Path & ".foreign");
+         raise Program_Error with "Schema 10 was accepted without migration";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      Check (not IMO.Application.Is_Initialized, "Failed decimal migration check left context active");
+
       IMO.Application.SQLite.Initialize (Path);
       Check_Lists (0);
       P.Create; P.Set_Name ("First"); P.Save;
@@ -215,6 +228,13 @@ begin
              and UR.Get_Id = UR_Id, "SQL update changed identities");
       Check (To_String (Snapshot.First_Element.Name) = "First", "Detached snapshot mutated");
       IMO.Application.Shutdown;
+
+      Raw_Execute (Path,
+        "CREATE TEMP TABLE decimal_check (ok INTEGER CHECK(ok = 1));" &
+        "INSERT INTO decimal_check SELECT typeof(area) = 'text' AND area = '1234567890.12' FROM units;" &
+        "INSERT INTO decimal_check SELECT typeof(amount) = 'text' AND amount = '9999999999999999.99' FROM invoices;" &
+        "INSERT INTO decimal_check SELECT typeof(reading_value) = 'text' AND reading_value = '12345678901234.1234' FROM building_meter_readings;" &
+        "INSERT INTO decimal_check SELECT typeof(reading_value) = 'text' AND reading_value = '12.3456' FROM unit_meter_readings");
 
       -- A native storage error AFTER identity allocation must roll back both
       -- changes and leave the draft reusable with no assigned identity.

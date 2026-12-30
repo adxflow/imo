@@ -32,7 +32,7 @@ package body IMO.Database.Rent is
      (Record_Type => Rent_Record_Type,
       Vectors     => Rent_Vectors,
       Table_Name  => "rents",
-      Columns     => "lease_id, rent_month, base_rent_centi, service_charges_centi, info",
+      Columns     => "lease_id, rent_month, base_rent, service_charges, info",
       Entity_Name => "Rent",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

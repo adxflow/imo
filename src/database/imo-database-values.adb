@@ -1,3 +1,5 @@
+with Ada.Strings; use Ada.Strings;
+with Ada.Strings.Fixed; use Ada.Strings.Fixed;
 with NATDB.Backend;
 
 package body IMO.Database.Values is
@@ -21,20 +23,21 @@ package body IMO.Database.Values is
       DB.Set (Index, NATDB.Backend.Text_Type (To_String (Value)));
    end Bind;
 
-   -- Fixed-point values use scaled integers, never binary floating point.
+   -- Fixed-point images contain exactly the type's delta precision; trim the
+   -- sign space and use NATDB text, never binary floating point.
    procedure Bind (DB : in out Statement_Type'Class; Index : Positive; Value : Model.Types.Area_Type) is
    begin
-      DB.Set (Index, NATDB.Backend.Integer_Type (Value / Model.Types.Area_Type'(0.01)));
+      DB.Set (Index, NATDB.Backend.Text_Type (Trim (Model.Types.Area_Type'Image (Value), Both)));
    end Bind;
 
    procedure Bind (DB : in out Statement_Type'Class; Index : Positive; Value : Model.Types.Amount_Type) is
    begin
-      DB.Set (Index, NATDB.Backend.Integer_Type (Value / Model.Types.Amount_Type'(0.01)));
+      DB.Set (Index, NATDB.Backend.Text_Type (Trim (Model.Types.Amount_Type'Image (Value), Both)));
    end Bind;
 
    procedure Bind (DB : in out Statement_Type'Class; Index : Positive; Value : Reading_Type) is
    begin
-      DB.Set (Index, NATDB.Backend.Integer_Type (Value / Reading_Type'(0.0001)));
+      DB.Set (Index, NATDB.Backend.Text_Type (Trim (Reading_Type'Image (Value), Both)));
    end Bind;
 
    procedure Bind (DB : in out Statement_Type'Class; Index : Positive; Value : Time_Type) is
@@ -55,27 +58,51 @@ package body IMO.Database.Values is
      (To_Unbounded_String (NATDB.Backend.Text_Type'(DB.Get (Column))));
 
    function Read_Area (DB : Statement_Type'Class; Column : Positive) return Model.Types.Area_Type is
-      Value : constant NATDB.Backend.Integer_Type := NATDB.Backend.Integer_Type'(DB.Get (Column));
    begin
-      -- Split before converting, so a scaled value cannot overflow the
-      -- intermediate fixed-point subtype.
-      return Model.Types.Area_Type (Value / 100) +
-        Model.Types.Area_Type (Value rem 100) / 100;
+      declare
+         Text : constant NATDB.Backend.Text_Type := DB.Get (Column);
+         Value : constant Model.Types.Area_Type := Model.Types.Area_Type'Value (Text);
+      begin
+         if Text /= Trim (Model.Types.Area_Type'Image (Value), Both) then
+            raise Data_Error with "Noncanonical stored area";
+         end if;
+         return Value;
+      end;
+   exception
+      when Constraint_Error =>
+         raise Data_Error with "Invalid stored area";
    end Read_Area;
 
    function Read_Amount (DB : Statement_Type'Class; Column : Positive) return Model.Types.Amount_Type is
-      Value : constant NATDB.Backend.Integer_Type := NATDB.Backend.Integer_Type'(DB.Get (Column));
    begin
-      -- Split before converting, so a scaled value cannot overflow the
-      -- intermediate fixed-point subtype.
-      return Model.Types.Amount_Type (Value / 100) +
-        Model.Types.Amount_Type (Value rem 100) / 100;
+      declare
+         Text : constant NATDB.Backend.Text_Type := DB.Get (Column);
+         Value : constant Model.Types.Amount_Type := Model.Types.Amount_Type'Value (Text);
+      begin
+         if Text /= Trim (Model.Types.Amount_Type'Image (Value), Both) then
+            raise Data_Error with "Noncanonical stored amount";
+         end if;
+         return Value;
+      end;
+   exception
+      when Constraint_Error =>
+         raise Data_Error with "Invalid stored amount";
    end Read_Amount;
 
    function Read_Reading (DB : Statement_Type'Class; Column : Positive) return Reading_Type is
-      Value : constant NATDB.Backend.Integer_Type := NATDB.Backend.Integer_Type'(DB.Get (Column));
    begin
-      return Reading_Type (Value / 10_000) + Reading_Type (Value rem 10_000) / 10_000;
+      declare
+         Text : constant NATDB.Backend.Text_Type := DB.Get (Column);
+         Value : constant Reading_Type := Reading_Type'Value (Text);
+      begin
+         if Text /= Trim (Reading_Type'Image (Value), Both) then
+            raise Data_Error with "Noncanonical stored reading";
+         end if;
+         return Value;
+      end;
+   exception
+      when Constraint_Error =>
+         raise Data_Error with "Invalid stored reading";
    end Read_Reading;
 
    function Read_Time (DB : Statement_Type'Class; Column : Positive) return Time_Type is

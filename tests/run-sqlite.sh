@@ -5,6 +5,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 python3 tests/sqlite/test_initial_schema.py
 python3 tests/sqlite/test_time_migration.py
+python3 tests/sqlite/test_decimal_migration.py
 for mode in enabled disabled; do
     echo "SQLite assertions: $mode"
     ./build-sqlite.sh -XIMO_ASSERTIONS="$mode" -XNATDB_ASSERTIONS="$mode"
@@ -12,5 +13,6 @@ for mode in enabled disabled; do
     ./bin/test_sqlite "$work/$mode.imo" verify
     ./bin/test_rental_sqlite "$work/$mode-rental.imo"
     python3 tests/sqlite/test_time_migration.py "$work/$mode-migrated.imo"
+    python3 migration/sqlite/011_decimal_text.py "$work/$mode-migrated.imo"
     ./bin/test_sqlite "$work/$mode-migrated.imo" migrated
 done

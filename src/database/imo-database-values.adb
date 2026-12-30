@@ -13,7 +13,7 @@ package body IMO.Database.Values is
 
    procedure Bind (DB : in out Statement_Type'Class; Index : Positive; Value : Boolean) is
    begin
-      DB.Set (Index, Long_Long_Integer (Boolean'Pos (Value)));
+      DB.Set (Index, NATDB.Backend.Boolean_Type (Value));
    end Bind;
 
    procedure Bind (DB : in out Statement_Type'Class; Index : Positive; Value : Unbounded_String) is
@@ -49,13 +49,7 @@ package body IMO.Database.Values is
      (Integer (Long_Long_Integer'(DB.Get (Column))));
 
    function Read_Boolean (DB : Statement_Type'Class; Column : Positive) return Boolean is
-   begin
-      case Long_Long_Integer'(DB.Get (Column)) is
-         when 0 => return False;
-         when 1 => return True;
-         when others => raise Data_Error with "Invalid Boolean value in SQL record";
-      end case;
-   end Read_Boolean;
+     (NATDB.Backend.Boolean_Type'(DB.Get (Column)));
 
    function Read_Text (DB : Statement_Type'Class; Column : Positive) return Unbounded_String is
      (To_Unbounded_String (String'(DB.Get (Column))));

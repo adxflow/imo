@@ -94,3 +94,17 @@ bitmap alpha blending. The wxGTK3 path decodes via wxWidgets but attaches
 an ordinary GtkImage to its native button, with explicit icon visibility
 and whole-group alignment; other wx ports retain wxBitmap buttons.
 These changes have not been built or executed.
+
+## NATDB — Native Ada Database Toolkit
+
+- Upstream: https://github.com/adxflow/natdb
+- Snapshot: `f8de9fc4c82079eed3bf0aa48824be5c0c514e1d` (upstream main)
+- Upstream source tree SHA: `81e076c5ec102bfd90a908e1485f164563173b83`
+- Source tree: `vendor/natdb/`
+- Local changes: none
+
+The complete tracked upstream tree is bundled as ordinary files, including
+source, project file, examples, tests, documentation and build scripts.
+The snapshot includes SQLite, MySQL/MariaDB, Oracle, Memory and Mock backends.
+IMO does not yet import the NATDB project or use its API. The existing storage
+implementation and build configuration are unchanged.

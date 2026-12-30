@@ -9,7 +9,7 @@ with NAT.Buttons;
 with NAT.Menus;
 with NAT.Styles;
 with GUI.Dialogs;
-with GUI.Icons;
+with GUI.Icon;
 with GUI.Style; use GUI.Style;
 with GUI.Overview;
 with GUI.Properties;
@@ -94,13 +94,13 @@ package body GUI.Main is
            Describe (Consumption_Section, "Zählertypen", "Verbrauchserfassung", "list",
                      GUI.Metertypes.Build'Access, GUI.Metertypes.Refresh'Access),
          Building_Meter_Page =>
-           Describe (Consumption_Section, "Zähler Gebäude", "Verbrauchserfassung", "gauge",
+           Describe (Consumption_Section, "Zähler Gebäude", "Verbrauchserfassung", "meter",
                      GUI.Building_Meters.Build'Access, GUI.Building_Meters.Refresh'Access),
          Building_Meter_Reading_Page =>
            Describe (Consumption_Section, "Zählerstände Gebäude", "Verbrauchserfassung", "clipboard-list",
                      GUI.Building_Meter_Readings.Build'Access, GUI.Building_Meter_Readings.Refresh'Access),
          Unit_Meter_Page =>
-           Describe (Consumption_Section, "Zähler Einheiten", "Verbrauchserfassung", "gauge",
+           Describe (Consumption_Section, "Zähler Einheiten", "Verbrauchserfassung", "meter",
                      GUI.Unit_Meters.Build'Access, GUI.Unit_Meters.Refresh'Access),
          Unit_Meter_Reading_Page =>
            Describe (Consumption_Section, "Zählerstände Einheiten", "Verbrauchserfassung", "clipboard-list",
@@ -215,10 +215,10 @@ package body GUI.Main is
          Navigation (Kind).Kind := Kind;
          Navigation (Kind).Create
            (Sidebar, To_String (Pages (Kind).Caption));
-         Navigation (Kind).Set_Icon (GUI.Icons.Load (To_String (Pages (Kind).Icon)));
          Navigation (Kind).Set_Background (Sidebar_BG);
          Navigation (Kind).Set_Foreground (Navy);
          Navigation (Kind).Set_Text_Alignment (NAT.Styles.Left);
+         Navigation (Kind).Set_Icon (GUI.Icon.Get_Icon (To_String (Pages (Kind).Icon)));
          Navigation (Kind).Set_Minimum_Size (0, 32);
       end Add_Navigation;
 

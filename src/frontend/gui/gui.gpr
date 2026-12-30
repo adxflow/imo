@@ -9,12 +9,12 @@ project GUI extends "../../../imo.gpr" is
    for Exec_Dir use "../../../bin";
    case Storage is
       when "memory" =>
-         for Source_Dirs use (".");
+         for Source_Dirs use (".", "icons");
          for Object_Dir use "../../../obj/frontend-gui-" & Backend;
          for Main use ("gui_main.adb");
       when "sqlite" =>
          for Source_Dirs use
-           (".", "sqlite", "../../backend/sql", "../../backend/sql/sqlite");
+           (".", "icons", "sqlite", "../../backend/sql", "../../backend/sql/sqlite");
          for Object_Dir use "../../../obj/frontend-gui-" & Backend & "-sqlite";
          for Main use ("gui_sqlite_main.adb");
    end case;

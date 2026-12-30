@@ -85,8 +85,12 @@ GUI backends before merging the integration branch.
 `Ada.Streams.Stream_Element_Array`. Empty data removes the icon. NAT owns
 the decoded image independently of the caller; invalid image data must not
 replace the previous icon. The non-rendering Mock validates PNG chunk framing
-and checksums rather than decompressing pixels. IMO reads its original 20×20
-PNGs from `data/icons/` and passes bytes through the public API. Win32 uses
+and checksums rather than decompressing pixels. IMO embeds the original 20×20
+PNG bytes in individual `GUI.Icon` child specifications under
+`src/frontend/gui/icons/` and passes them through the public API, without
+reading any icon files at runtime. Win32 uses
 native WIC decoding and the existing owner-draw button path, with native
-bitmap alpha blending; GTK and wxWidgets attach image resources to native
-buttons. This patch and its new test cases have not been built or executed.
+bitmap alpha blending. The wxGTK3 path decodes via wxWidgets but attaches
+an ordinary GtkImage to its native button, with explicit icon visibility
+and whole-group alignment; other wx ports retain wxBitmap buttons.
+These changes have not been built or executed.

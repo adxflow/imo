@@ -792,8 +792,23 @@ bool valid_rgb(int red, int green, int blue) {
 void refresh_geometry(Node& node) {
     auto w = node.window;
 #ifdef NAT_WX_GTK3
-    if (node.text_alignment) {
-        auto widget = w->GetHandle() ? GTK_WIDGET(w->GetHandle()) : nullptr;
+    auto widget = w->GetHandle() ? GTK_WIDGET(w->GetHandle()) : nullptr;
+    auto image = node.kind == Kind_Button && widget && GTK_IS_BUTTON(widget)
+        ? gtk_button_get_image(GTK_BUTTON(widget)) : nullptr;
+    if (image) {
+        // Keep explicit PNG icons visible even when the GTK theme hides
+        // images on text buttons. The native GtkButton owns the image widget.
+        gtk_button_set_always_show_image(GTK_BUTTON(widget), TRUE);
+        image = gtk_button_get_image(GTK_BUTTON(widget));
+        if (image) gtk_widget_show(image);
+        // Align the whole image/label group, not only a nested GtkLabel.
+        if (node.text_alignment) {
+            auto child = gtk_bin_get_child(GTK_BIN(widget));
+            if (child) gtk_widget_set_halign(child, node.text_alignment == 1
+                ? GTK_ALIGN_START : node.text_alignment == 3
+                ? GTK_ALIGN_END : GTK_ALIGN_CENTER);
+        }
+    } else if (node.text_alignment) {
         while (widget && !GTK_IS_LABEL(widget) && GTK_IS_BIN(widget)) {
             widget = gtk_bin_get_child(GTK_BIN(widget));
             if (widget) gtk_widget_set_halign(widget, GTK_ALIGN_FILL);
@@ -883,8 +898,28 @@ extern "C" int nat_wx_button_set_icon(int handle, const void* data, size_t size)
             bitmap = wxBitmap(image);
             if (!bitmap.IsOk()) return 0;
         }
-        // wxBitmap owns the decoded data; the incoming buffer can disappear.
-        button->SetBitmap(bitmap, wxLEFT);
+#ifdef NAT_WX_GTK3
+        auto widget = button->GetHandle() ? GTK_WIDGET(button->GetHandle()) : nullptr;
+        if (widget && GTK_IS_BUTTON(widget)) {
+            // Use the ordinary GTK image widget on wxGTK, just as the direct
+            // GTK backend does. Do not mix it with wx's bitmap-state widgets.
+            // GtkImage keeps a reference to the pixbuf independently of bitmap.
+            GtkWidget* picture = nullptr;
+            if (bitmap.IsOk()) {
+                auto pixels = bitmap.GetPixbuf();
+                if (!pixels) return 0;
+                picture = gtk_image_new_from_pixbuf(pixels);
+                if (!picture) return 0;
+            }
+            gtk_button_set_image_position(GTK_BUTTON(widget), GTK_POS_LEFT);
+            gtk_button_set_always_show_image(GTK_BUTTON(widget), picture != nullptr);
+            gtk_button_set_image(GTK_BUTTON(widget), picture);
+        } else
+#endif
+        {
+            // Other wx ports use their native bitmap button API.
+            button->SetBitmap(bitmap, wxLEFT);
+        }
         refresh_geometry(it->second);
         return 1;
     } catch (...) { return 0; }

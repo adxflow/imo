@@ -28,15 +28,29 @@ package body IMO.Core is
       end if;
    end Require_Session;
 
-   procedure Initialize (Filename : String := ":memory:") is
+   procedure Initialize (Location : String; Use_Default : Boolean) is
       Next : constant Session_Type := Current + 1;
    begin
       if Is_Initialized then
          raise State_Error with "IMO is already initialized";
       end if;
-      Database.Initialize (Filename);
+      if Use_Default then
+         Database.Initialize;
+      else
+         Database.Initialize (Location);
+      end if;
       Current := Next;
       Owner := Current_Task;
+   end Initialize;
+
+   procedure Initialize is
+   begin
+      Initialize ("", Use_Default => True);
+   end Initialize;
+
+   procedure Initialize (Location : String) is
+   begin
+      Initialize (Location, Use_Default => False);
    end Initialize;
 
    procedure Shutdown is

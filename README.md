@@ -23,12 +23,14 @@ Frontend (optional)
         |
     IMO.Database
         |
+    IMO.Database.Driver
+        |
     NATDB.Backend
         |
     SQLite (initial integration)
 ```
 
-Model is independent of storage. Core and Database use the same typed Model records; Public aliases those types. IMO.Database replaces the previous IMO.Backend, Memory and SQL packages. Each table has one singular package, e.g. IMO.Database.Invoice, with Save, Get, Delete and Get_List. The private Storage generic shares SQL CRUD and Values preserves the existing exact storage format. NATDB is bundled under vendor/natdb. The source-only project `imo_natdb.gpr` selects SQLite and excludes standalone NATDB examples/tests (which share some unit names with NAT/IMO).
+Model is independent of storage. Core and Database use the same typed Model records; Public aliases those types. IMO.Database replaces the previous IMO.Backend, Memory and SQL packages. Each table has one singular package, e.g. IMO.Database.Invoice, with Save, Get, Delete and Get_List. The private Storage generic shares SQL CRUD and Values preserves the existing exact storage format. The private `IMO.Database.Driver` owns the connection, schema and backend-specific write start. Its common spec lives in `src/database/driver/`; the build selects the matching body in `src/database/driver/<backend>` with `NATDB_BACKEND`. The SQLite public initializer is supplied by the SQLite composition. The table packages, Storage and Values continue to use NATDB directly for prepared statements, commit and rollback. NATDB is bundled under vendor/natdb. The source-only project `imo_natdb.gpr` selects SQLite and excludes standalone NATDB examples/tests (which share some unit names with NAT/IMO).
 
 ### Core organization
 

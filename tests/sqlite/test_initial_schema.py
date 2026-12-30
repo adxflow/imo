@@ -8,7 +8,13 @@ DATABASE = ROOT / "src" / "database"
 
 
 def run():
-    source = (DATABASE / "imo-database-sqlite_schema.adb").read_text()
+    source = (DATABASE / "driver" / "sqlite" / "imo-database-driver.adb").read_text()
+    common = (DATABASE / "imo-database.adb").read_text()
+    assert "IMO.Database.Driver" in common
+    assert "NATDB.Backend.Selected" not in common
+    assert "BEGIN IMMEDIATE" not in common
+    assert ":memory:" not in common
+    assert "BEGIN IMMEDIATE" in source
     create = source.split("procedure Create_Schema", 1)[1].split("end Create_Schema;", 1)[0]
     commands = [
         "".join(re.findall(r'"([^"]*)"', expr))

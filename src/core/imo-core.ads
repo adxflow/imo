@@ -1,7 +1,8 @@
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 
 private package IMO.Core is
-   procedure Initialize (Filename : String := ":memory:");
+   procedure Initialize;
+   procedure Initialize (Location : String);
    procedure Shutdown;
    function Is_Initialized return Boolean;
    function Session return Session_Type;

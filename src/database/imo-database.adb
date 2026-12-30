@@ -1,54 +1,56 @@
 with Ada.Exceptions;
 with Ada.Task_Identification; use Ada.Task_Identification;
-with NATDB.Backend.Selected;
-with IMO.Database.SQLite_Schema;
+with IMO.Database.Driver;
 
 package body IMO.Database is
-   DB : aliased NATDB.Backend.Selected.Database_Type;
    Owner : Task_Id := Null_Task_Id;
-   Temporary : Boolean := False;
-   Temporary_Last_Id : Long_Long_Integer := 0;
 
    function Is_Initialized return Boolean is (Owner /= Null_Task_Id);
 
-   function Connection return not null NATDB.Backend.Connection_Access is
+   procedure Require_Connection is
    begin
-      if not Is_Initialized or else Owner /= Current_Task or else not DB.Is_Open then
+      if not Is_Initialized or else Owner /= Current_Task or else not Driver.Is_Open then
          raise State_Error with "IMO database is not initialized on this task";
       end if;
-      return DB'Access;
+   end Require_Connection;
+
+   function Connection return not null NATDB.Backend.Connection_Access is
+   begin
+      Require_Connection;
+      return Driver.Connection;
    end Connection;
 
    procedure Begin_Write is
-      Active : NATDB.Backend.Connection_Type'Class renames Connection.all;
    begin
-      -- SQLite obtains its writer reservation before reading or writing.
-      Active.Execute ("BEGIN IMMEDIATE");
+      Require_Connection;
+      Driver.Begin_Write;
    end Begin_Write;
 
-   procedure Initialize (Filename : String := ":memory:") is
+   procedure Initialize (Location : String; Use_Default : Boolean) is
    begin
       if Is_Initialized then
          raise State_Error with "IMO is already initialized";
       end if;
-      if Filename = "" then
-         raise Data_Error with "Empty database filename";
+      if Use_Default then
+         Driver.Open;
+      else
+         Driver.Open (Location);
       end if;
-      DB.Open (Filename);
-      begin
-         SQLite_Schema.Initialize
-           (DB, (if Filename = ":memory:" then Temporary_Last_Id else 0));
-      exception
-         when others =>
-            DB.Close;
-            raise;
-      end;
-      Temporary := Filename = ":memory:";
       Owner := Current_Task;
    exception
       when E : NATDB.Backend.Database_Error | NATDB.Backend.Statement_Error |
                NATDB.Backend.Connection_Error =>
          raise Data_Error with Ada.Exceptions.Exception_Message (E);
+   end Initialize;
+
+   procedure Initialize is
+   begin
+      Initialize ("", Use_Default => True);
+   end Initialize;
+
+   procedure Initialize (Location : String) is
+   begin
+      Initialize (Location, Use_Default => False);
    end Initialize;
 
    procedure Shutdown is
@@ -57,12 +59,8 @@ package body IMO.Database is
          if Owner /= Current_Task then
             raise State_Error with "IMO database belongs to another task";
          end if;
-         if Temporary then
-            Temporary_Last_Id := SQLite_Schema.Last_Id (DB);
-         end if;
-         DB.Close;
+         Driver.Close;
          Owner := Null_Task_Id;
-         Temporary := False;
       end if;
    exception
       when E : NATDB.Backend.Database_Error | NATDB.Backend.Statement_Error =>

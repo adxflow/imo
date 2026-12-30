@@ -1,4 +1,10 @@
-package body IMO.Database.SQLite_Schema is
+with NATDB.Backend.Selected;
+
+package body IMO.Database.Driver is
+   DB_Instance : aliased NATDB.Backend.Selected.Database_Type;
+   Temporary : Boolean := False;
+   Temporary_Last_Id : Long_Long_Integer := 0;
+
    Application_Id : constant Long_Long_Integer := 16#494D4F31#;
    Schema_Version : constant Long_Long_Integer := 9;
 
@@ -121,7 +127,7 @@ package body IMO.Database.SQLite_Schema is
       return Long_Long_Integer is
      (Read_Number (DB, "SELECT last_id FROM imo_identity WHERE singleton = 1"));
 
-   procedure Initialize
+   procedure Initialize_Schema
      (DB : in out NATDB.Backend.Connection_Type'Class;
       Initial_Last_Id : Long_Long_Integer) is
       File_Id, Version : Long_Long_Integer;
@@ -167,5 +173,58 @@ package body IMO.Database.SQLite_Schema is
             DB.Rollback;
             raise;
       end;
-   end Initialize;
-end IMO.Database.SQLite_Schema;
+   end Initialize_Schema;
+
+   procedure Open (Location : String) is
+   begin
+      if DB_Instance.Is_Open then
+         raise State_Error with "IMO database is already open";
+      end if;
+      if Location = "" then
+         raise Data_Error with "Empty database filename";
+      end if;
+      DB_Instance.Open (Location);
+      begin
+         Initialize_Schema
+           (DB_Instance, (if Location = ":memory:" then Temporary_Last_Id else 0));
+      exception
+         when others =>
+            DB_Instance.Close;
+            raise;
+      end;
+      Temporary := Location = ":memory:";
+   end Open;
+
+   procedure Open is
+   begin
+      Open (":memory:");
+   end Open;
+
+   function Is_Open return Boolean is (DB_Instance.Is_Open);
+
+   function Connection return not null NATDB.Backend.Connection_Access is
+   begin
+      if not Is_Open then
+         raise State_Error with "IMO database is not open";
+      end if;
+      return DB_Instance'Access;
+   end Connection;
+
+   procedure Begin_Write is
+      Active : NATDB.Backend.Connection_Type'Class renames Connection.all;
+   begin
+      -- Reserve the SQLite writer before reading or writing.
+      Active.Execute ("BEGIN IMMEDIATE");
+   end Begin_Write;
+
+   procedure Close is
+   begin
+      if Is_Open then
+         if Temporary then
+            Temporary_Last_Id := Last_Id (DB_Instance);
+         end if;
+         DB_Instance.Close;
+         Temporary := False;
+      end if;
+   end Close;
+end IMO.Database.Driver;

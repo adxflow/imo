@@ -1,7 +1,8 @@
 with NATDB.Backend;
 
 private package IMO.Database is
-   procedure Initialize (Filename : String := ":memory:");
+   procedure Initialize;
+   procedure Initialize (Location : String);
    procedure Shutdown;
    function Is_Initialized return Boolean;
 

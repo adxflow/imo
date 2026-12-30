@@ -29,6 +29,8 @@ The architecture follows the same principles as NAT (Native Ada Application Tool
                |
          IMO.Database
                |
+      IMO.Database.Driver
+               |
          NATDB.Backend
                |
          Selected (SQLite)
@@ -37,7 +39,7 @@ The architecture follows the same principles as NAT (Native Ada Application Tool
              Model
 ```
 
-Public bodies use Core services; Core uses typed Database child packages. Database uses the shared Model and NATDB, not Core or public business packages. Frontends use only Public. Model remains independent of storage and initialization. NATDB is the only database abstraction; the default application is independent of NAT and database servers but currently requires SQLite, including for temporary storage.
+Public bodies use Core services; Core uses typed Database child packages. Database uses the shared Model and NATDB, not Core or public business packages. Frontends use only Public. Model remains independent of storage and initialization. NATDB is the only technical database abstraction; IMO.Database.Driver encapsulates application-specific dialect and connection composition; the default application is independent of NAT and database servers but currently requires SQLite, including for temporary storage.
 
 ## 3. Source and package organization
 
@@ -66,7 +68,12 @@ imo/
 │   │   ├── imo-database.ads / adb
 │   │   ├── imo-database-<entity>.ads / adb (fifteen tables)
 │   │   ├── imo-database-storage.ads / adb
-│   │   └── imo-database-values.ads / adb
+│   │   ├── imo-database-values.ads / adb
+│   │   └── driver/
+│   │       ├── imo-database-driver.ads
+│   │       └── sqlite/
+│   │           ├── imo-database-driver.adb
+│   │           └── imo-application-sqlite.ads / adb
 │   └── frontend/
 │       ├── gui/
 │       ├── web/
@@ -383,11 +390,11 @@ Prefer one application owner task initially. Concurrent mutation or multi-user a
 
 ## 6. Database — Persistence
 
-The agreed NATDB integration replaces the old IMO.Backend contract, Memory, SQL and SQL_Drivers. The internal IMO.Database package owns the single selected connection. Each table has one singular child package, for example IMO.Database.Invoice, with Save, Get, Delete and Get_List using the existing Model record and vector. Core owns all business validation and filters detached list snapshots. No new public storage abstractions or generic CRUD API are exposed.
+The agreed NATDB integration replaces the old IMO.Backend contract, Memory, SQL and SQL_Drivers. The internal IMO.Database package owns the task/application context and delegates connection lifecycle to its private Driver. The Driver owns the single selected NATDB connection; it opens and validates or creates the schema before publishing a ready connection. It encapsulates the default location, temporary ID high-water mark and dialect-specific write start. All other statement and transaction operations use NATDB directly, without a duplicated wrapper. Each table has one singular child package, for example IMO.Database.Invoice, with Save, Get, Delete and Get_List using the existing Model record and vector. Core owns all business validation and filters detached list snapshots. No new public storage abstractions or generic CRUD API are exposed.
 
 The private Storage generic shares transactional CRUD and identity allocation; the private Values package preserves scaled integer amounts, area and readings, UTC time text (including fractional precision and leap flag), and byte-exact UTF-8. Each mapping uses scoped NATDB statements with 1-based parameters and columns. The statements finalize before transaction completion. The native connection and prepared-statement contract belongs entirely to NATDB.
 
-NATDB_BACKEND is selected at compile time by imo_natdb.gpr, a source-only dependency project (no duplicate standalone test/example units). This revision implements SQLite only; MySQL, Oracle, native Memory and Mock need their own schema/composition work. SQLite :memory: serves the default disposable context, while IMO.Application.SQLite.Initialize (Filename) opens a persistent file. Temporary IDs are not reused across sessions in a process, and persistent IDs remain in the database sequence. Both modes use the same table packages. One owning task and one active context are supported.
+NATDB_BACKEND is selected at compile time by imo_natdb.gpr, a source-only dependency project (no duplicate standalone test/example units). The IMO project selects src/database/driver/<backend> using that same scenario; a single common Driver specification is paired with exactly one backend-specific body. The SQLite-specific public initializer lives in the same selected source directory. The generic Core and Database default initializers delegate to Driver.Open without a SQLite filename. This revision implements SQLite only; MySQL, Oracle, native Memory and Mock need their own schema/composition work. SQLite :memory: serves the default disposable context, while IMO.Application.SQLite.Initialize (Filename) opens a persistent file. Temporary IDs are not reused across sessions in a process, and persistent IDs remain in the database sequence. Both modes use the same table packages. One owning task and one active context are supported.
 
 The complete initial SQLite schema uses the existing version-9 format, with foreign keys and indexes. An empty database is initialized transactionally. Existing version-9 files can be opened; unrelated databases and other schema versions are rejected without automatic conversion. There is deliberately no migration logic. Historical SQL files are retained for reference; they are not used in builds or the current test runner. Save and Delete are standalone atomic writes; a failed write cannot assign a new ID to the caller. Public multi-entity transactions and concurrent writers remain out of scope.
 

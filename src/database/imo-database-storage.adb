@@ -31,8 +31,8 @@ package body IMO.Database.Storage is
    Select_SQL : constant String := "SELECT id, " & Columns & " FROM " & Table_Name;
    Delete_SQL : constant String := "DELETE FROM " & Table_Name & " WHERE id = ?";
 
-   -- The caller owns a write transaction. The first update obtains the
-   -- SQLite write lock; the sequence is shared across all entity tables.
+   -- The caller owns a write transaction. The sequence row is updated
+   -- before insertion and shared across all entity tables.
    function Next_Id (DB : in out NATDB.Backend.Connection_Type'Class) return Id_Type is
       Result : Id_Type;
    begin

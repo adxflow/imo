@@ -362,17 +362,20 @@ For persistent SQLite storage, install the SQLite development library
 
 ```sh
 ./src/frontend/gui/build.sh gtk sqlite
-./bin/imo_gui_sqlite demo.db
+./bin/imo_gui_sqlite
 # Alternatively:
 ./src/frontend/gui/build.sh wxwidgets sqlite
-./bin/imo_gui_sqlite demo.db
+./bin/imo_gui_sqlite
 ```
 
-The SQLite executable requires an explicit database filename. It opens an
-existing version-9 IMO database or creates one using the initial schema. It displays
-the selected filename in the footer and does not fall back to Memory on an
-open error. Changes are persisted when the existing Save/Delete operations
-succeed. Close and reopen with the same filename to continue editing.
+The persistent SQLite GUI always opens `demo.db` in the current working
+directory; start it from the repository root to use the existing file.
+No filename is required. The former explicit `demo.db` argument remains
+accepted for compatibility, but other filenames are rejected. If the file
+does not exist, the initial schema creates it. The footer displays `demo.db`
+and open errors do not fall back to Memory. Changes are persisted when the
+existing Save/Delete operations succeed. Close and reopen from the same directory
+to continue editing.
 Do not start concurrent writers; back up the database while the application
 is closed. Local database and SQLite sidecar files are ignored by Git.
 The temporary and persistent SQLite binaries and object directories remain separate.
@@ -406,7 +409,7 @@ For the persistent SQLite wxMSW build, run from PowerShell:
 
 ```powershell
 .\src\frontend\gui\build_windows.bat -XIMO_STORAGE=sqlite
-.\bin\imo_gui_sqlite.exe demo.db
+.\bin\imo_gui_sqlite.exe
 ```
 
 The script selects the SQLite executable for dependency collection and keeps
@@ -433,7 +436,7 @@ and DLL paths if MSYS2 is installed elsewhere):
 ```powershell
 .\src\frontend\gui\build_win32.bat -XIMO_STORAGE=sqlite -largs "-LC:\msys64\ucrt64\lib"
 $env:Path = "C:\msys64\ucrt64\bin;$env:Path"
-.\bin\imo_gui_win32_sqlite.exe demo.db
+.\bin\imo_gui_win32_sqlite.exe
 ```
 
 This optional Win32 SQLite build has not yet been verified or packaged for
@@ -491,7 +494,7 @@ property, create a unit using that building, edit each record, verify a
 blank name and invalid area are rejected, navigate back to the overview and
 verify the counts, total area and unit table, reset an edit using + Neu, reject deleting
 a parent with saved children, then delete the unit, building and property.
-Also create a Zählertyp, a building meter and a unit meter, and enter a reading for each. Check the table selections, red field-level validation, date/number input and restricted deletion. Confirm restarting the Memory application starts empty, and restarting the SQLite application with the same database filename restores the saved entities.
+Also create a Zählertyp, a building meter and a unit meter, and enter a reading for each. Check the table selections, red field-level validation, date/number input and restricted deletion. Confirm restarting the Memory application starts empty, and restarting the SQLite application from the same directory restores the saved entities.
 
 ### Optional Web and CLI stubs
 

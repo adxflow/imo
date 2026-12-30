@@ -1,5 +1,4 @@
 with Ada.Calendar.Formatting;
-with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO; use Ada.Text_IO;
 with IMO;
 with IMO.Application;

@@ -185,6 +185,15 @@ begin
       end;
       Check (not IMO.Application.Is_Initialized, "Failed decimal migration check left context active");
 
+      Raw_Execute (Path & ".foreign", "PRAGMA user_version=11");
+      begin
+         IMO.Application.SQLite.Initialize (Path & ".foreign");
+         raise Program_Error with "Schema 11 was accepted without migration";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      Check (not IMO.Application.Is_Initialized, "Failed field-name migration check left context active");
+
       IMO.Application.SQLite.Initialize (Path);
       Check_Lists (0);
       P.Create; P.Set_Name ("First"); P.Save;
@@ -233,8 +242,8 @@ begin
         "CREATE TEMP TABLE decimal_check (ok INTEGER CHECK(ok = 1));" &
         "INSERT INTO decimal_check SELECT typeof(area) = 'text' AND area = '1234567890.12' FROM units;" &
         "INSERT INTO decimal_check SELECT typeof(amount) = 'text' AND amount = '9999999999999999.99' FROM invoices;" &
-        "INSERT INTO decimal_check SELECT typeof(reading_value) = 'text' AND reading_value = '12345678901234.1234' FROM building_meter_readings;" &
-        "INSERT INTO decimal_check SELECT typeof(reading_value) = 'text' AND reading_value = '12.3456' FROM unit_meter_readings");
+        "INSERT INTO decimal_check SELECT typeof(value) = 'text' AND value = '12345678901234.1234' FROM building_meter_readings;" &
+        "INSERT INTO decimal_check SELECT typeof(value) = 'text' AND value = '12.3456' FROM unit_meter_readings");
 
       -- A native storage error AFTER identity allocation must roll back both
       -- changes and leave the draft reusable with no assigned identity.

@@ -34,7 +34,7 @@ package body IMO.Database.Building_Meter is
      (Record_Type => Building_Meter_Record_Type,
       Vectors     => Building_Meter_Vectors,
       Table_Name  => "building_meters",
-      Columns     => "building_id, metertype_id, meter_number, installed_at, removed_at, info",
+      Columns     => "building_id, metertype_id, number, installed_at, removed_at, info",
       Entity_Name => "Building_Meter",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

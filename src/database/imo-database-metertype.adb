@@ -26,7 +26,7 @@ package body IMO.Database.Metertype is
      (Record_Type => Metertype_Record_Type,
       Vectors     => Metertype_Vectors,
       Table_Name  => "metertypes",
-      Columns     => "name, measurement_unit",
+      Columns     => "name, unit",
       Entity_Name => "Metertype",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

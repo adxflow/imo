@@ -32,7 +32,7 @@ package body IMO.Database.Unit is
      (Record_Type => Unit_Record_Type,
       Vectors     => Unit_Vectors,
       Table_Name  => "units",
-      Columns     => "building_id, name, area, floor_number, info",
+      Columns     => "building_id, name, area, floor, info",
       Entity_Name => "Unit",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

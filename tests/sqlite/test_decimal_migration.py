@@ -2,7 +2,6 @@
 from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
-import re
 import runpy
 import sqlite3
 import tempfile
@@ -112,11 +111,6 @@ def failure(path, sql, message):
 
 
 def run():
-    runtime = (ROOT / "src/database/sqlite/imo-database.adb").read_text()
-    runtime = runtime.split("procedure Create_Schema", 1)[1].split("end Create_Schema;", 1)[0]
-    commands = ["".join(re.findall(r'"([^"]*)"', expr))
-                for expr in re.findall(r'DB\.Execute\s*\((.*?)\);', runtime, re.S)]
-    assert all(ddl in commands for ddl in MIGRATION["definitions"]().values())
     assert convert(-1, 2, 18) == "-0.01"
     assert convert(0, 4, 18) == "0.0000"
     with tempfile.TemporaryDirectory() as folder:

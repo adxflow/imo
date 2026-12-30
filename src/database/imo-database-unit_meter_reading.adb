@@ -28,7 +28,7 @@ package body IMO.Database.Unit_Meter_Reading is
      (Record_Type => Unit_Meter_Reading_Record_Type,
       Vectors     => Unit_Meter_Reading_Vectors,
       Table_Name  => "unit_meter_readings",
-      Columns     => "unit_meter_id, reading_date, reading_value",
+      Columns     => "unit_meter_id, date, value",
       Entity_Name => "Unit_Meter_Reading",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

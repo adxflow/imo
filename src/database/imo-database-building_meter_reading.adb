@@ -28,7 +28,7 @@ package body IMO.Database.Building_Meter_Reading is
      (Record_Type => Building_Meter_Reading_Record_Type,
       Vectors     => Building_Meter_Reading_Vectors,
       Table_Name  => "building_meter_readings",
-      Columns     => "building_meter_id, reading_date, reading_value",
+      Columns     => "building_meter_id, date, value",
       Entity_Name => "Building_Meter_Reading",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

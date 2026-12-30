@@ -1,10 +1,20 @@
 """SQL-only validation of the initial schema and all typed mappings."""
 import re
 import sqlite3
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATABASE = ROOT / "src" / "database"
+
+
+def schema_commands():
+    source = (DATABASE / "sqlite" / "imo-database.adb").read_text()
+    create = source.split("procedure Create_Schema", 1)[1].split("end Create_Schema;", 1)[0]
+    return [
+        "".join(re.findall(r'"([^"]*)"', expr))
+        for expr in re.findall(r'DB\.Execute\s*\((.*?)\);', create, re.S)
+    ]
 
 
 def run():
@@ -16,11 +26,7 @@ def run():
     assert "BEGIN IMMEDIATE" not in spec
     assert "IMO.Database.Driver" not in source
     assert "BEGIN IMMEDIATE" in source
-    create = source.split("procedure Create_Schema", 1)[1].split("end Create_Schema;", 1)[0]
-    commands = [
-        "".join(re.findall(r'"([^"]*)"', expr))
-        for expr in re.findall(r'DB\.Execute\s*\((.*?)\);', create, re.S)
-    ]
+    commands = schema_commands()
     assert commands and all("ALTER TABLE" not in sql for sql in commands)
     db = sqlite3.connect(":memory:")
     db.execute("PRAGMA foreign_keys = ON")
@@ -28,11 +34,15 @@ def run():
     for sql in commands:
         db.execute(sql)
     db.commit()
-    assert db.execute("PRAGMA user_version").fetchone() == (11,)
+    assert db.execute("PRAGMA user_version").fetchone() == (12,)
     assert db.execute("PRAGMA application_id").fetchone() == (0x494D4F31,)
     assert db.execute("PRAGMA foreign_keys").fetchone() == (1,)
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
     tables = set()
+    records = {record.attrib["name"].lower(): record
+               for record in ET.parse(ROOT / "schema.xml").getroot().findall("record")}
+    matched = set()
+    field_count = 0
     for path in DATABASE.glob("imo-database-*.adb"):
         text = path.read_text()
         match = re.search(r'Table_Name\s*=>\s*"([^"]+)"', text)
@@ -42,10 +52,15 @@ def run():
         columns = re.search(r'Columns\s*=>\s*"([^"]+)"', text).group(1).split(", ")
         schema_columns = [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
         assert schema_columns == ["id", *columns], (table, schema_columns, columns)
+        record_name = path.stem[len("imo-database-"):]
+        fields = [child.attrib["name"] for child in records[record_name] if child.tag in ("id", "field")]
+        assert schema_columns == [field.lower() for field in fields], (table, fields, schema_columns)
+        matched.add(record_name)
+        field_count += len(fields)
         assert sorted(map(int, re.findall(r'Read_\w+ \(DB, (\d+)\)', text))) == list(range(1, len(columns) + 2))
         assert sorted(map(int, re.findall(r'Bind \(DB, (\d+),', text))) == list(range(1, len(columns) + 1))
         tables.add(table)
-    assert len(tables) == 15
+    assert len(tables) == 15 and matched == set(records) and field_count == 91
     assert {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")} == tables | {"imo_identity"}
     db.execute("BEGIN IMMEDIATE")
     db.execute("UPDATE imo_identity SET last_id=last_id+1 WHERE singleton=1")
@@ -60,7 +75,7 @@ def run():
     else:
         raise AssertionError("foreign key accepted")
     db.close()
-    print("PASS: initial SQLite schema, 15 typed mappings, one-based columns, rollback and foreign keys")
+    print("PASS: initial SQLite schema, 15 typed mappings, all 91 XML field names, one-based columns, rollback and foreign keys")
 
 
 if __name__ == "__main__":

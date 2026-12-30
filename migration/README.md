@@ -1,5 +1,44 @@
 # SQLite migrations
 
+## Version 11 to 12: consistent field names
+
+Close all IMO processes. Run with Python 3.8+ and SQLite 3.25+:
+
+```sh
+python3 migration/sqlite/012_field_names.py demo.db
+```
+
+Version 12 is the current runtime schema. All 91 business column names now
+match the lowercased names in schema.xml, which remains a domain-only schema.
+Fourteen columns in ten tables are renamed:
+
+| Table(s) | Old name | New name |
+| --- | --- | --- |
+| units | floor_number | floor |
+| metertypes | measurement_unit | unit |
+| building_meters, unit_meters | meter_number | number |
+| building_meter_readings, unit_meter_readings | reading_date | date |
+| building_meter_readings, unit_meter_readings | reading_value | value |
+| invoices | invoice_number | number |
+| invoices | invoice_date | date |
+| rents | rent_month | month |
+| payments, deposits | entry_date | date |
+| payments | payment_reference | reference |
+
+SQLite's transactional RENAME COLUMN preserves all data and updates dependent
+CHECK/UNIQUE expressions, indexes and other valid schema dependencies.
+An online backup, including committed WAL data, is saved as
+`demo.db.v11.bak` and never overwritten. Integrity and foreign-key checks
+run before and after the renames. Any failure rolls back every rename and the
+version update. Re-running on version 12 is a no-op.
+
+For version 9 or 10, complete the preceding migrations below first.
+Keep the backups until the new executable and data have been verified.
+No migration runs automatically at startup.
+
+Test: `python3 tests/sqlite/test_field_names_migration.py`.
+
+
 ## Version 10 to 11: exact decimal text
 
 Close all IMO processes. From the repository root:
@@ -8,8 +47,7 @@ Close all IMO processes. From the repository root:
 python3 migration/sqlite/011_decimal_text.py demo.db
 ```
 
-For a version-9 file, run the time migration below first. Version 11 is the
-current runtime schema; neither migration runs automatically.
+For a version-9 file, run the time migration below first. After version 11, continue with the version-12 migration above. No migration runs automatically.
 
 All thirteen decimal columns in nine tables change from scaled integers to
 canonical TEXT in the original business units: area and monetary amounts
@@ -70,7 +108,7 @@ migration, keep it under a different name before retrying.
 Keep the backup until you've verified the migrated database with the new
 IMO build. To revert, close IMO, restore the backup to a separate file and
 use a version-9 executable; do not overwrite a live SQLite database.
-Version 9 is not automatically opened or migrated; continue with the version-11 migration above.
+Version 9 is not automatically opened or migrated; continue with the version-11 and version-12 migrations above.
 
 Tests:
 

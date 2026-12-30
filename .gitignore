@@ -14,4 +14,5 @@
 *.sqlite3-*
 *.v9.bak
 *.v10.bak
+*.v11.bak
 __pycache__/

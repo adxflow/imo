@@ -34,7 +34,7 @@ package body IMO.Database.Unit_Meter is
      (Record_Type => Unit_Meter_Record_Type,
       Vectors     => Unit_Meter_Vectors,
       Table_Name  => "unit_meters",
-      Columns     => "unit_id, metertype_id, meter_number, installed_at, removed_at, info",
+      Columns     => "unit_id, metertype_id, number, installed_at, removed_at, info",
       Entity_Name => "Unit_Meter",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,

@@ -8,7 +8,6 @@ import tempfile
 
 import test_field_names_migration as fields
 import test_time_migration as legacy
-from test_initial_schema import schema_commands
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATION = runpy.run_path(str(ROOT / "migration/sqlite/013_table_ids.py"))
@@ -36,8 +35,7 @@ def success(path):
         assert new.execute("PRAGMA user_version").fetchone() == (13,)
         assert new.execute("PRAGMA application_id").fetchone() == (MIGRATION["APPLICATION_ID"],)
         MIGRATION["check_integrity"](new)
-        for sql in schema_commands():
-            fresh.execute(sql)
+        fresh.executescript((ROOT / "migration/sqlite/013_schema.sql").read_text())
         assert fields.schema(new) == fields.schema(fresh)
         assert new.execute("SELECT name FROM sqlite_master WHERE name='imo_identity'").fetchone() is None
         sequences = dict(new.execute("SELECT name, seq FROM sqlite_sequence"))

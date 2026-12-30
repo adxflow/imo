@@ -293,12 +293,16 @@ IMO.Application.SQLite.Initialize ("demo.imo");
 IMO.Application.Shutdown;
 ```
 
-The complete initial schema is embedded, with version 13 and the existing
-application ID, constraints and indexes. All 91 business column names match
+The complete initial schema is embedded, with version 14 and the existing
+application ID, relational constraints and indexes. All 91 business column names match
 the lowercased fields in schema.xml. Area, money and meter readings use
 NATDB's Text_Type with exactly 2, 2 and 4 decimal places respectively (e.g.
 `85.50`, `-50.25`, `12345.6789`). No floating-point conversion is used.
 The domain types and the fixed-point calculations remain unchanged.
+Decimal columns are simply TEXT NOT NULL: IMO.Database.Values writes and
+validates canonical text, and Core enforces domain rules. External SQL must
+supply quoted canonical decimal strings; SQLite no longer rejects malformed
+decimal text, and IMO rejects noncanonical values when reading them.
 Time values are bound and fetched through NATDB's typed Time_Type operations.
 SQLite stores UTC timestamps with fractional seconds; No_Time remains the
 1901-01-01 midnight sentinel.
@@ -334,7 +338,16 @@ python3 migration/sqlite/013_table_ids.py demo.db
 This creates `demo.db.v12.bak`, preserves all existing IDs, values and
 relationships, and replaces the IMO-wide identity counter with native SQLite
 AUTOINCREMENT on all fifteen tables. Each table starts from at least the old
-global high-water mark, then advances independently. All migration
+global high-water mark, then advances independently. For version 13, run:
+
+```sh
+python3 migration/sqlite/014_decimal_constraints.py demo.db
+```
+
+This creates `demo.db.v13.bak` and removes the thirteen verbose decimal
+CHECK expressions in nine tables, without changing any stored data, IDs,
+identity sequences, column types, foreign keys, indexes or other constraints.
+All migration
 scripts refuse to overwrite backups. Keep the backups
 until the new executable and your data have been verified. See
 [migration/README.md](migration/README.md). There is no automatic migration
@@ -351,7 +364,7 @@ Automatic IDs of committed, deleted rows are not reused within the same
 database; explicitly supplied IDs can override this. One active context and owning Ada task are supported.
 No public multi-entity transaction API or concurrent writers are claimed.
 
-The SQLite test runner requires Python 3.8+ for the SQL schema and migration tests. These can also be run separately: `python3 tests/sqlite/test_initial_schema.py` and `python3 tests/sqlite/test_time_migration.py` and `python3 tests/sqlite/test_decimal_migration.py` and `python3 tests/sqlite/test_field_names_migration.py` and `python3 tests/sqlite/test_table_ids_migration.py`.
+The SQLite test runner requires Python 3.8+ for the SQL schema and migration tests. These can also be run separately: `python3 tests/sqlite/test_initial_schema.py` and `python3 tests/sqlite/test_time_migration.py` and `python3 tests/sqlite/test_decimal_migration.py` and `python3 tests/sqlite/test_field_names_migration.py` and `python3 tests/sqlite/test_table_ids_migration.py` and `python3 tests/sqlite/test_decimal_constraints_migration.py`.
 
 The refactor requires fresh compiler and runtime verification. Historical
 test results from the removed backends do not establish NATDB integration

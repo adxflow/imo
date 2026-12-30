@@ -34,7 +34,7 @@ def run():
     for sql in commands:
         db.execute(sql)
     db.commit()
-    assert db.execute("PRAGMA user_version").fetchone() == (13,)
+    assert db.execute("PRAGMA user_version").fetchone() == (14,)
     assert db.execute("PRAGMA application_id").fetchone() == (0x494D4F31,)
     assert db.execute("PRAGMA foreign_keys").fetchone() == (1,)
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -81,6 +81,8 @@ def run():
     for table in tables:
         ddl = db.execute("SELECT sql FROM sqlite_master WHERE name=?", (table,)).fetchone()[0]
         assert "INTEGER PRIMARY KEY AUTOINCREMENT" in ddl, table
+        assert "GLOB" not in ddl and "instr(" not in ddl, table
+        assert ddl.count("CHECK(") == (2 if table == "invoices" else 1), table
     assert {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")} == tables | {"sqlite_sequence"}
     db.execute("BEGIN IMMEDIATE")
     db.execute("INSERT INTO properties (name) VALUES (?)", ("rollback",))

@@ -7,7 +7,7 @@ package body IMO.Database is
    Owner : Task_Id := Null_Task_Id;
 
    Application_Id : constant NATDB.Backend.Integer_Type := 16#494D4F31#;
-   Schema_Version : constant NATDB.Backend.Integer_Type := 13;
+   Schema_Version : constant NATDB.Backend.Integer_Type := 14;
 
    function Read_Number (DB : in out NATDB.Backend.Connection_Type'Class; SQL : String) return NATDB.Backend.Integer_Type is
       Stmt : Statement_Type'Class := DB.Prepare (SQL);
@@ -34,12 +34,8 @@ package body IMO.Database is
       DB.Execute ("CREATE INDEX buildings_property ON buildings(property_id)");
       DB.Execute
         ("CREATE TABLE units ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), building_id INTEGER NOT NULL " &
-         "REFERENCES buildings(id) ON DELETE RESTRICT, name TEXT NOT NULL, area TEXT NOT NULL " &
-         "CHECK(typeof(area) = 'text' AND instr(area, char(0)) = 0 AND length(area) - " &
-         "length(replace(area, '.', '')) = 1 AND instr(area, '.') = length(area) - 2 AND length(area) " &
-         "BETWEEN 4 AND 13 AND replace(area, '.', '') NOT GLOB '*[^0-9]*' AND (substr(area, 1, 1) <> '0' " &
-         "OR instr(area, '.') = 2) AND area <> '0.00'), floor INTEGER NOT NULL, info TEXT NOT " &
-         "NULL)");
+         "REFERENCES buildings(id) ON DELETE RESTRICT, name TEXT NOT NULL, area TEXT NOT NULL, floor INTEGER NOT " &
+         "NULL, info TEXT NOT NULL)");
       DB.Execute ("CREATE INDEX units_building ON units(building_id)");
       DB.Execute
         ("CREATE TABLE metertypes ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), name TEXT NOT NULL, " &
@@ -59,32 +55,18 @@ package body IMO.Database is
       DB.Execute ("CREATE INDEX unit_meters_unit ON unit_meters(unit_id)");
       DB.Execute ("CREATE INDEX unit_meters_type ON unit_meters(metertype_id)");
       DB.Execute
-        ("CREATE TABLE building_meter_readings ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), building_meter_id " &
-         "INTEGER NOT NULL REFERENCES building_meters(id) ON DELETE RESTRICT, date TEXT NOT " &
-         "NULL, value TEXT NOT NULL CHECK(typeof(value) = 'text' AND " &
-         "instr(value, char(0)) = 0 AND length(value) - length(replace(value, " &
-         "'.', '')) = 1 AND instr(value, '.') = length(value) - 4 AND " &
-         "length(value) BETWEEN 6 AND 19 AND replace(value, '.', '') NOT GLOB '*[^0-9]*' " &
-         "AND (substr(value, 1, 1) <> '0' OR instr(value, '.') = 2)), " &
-         "UNIQUE(building_meter_id, date))");
+        ("CREATE TABLE building_meter_readings ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), " &
+         "building_meter_id INTEGER NOT NULL REFERENCES building_meters(id) ON DELETE RESTRICT, date TEXT NOT NULL, " &
+         "value TEXT NOT NULL, UNIQUE(building_meter_id, date))");
       DB.Execute
-        ("CREATE TABLE unit_meter_readings ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), unit_meter_id INTEGER " &
-         "NOT NULL REFERENCES unit_meters(id) ON DELETE RESTRICT, date TEXT NOT NULL, " &
-         "value TEXT NOT NULL CHECK(typeof(value) = 'text' AND instr(value, " &
-         "char(0)) = 0 AND length(value) - length(replace(value, '.', '')) = 1 AND " &
-         "instr(value, '.') = length(value) - 4 AND length(value) BETWEEN 6 AND " &
-         "19 AND replace(value, '.', '') NOT GLOB '*[^0-9]*' AND (substr(value, 1, 1) <> " &
-         "'0' OR instr(value, '.') = 2)), UNIQUE(unit_meter_id, date))");
+        ("CREATE TABLE unit_meter_readings ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), unit_meter_id " &
+         "INTEGER NOT NULL REFERENCES unit_meters(id) ON DELETE RESTRICT, date TEXT NOT NULL, value TEXT NOT NULL, " &
+         "UNIQUE(unit_meter_id, date))");
       DB.Execute
         ("CREATE TABLE invoices ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), building_id INTEGER NOT NULL " &
-         "REFERENCES buildings(id) ON DELETE RESTRICT, number TEXT NOT NULL, date TEXT " &
-         "NOT NULL, due_date TEXT NOT NULL, supplier TEXT NOT NULL, amount TEXT NOT NULL " &
-         "CHECK(typeof(amount) = 'text' AND instr(amount, char(0)) = 0 AND length(amount) - " &
-         "length(replace(amount, '.', '')) = 1 AND instr(amount, '.') = length(amount) - 2 AND " &
-         "length(amount) BETWEEN 4 AND 19 AND replace(amount, '.', '') NOT GLOB '*[^0-9]*' AND " &
-         "(substr(amount, 1, 1) <> '0' OR instr(amount, '.') = 2) AND amount <> '0.00'), info TEXT NOT " &
-         "NULL, allocatable INTEGER NOT NULL DEFAULT 0 CHECK(typeof(allocatable) = 'integer' AND " &
-         "allocatable IN (0, 1)))");
+         "REFERENCES buildings(id) ON DELETE RESTRICT, number TEXT NOT NULL, date TEXT NOT NULL, due_date TEXT NOT " &
+         "NULL, supplier TEXT NOT NULL, amount TEXT NOT NULL, info TEXT NOT NULL, allocatable INTEGER NOT NULL " &
+         "DEFAULT 0 CHECK(typeof(allocatable) = 'integer' AND allocatable IN (0, 1)))");
       DB.Execute ("CREATE INDEX invoices_building ON invoices(building_id)");
       DB.Execute
         ("CREATE TABLE tenants ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), salutation TEXT NOT NULL, " &
@@ -92,75 +74,32 @@ package body IMO.Database is
          "account_name TEXT NOT NULL, iban TEXT NOT NULL, bic TEXT NOT NULL, info TEXT NOT NULL)");
       DB.Execute
         ("CREATE TABLE leases ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), unit_id INTEGER NOT NULL " &
-         "REFERENCES units(id) ON DELETE RESTRICT, tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON " &
-         "DELETE RESTRICT, start_date TEXT NOT NULL, end_date TEXT NOT NULL, base_rent TEXT NOT NULL " &
-         "CHECK(typeof(base_rent) = 'text' AND instr(base_rent, char(0)) = 0 AND length(base_rent) - " &
-         "length(replace(base_rent, '.', '')) = 1 AND instr(base_rent, '.') = length(base_rent) - 2 AND " &
-         "length(base_rent) BETWEEN 4 AND 19 AND replace(base_rent, '.', '') NOT GLOB '*[^0-9]*' AND " &
-         "(substr(base_rent, 1, 1) <> '0' OR instr(base_rent, '.') = 2)), service_charges TEXT NOT NULL " &
-         "CHECK(typeof(service_charges) = 'text' AND instr(service_charges, char(0)) = 0 AND " &
-         "length(service_charges) - length(replace(service_charges, '.', '')) = 1 AND " &
-         "instr(service_charges, '.') = length(service_charges) - 2 AND length(service_charges) BETWEEN " &
-         "4 AND 19 AND replace(service_charges, '.', '') NOT GLOB '*[^0-9]*' AND " &
-         "(substr(service_charges, 1, 1) <> '0' OR instr(service_charges, '.') = 2)), deposit TEXT NOT " &
-         "NULL CHECK(typeof(deposit) = 'text' AND instr(deposit, char(0)) = 0 AND length(deposit) - " &
-         "length(replace(deposit, '.', '')) = 1 AND instr(deposit, '.') = length(deposit) - 2 AND " &
-         "length(deposit) BETWEEN 4 AND 19 AND replace(deposit, '.', '') NOT GLOB '*[^0-9]*' AND " &
-         "(substr(deposit, 1, 1) <> '0' OR instr(deposit, '.') = 2)), info TEXT NOT NULL)");
+         "REFERENCES units(id) ON DELETE RESTRICT, tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE " &
+         "RESTRICT, start_date TEXT NOT NULL, end_date TEXT NOT NULL, base_rent TEXT NOT NULL, service_charges TEXT " &
+         "NOT NULL, deposit TEXT NOT NULL, info TEXT NOT NULL)");
       DB.Execute ("CREATE INDEX leases_unit ON leases(unit_id)");
       DB.Execute ("CREATE INDEX leases_tenant ON leases(tenant_id)");
       DB.Execute
         ("CREATE TABLE rents ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), lease_id INTEGER NOT NULL " &
-         "REFERENCES leases(id) ON DELETE RESTRICT, month TEXT NOT NULL, base_rent TEXT NOT NULL " &
-         "CHECK(typeof(base_rent) = 'text' AND instr(base_rent, char(0)) = 0 AND length(base_rent) - " &
-         "length(replace(base_rent, '.', '')) = 1 AND instr(base_rent, '.') = length(base_rent) - 2 AND " &
-         "length(base_rent) BETWEEN 4 AND 19 AND replace(base_rent, '.', '') NOT GLOB '*[^0-9]*' AND " &
-         "(substr(base_rent, 1, 1) <> '0' OR instr(base_rent, '.') = 2)), service_charges TEXT NOT NULL " &
-         "CHECK(typeof(service_charges) = 'text' AND instr(service_charges, char(0)) = 0 AND " &
-         "length(service_charges) - length(replace(service_charges, '.', '')) = 1 AND " &
-         "instr(service_charges, '.') = length(service_charges) - 2 AND length(service_charges) BETWEEN " &
-         "4 AND 19 AND replace(service_charges, '.', '') NOT GLOB '*[^0-9]*' AND " &
-         "(substr(service_charges, 1, 1) <> '0' OR instr(service_charges, '.') = 2)), info TEXT NOT " &
-         "NULL, UNIQUE(lease_id, month))");
+         "REFERENCES leases(id) ON DELETE RESTRICT, month TEXT NOT NULL, base_rent TEXT NOT NULL, service_charges " &
+         "TEXT NOT NULL, info TEXT NOT NULL, UNIQUE(lease_id, month))");
       DB.Execute ("CREATE INDEX rents_lease ON rents(lease_id)");
       DB.Execute
         ("CREATE TABLE payments ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), lease_id INTEGER NOT NULL " &
-         "REFERENCES leases(id) ON DELETE RESTRICT, date TEXT NOT NULL, amount TEXT NOT NULL " &
-         "CHECK(typeof(amount) = 'text' AND instr(amount, char(0)) = 0 AND length(amount) - " &
-         "length(replace(amount, '.', '')) = 1 AND instr(amount, '.') = length(amount) - 2 AND " &
-         "length(amount) BETWEEN 4 AND 19 AND replace(amount, '.', '') NOT GLOB '*[^0-9]*' AND " &
-         "(substr(amount, 1, 1) <> '0' OR instr(amount, '.') = 2) AND amount <> '0.00'), " &
-         "reference TEXT NOT NULL, info TEXT NOT NULL)");
+         "REFERENCES leases(id) ON DELETE RESTRICT, date TEXT NOT NULL, amount TEXT NOT NULL, reference TEXT NOT " &
+         "NULL, info TEXT NOT NULL)");
       DB.Execute ("CREATE INDEX payments_lease ON payments(lease_id)");
       DB.Execute
         ("CREATE TABLE deposits ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), lease_id INTEGER NOT NULL " &
-         "REFERENCES leases(id) ON DELETE RESTRICT, date TEXT NOT NULL, amount TEXT NOT NULL " &
-         "CHECK(((typeof(amount) = 'text' AND instr(amount, char(0)) = 0 AND length(amount) - " &
-         "length(replace(amount, '.', '')) = 1 AND instr(amount, '.') = length(amount) - 2 AND " &
-         "length(amount) BETWEEN 4 AND 19 AND replace(amount, '.', '') NOT GLOB '*[^0-9]*' AND " &
-         "(substr(amount, 1, 1) <> '0' OR instr(amount, '.') = 2) AND amount <> '0.00') OR " &
-         "(substr(amount, 1, 1) = '-' AND typeof(substr(amount, 2)) = 'text' AND instr(substr(amount, " &
-         "2), char(0)) = 0 AND length(substr(amount, 2)) - length(replace(substr(amount, 2), '.', '')) = " &
-         "1 AND instr(substr(amount, 2), '.') = length(substr(amount, 2)) - 2 AND length(substr(amount, " &
-         "2)) BETWEEN 4 AND 19 AND replace(substr(amount, 2), '.', '') NOT GLOB '*[^0-9]*' AND " &
-         "(substr(substr(amount, 2), 1, 1) <> '0' OR instr(substr(amount, 2), '.') = 2) AND " &
-         "substr(amount, 2) <> '0.00'))), info TEXT NOT NULL)");
+         "REFERENCES leases(id) ON DELETE RESTRICT, date TEXT NOT NULL, amount TEXT NOT NULL, info TEXT NOT NULL)");
       DB.Execute ("CREATE INDEX deposits_lease ON deposits(lease_id)");
       DB.Execute
         ("CREATE TABLE billing ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), lease_id INTEGER NOT NULL " &
-         "REFERENCES leases(id) ON DELETE RESTRICT, start_date TEXT NOT NULL, end_date TEXT NOT NULL, " &
-         "costs TEXT NOT NULL CHECK(typeof(costs) = 'text' AND instr(costs, char(0)) = 0 AND " &
-         "length(costs) - length(replace(costs, '.', '')) = 1 AND instr(costs, '.') = length(costs) - 2 " &
-         "AND length(costs) BETWEEN 4 AND 19 AND replace(costs, '.', '') NOT GLOB '*[^0-9]*' AND " &
-         "(substr(costs, 1, 1) <> '0' OR instr(costs, '.') = 2)), prepayments TEXT NOT NULL " &
-         "CHECK(typeof(prepayments) = 'text' AND instr(prepayments, char(0)) = 0 AND length(prepayments) " &
-         "- length(replace(prepayments, '.', '')) = 1 AND instr(prepayments, '.') = length(prepayments) " &
-         "- 2 AND length(prepayments) BETWEEN 4 AND 19 AND replace(prepayments, '.', '') NOT GLOB " &
-         "'*[^0-9]*' AND (substr(prepayments, 1, 1) <> '0' OR instr(prepayments, '.') = 2)), info TEXT " &
-         "NOT NULL)");
+         "REFERENCES leases(id) ON DELETE RESTRICT, start_date TEXT NOT NULL, end_date TEXT NOT NULL, costs TEXT " &
+         "NOT NULL, prepayments TEXT NOT NULL, info TEXT NOT NULL)");
       DB.Execute ("CREATE INDEX billing_lease ON billing(lease_id)");
       DB.Execute ("PRAGMA application_id = 1229803313");
-      DB.Execute ("PRAGMA user_version = 13");
+      DB.Execute ("PRAGMA user_version = 14");
    end Create_Schema;
 
    procedure Initialize_Schema (DB : in out NATDB.Backend.Connection_Type'Class) is
@@ -190,6 +129,9 @@ package body IMO.Database is
          elsif File_Id = Application_Id and then Version = 12 then
             raise Data_Error with
               "IMO schema 12 requires migration/sqlite/013_table_ids.py";
+         elsif File_Id = Application_Id and then Version = 13 then
+            raise Data_Error with
+              "IMO schema 13 requires migration/sqlite/014_decimal_constraints.py";
          elsif File_Id /= Application_Id or else Version /= Schema_Version then
             raise Data_Error with "Unsupported IMO database schema (no automatic migration)";
          end if;

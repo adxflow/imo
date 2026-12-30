@@ -206,6 +206,15 @@ begin
       end;
       Check (not IMO.Application.Is_Initialized, "Failed identity migration check left context active");
 
+      Raw_Execute (Path & ".foreign", "PRAGMA user_version=13");
+      begin
+         IMO.Application.SQLite.Initialize (Path & ".foreign");
+         raise Program_Error with "Schema 13 was accepted without migration";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      Check (not IMO.Application.Is_Initialized, "Failed decimal constraint migration check left context active");
+
       IMO.Application.SQLite.Initialize (Path);
       Check_Lists (0);
       P.Create; P.Set_Name ("First"); P.Save;
@@ -256,6 +265,41 @@ begin
         "INSERT INTO decimal_check SELECT typeof(amount) = 'text' AND amount = '9999999999999999.99' FROM invoices;" &
         "INSERT INTO decimal_check SELECT typeof(value) = 'text' AND value = '12345678901234.1234' FROM building_meter_readings;" &
         "INSERT INTO decimal_check SELECT typeof(value) = 'text' AND value = '12.3456' FROM unit_meter_readings");
+
+      -- Raw SQL may bypass the decimal CHECKs, but Ada must reject
+      -- noncanonical stored values rather than rounding or normalizing them.
+      Raw_Execute (Path, "UPDATE units SET area='1.2';" &
+                         "UPDATE invoices SET amount='1.001';" &
+                         "UPDATE building_meter_readings SET value='1.00001'");
+      IMO.Application.SQLite.Initialize (Path);
+      declare
+         Bad_Unit : Unit_Type;
+         Bad_Invoice : IMO.Invoices.Invoice_Type;
+         Bad_Reading : Building_Meter_Reading_Type;
+      begin
+         begin
+            Bad_Unit.Open (U_Id);
+            raise Program_Error with "Noncanonical stored area accepted";
+         exception
+            when IMO.Data_Error => null;
+         end;
+         begin
+            Bad_Invoice.Open (Invoice_Id);
+            raise Program_Error with "Noncanonical stored amount accepted";
+         exception
+            when IMO.Data_Error => null;
+         end;
+         begin
+            Bad_Reading.Open (BR_Id);
+            raise Program_Error with "Noncanonical stored reading accepted";
+         exception
+            when IMO.Data_Error => null;
+         end;
+      end;
+      IMO.Application.Shutdown;
+      Raw_Execute (Path, "UPDATE units SET area='1234567890.12';" &
+                         "UPDATE invoices SET amount='9999999999999999.99';" &
+                         "UPDATE building_meter_readings SET value='12345678901234.1234'");
 
       -- A native storage error AFTER identity allocation must roll back both
       -- changes and leave the draft reusable with no assigned identity.

@@ -1,5 +1,30 @@
 # SQLite migrations
 
+## Version 13 to 14: simplified decimal definitions
+
+Close all IMO processes. Run from the repository root:
+
+```sh
+python3 migration/sqlite/014_decimal_constraints.py demo.db
+```
+
+Version 14 removes thirteen decimal CHECK expressions in nine tables. Area,
+amount and reading columns remain TEXT NOT NULL. All values, IDs, table-local
+AUTOINCREMENT sequences, foreign keys, other constraints, indexes, views
+and triggers remain intact. IMO.Database.Values writes canonical decimal text
+and rejects noncanonical stored values on read; Core validates business rules.
+When inserting directly through SQL, use quoted strings with exactly two
+fractional digits for area and amounts and four for readings. SQLite no longer
+checks the decimal format or sign; direct SQL bypasses business validation.
+
+The migration backs up committed data (including WAL) to demo.db.v13.bak,
+never overwrites a backup, and rebuilds the affected tables atomically.
+Unexpected table definitions are rejected rather than overwritten. Integrity
+and foreign-key checks run before and after the migration. Re-running on
+version 14 is a no-op. Keep the backup until verified.
+
+Test: `python3 tests/sqlite/test_decimal_constraints_migration.py`.
+
 ## Version 12 to 13: database-generated table IDs
 
 Close all IMO processes. Run from the repository root:
@@ -21,6 +46,7 @@ and refuses to overwrite a backup. The rebuild and version update are atomic,
 with integrity and foreign-key verification before and after the changes.
 Unsupported schema dependencies are rejected rather than discarded. Re-running
 on version 13 is a no-op. Keep the backup until the new build and data are verified.
+Continue with the version-14 migration above.
 
 Test: `python3 tests/sqlite/test_table_ids_migration.py`.
 

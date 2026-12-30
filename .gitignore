@@ -15,4 +15,5 @@
 *.v9.bak
 *.v10.bak
 *.v11.bak
+*.v12.bak
 __pycache__/

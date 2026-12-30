@@ -276,8 +276,7 @@ Requires GNAT, GPRbuild and the SQLite development library (for example
 ```
 
 The default Application.Initialize opens a temporary SQLite :memory: database.
-No server is needed; records are discarded at shutdown. The process-local
-temporary ID sequence is preserved across sessions. Public object and list
+No server is needed; records are discarded at shutdown. Each new temporary store starts its own table-local ID sequences. Public object and list
 lifecycle and the Model/Core rules are unchanged.
 
 ### Persistent SQLite
@@ -294,7 +293,7 @@ IMO.Application.SQLite.Initialize ("demo.imo");
 IMO.Application.Shutdown;
 ```
 
-The complete initial schema is embedded, with version 12 and the existing
+The complete initial schema is embedded, with version 13 and the existing
 application ID, constraints and indexes. All 91 business column names match
 the lowercased fields in schema.xml. Area, money and meter readings use
 NATDB's Text_Type with exactly 2, 2 and 4 decimal places respectively (e.g.
@@ -325,8 +324,17 @@ one transaction. For version 11, run:
 python3 migration/sqlite/012_field_names.py demo.db
 ```
 
-This last migration creates `demo.db.v11.bak` and renames 14 columns without
-converting or rewriting data. It requires SQLite 3.25 or newer. All migration
+This migration creates `demo.db.v11.bak` and renames 14 columns without
+converting or rewriting data. It requires SQLite 3.25 or newer. For version 12, run:
+
+```sh
+python3 migration/sqlite/013_table_ids.py demo.db
+```
+
+This creates `demo.db.v12.bak`, preserves all existing IDs, values and
+relationships, and replaces the IMO-wide identity counter with native SQLite
+AUTOINCREMENT on all fifteen tables. Each table starts from at least the old
+global high-water mark, then advances independently. All migration
 scripts refuse to overwrite backups. Keep the backups
 until the new executable and your data have been verified. See
 [migration/README.md](migration/README.md). There is no automatic migration
@@ -337,11 +345,13 @@ fixed-point arithmetic. For direct SQLite numeric ordering, use
 `CAST(replace(amount, '.', '') AS INTEGER)` (scaled cents), not text ordering
 or REAL. SQL integer SUM is exact within the signed 64-bit accumulator range.
 
-Writes commit before returning, rollback on failure and use a persisted
-global ID sequence. One active context and owning Ada task are supported.
+Writes commit before returning, rollback on failure and use database-generated IDs per table. Direct SQL inserts may omit id;
+SQLite allocates it automatically. Direct SQL bypasses Core business rules.
+Automatic IDs of committed, deleted rows are not reused within the same
+database; explicitly supplied IDs can override this. One active context and owning Ada task are supported.
 No public multi-entity transaction API or concurrent writers are claimed.
 
-The SQLite test runner requires Python 3.8+ for the SQL schema and migration tests. These can also be run separately: `python3 tests/sqlite/test_initial_schema.py` and `python3 tests/sqlite/test_time_migration.py` and `python3 tests/sqlite/test_decimal_migration.py` and `python3 tests/sqlite/test_field_names_migration.py`.
+The SQLite test runner requires Python 3.8+ for the SQL schema and migration tests. These can also be run separately: `python3 tests/sqlite/test_initial_schema.py` and `python3 tests/sqlite/test_time_migration.py` and `python3 tests/sqlite/test_decimal_migration.py` and `python3 tests/sqlite/test_field_names_migration.py` and `python3 tests/sqlite/test_table_ids_migration.py`.
 
 The refactor requires fresh compiler and runtime verification. Historical
 test results from the removed backends do not establish NATDB integration

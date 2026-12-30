@@ -1,5 +1,29 @@
 # SQLite migrations
 
+## Version 12 to 13: database-generated table IDs
+
+Close all IMO processes. Run from the repository root:
+
+```sh
+python3 migration/sqlite/013_table_ids.py demo.db
+```
+
+Version 13 uses SQLite INTEGER PRIMARY KEY AUTOINCREMENT on all fifteen
+business tables. Existing IDs, foreign keys, values, constraints, indexes,
+views and triggers are preserved; the global imo_identity table is removed.
+Each sqlite_sequence counter starts at the greater of the old global
+high-water mark and the largest existing ID in that table. Thereafter IDs
+are independent per table. Direct SQL inserts can omit id; they bypass Core
+business validation. Explicit IDs can override automatic allocation.
+
+The migration backs up committed data (including WAL) to demo.db.v12.bak
+and refuses to overwrite a backup. The rebuild and version update are atomic,
+with integrity and foreign-key verification before and after the changes.
+Unsupported schema dependencies are rejected rather than discarded. Re-running
+on version 13 is a no-op. Keep the backup until the new build and data are verified.
+
+Test: `python3 tests/sqlite/test_table_ids_migration.py`.
+
 ## Version 11 to 12: consistent field names
 
 Close all IMO processes. Run with Python 3.8+ and SQLite 3.25+:
@@ -8,7 +32,7 @@ Close all IMO processes. Run with Python 3.8+ and SQLite 3.25+:
 python3 migration/sqlite/012_field_names.py demo.db
 ```
 
-Version 12 is the current runtime schema. All 91 business column names now
+Version 12 introduced consistent field names. All 91 business column names now
 match the lowercased names in schema.xml, which remains a domain-only schema.
 Fourteen columns in ten tables are renamed:
 
@@ -32,7 +56,7 @@ An online backup, including committed WAL data, is saved as
 run before and after the renames. Any failure rolls back every rename and the
 version update. Re-running on version 12 is a no-op.
 
-For version 9 or 10, complete the preceding migrations below first.
+For version 9 or 10, complete the preceding migrations below first. After version 12, run the version-13 migration above.
 Keep the backups until the new executable and data have been verified.
 No migration runs automatically at startup.
 

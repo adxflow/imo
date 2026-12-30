@@ -11,4 +11,5 @@ private
 
    function Connection return not null NATDB.Backend.Connection_Access;
    procedure Begin_Write;
+   function Last_Inserted_Id return Id_Type;
 end IMO.Database;

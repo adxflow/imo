@@ -9,7 +9,6 @@ import tempfile
 
 import test_decimal_migration as decimal
 import test_time_migration as legacy
-from test_initial_schema import schema_commands
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATION = runpy.run_path(str(ROOT / "migration/sqlite/012_field_names.py"))
@@ -39,8 +38,7 @@ def success(path):
         assert new.execute("PRAGMA user_version").fetchone() == (12,)
         assert new.execute("PRAGMA application_id").fetchone() == (MIGRATION["APPLICATION_ID"],)
         MIGRATION["check_integrity"](new)
-        for sql in schema_commands():
-            fresh.execute(sql)
+        fresh.executescript((ROOT / 'tests/sqlite/schema_v12.sql').read_text())
         assert schema(new) == schema(fresh)
         for (table,) in old.execute("SELECT name FROM sqlite_master WHERE type='table'"):
             old_columns = old.execute(f"PRAGMA table_info({table})").fetchall()

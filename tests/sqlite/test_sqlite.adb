@@ -35,7 +35,7 @@ procedure Test_SQLite is
    function Native_Close (DB : System.Address) return C.int
      with Import, Convention => C, External_Name => "sqlite3_close";
 
-   P, P2, Retry, Final_Property : Property_Type;
+   P, P2, Retry, External_Property, Final_Property : Property_Type;
    B, B2 : Building_Type;
    U, U2 : Unit_Type;
    M, M2 : Metertype_Type;
@@ -130,6 +130,9 @@ begin
                    "Migrated decimal values did not round-trip");
             BR2.Save;
             Invoice_2.Save;
+            P.Create; P.Set_Name ("After migration"); P.Save;
+            Check (P.Get_Id = 16, "Migration did not preserve the old ID high-water mark");
+            P.Delete;
             IMO.Application.Shutdown;
             Put_Line ("PASS: migrated schema and exact NATDB timestamps");
             return;
@@ -137,7 +140,7 @@ begin
          Check (Ada.Command_Line.Argument (2) = "verify", "Unknown test mode");
          IMO.Application.SQLite.Initialize (Path);
          Properties.Load;
-         Check (Properties.Count = 1 and then Properties.First_Element.Id = 11
+         Check (Properties.Count = 1 and then Properties.First_Element.Id = 4
                 and then To_String (Properties.First_Element.Name) = "Final",
                 "Committed data missing in a separate process");
          IMO.Application.Shutdown;
@@ -194,6 +197,15 @@ begin
       end;
       Check (not IMO.Application.Is_Initialized, "Failed field-name migration check left context active");
 
+      Raw_Execute (Path & ".foreign", "PRAGMA user_version=12");
+      begin
+         IMO.Application.SQLite.Initialize (Path & ".foreign");
+         raise Program_Error with "Schema 12 was accepted without migration";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      Check (not IMO.Application.Is_Initialized, "Failed identity migration check left context active");
+
       IMO.Application.SQLite.Initialize (Path);
       Check_Lists (0);
       P.Create; P.Set_Name ("First"); P.Save;
@@ -209,11 +221,11 @@ begin
       Invoice.Set_Amount (12.34);
       Check (not Invoice.Get_Allocatable, "Default invoice flag");
       Invoice.Save; Invoice_Id := Invoice.Get_Id;
-      Check (Invoice_Id = 9, "Invoice identity not global");
+      Check (Invoice_Id = 1, "Invoice identity is not table-local");
       P_Id := P.Get_Id; B_Id := B.Get_Id; U_Id := U.Get_Id; M_Id := M.Get_Id;
       BM_Id := BM.Get_Id; BR_Id := BR.Get_Id; UM_Id := UM.Get_Id; UR_Id := UR.Get_Id;
-      Check (P_Id = 1 and B_Id = 2 and U_Id = 3 and M_Id = 4 and BM_Id = 5
-             and BR_Id = 6 and UM_Id = 7 and UR_Id = 8, "SQL IDs are not global");
+      Check (P_Id = 1 and B_Id = 1 and U_Id = 1 and M_Id = 1 and BM_Id = 1
+             and BR_Id = 1 and UM_Id = 1 and UR_Id = 1, "SQL IDs are not table-local");
       Check_Lists (1);
       Snapshot.Load;
 
@@ -247,7 +259,7 @@ begin
 
       -- A native storage error AFTER identity allocation must roll back both
       -- changes and leave the draft reusable with no assigned identity.
-      Raw_Execute (Path, "CREATE TRIGGER test_rejected_insert BEFORE INSERT ON properties " &
+      Raw_Execute (Path, "CREATE TRIGGER test_rejected_insert AFTER INSERT ON properties " &
                          "WHEN NEW.name = 'blocked' BEGIN SELECT RAISE(ABORT, 'test failure'); END");
       IMO.Application.SQLite.Initialize (Path);
       Check_Lists (1);
@@ -304,7 +316,7 @@ begin
       Check_Lists (1);
       Retry.Set_Name ("Retried");
       Retry.Save;
-      Check (Retry.Get_Id = 10, "Failed transaction consumed an ID");
+      Check (Retry.Get_Id = 2, "Failed transaction consumed an ID");
       Properties.Load;
       Check (Properties.Count = 2, "Retry did not insert exactly one property");
 
@@ -346,12 +358,20 @@ begin
       end;
       Check (not IMO.Application.Is_Initialized, "Failed migration check left context active");
 
+      Raw_Execute (Path, "INSERT INTO properties (name) VALUES ('External')");
       IMO.Application.SQLite.Initialize (Path);
+      Properties.Load;
+      Check (Properties.Count = 1 and then Properties.First_Element.Id = 3
+             and then To_String (Properties.First_Element.Name) = "External",
+             "Direct SQL insert did not receive a table-local identity");
+      External_Property.Open (3);
+      Check (External_Property.Get_Name = "External", "Direct SQL row is not readable");
+      External_Property.Delete;
       Check_Lists (0);
       Final_Property.Create;
       Final_Property.Set_Name ("Final");
       Final_Property.Save;
-      Check (Final_Property.Get_Id = 11, "Deleted persistent IDs were reused");
+      Check (Final_Property.Get_Id = 4, "Deleted persistent IDs were reused");
       IMO.Application.Shutdown;
       Check (not IMO.Application.Is_Initialized, "SQL shutdown left context active");
    end;

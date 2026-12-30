@@ -134,15 +134,14 @@ begin
    end;
    UM.Set_Removed_At (No_Time);
    UM.Save;
-   Check (BM.Get_Id /= UM.Get_Id, "meter identities must be distinct");
+   Check (BM.Get_Id = UM.Get_Id, "separate meter tables start at the same ID");
 
    declare
       Other : Building_Meter_Type;
    begin
       Other.Open (UM.Get_Id);
-      raise Program_Error with "unit meter opened as building meter";
-   exception
-      when IMO.Not_Found => null;
+      Check (Other.Get_Id = BM.Get_Id and Other.Get_Number = BM.Get_Number,
+             "Numeric ID is scoped to the object table");
    end;
 
    BR.Create (BM);

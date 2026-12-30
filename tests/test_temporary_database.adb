@@ -50,11 +50,9 @@ procedure Test_Temporary_Database is
    end Ids;
 
    procedure Check_Sequence (Keys : Identity_Set; Previous : Id_Type) is
-      Last : Id_Type := Previous;
    begin
       for Id of Keys loop
-         Check (Id = Last + 1, "Global temporary SQLite identity sequence");
-         Last := Id;
+         Check (Id = Previous + 1, "Table-local temporary SQLite identity sequence");
       end loop;
    end Check_Sequence;
 
@@ -169,7 +167,7 @@ begin
    Check_Sequence (First_Ids, No_Id);
    Create_Set (Second, "Second");
    Second_Ids := Ids (Second);
-   Check_Sequence (Second_Ids, First_Ids (8));
+   Check_Sequence (Second_Ids, First_Ids (1));
    Check_Lists (2);
    Snapshot.Load;
 
@@ -228,16 +226,16 @@ begin
       when IMO.Not_Found => null;
    end;
 
-   -- A deleted identity is never reused, including across temporary sessions.
+   -- Deleted IDs are not reused in the same store; a new store starts anew.
    Create_Set (First, "Before reset");
    Fresh_Ids := Ids (First);
-   Check_Sequence (Fresh_Ids, Second_Ids (8));
+   Check_Sequence (Fresh_Ids, Second_Ids (1));
    Check_Lists (1);
    IMO.Application.Shutdown;
    IMO.Application.Initialize;
    Check_Lists (0);
    Create_Set (Fresh, "After reset");
-   Check_Sequence (Ids (Fresh), Fresh_Ids (8));
+   Check_Sequence (Ids (Fresh), No_Id);
    Check_Lists (1);
    Check (Snapshot.Count = 2, "Reinitialize changed a detached snapshot");
    IMO.Application.Shutdown;

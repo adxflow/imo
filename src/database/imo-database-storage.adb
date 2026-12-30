@@ -25,42 +25,11 @@ package body IMO.Database.Storage is
    end Assignments;
 
    Insert_SQL : constant String :=
-     "INSERT INTO " & Table_Name & " (" & Columns & ", id) VALUES (" & Parameters & ")";
+     "INSERT INTO " & Table_Name & " (" & Columns & ") VALUES (" & Parameters & ")";
    Update_SQL : constant String :=
      "UPDATE " & Table_Name & " SET " & Assignments & " WHERE id = ?";
    Select_SQL : constant String := "SELECT id, " & Columns & " FROM " & Table_Name;
    Delete_SQL : constant String := "DELETE FROM " & Table_Name & " WHERE id = ?";
-
-   -- The caller owns a write transaction. The sequence row is updated
-   -- before insertion and shared across all entity tables.
-   function Next_Id (DB : in out NATDB.Backend.Connection_Type'Class) return Id_Type is
-      Result : Id_Type;
-   begin
-      declare
-         Stmt : Statement_Type'Class := DB.Prepare
-           ("UPDATE imo_identity SET last_id = last_id + 1 " &
-            "WHERE singleton = 1 AND last_id < 9223372036854775807");
-      begin
-         Stmt.Execute;
-         if Stmt.Affected_Rows /= 1 then
-            raise Data_Error with "IMO identity sequence exhausted or missing";
-         end if;
-      end;
-      declare
-         Stmt : Statement_Type'Class := DB.Prepare
-           ("SELECT last_id FROM imo_identity WHERE singleton = 1");
-      begin
-         Stmt.Execute;
-         if not Stmt.Next then
-            raise Data_Error with "IMO identity sequence missing";
-         end if;
-         Result := Id_Type (NATDB.Backend.Integer_Type'(Stmt.Get (1)));
-         if Result = No_Id or else Stmt.Next then
-            raise Data_Error with "Invalid IMO identity sequence";
-         end if;
-      end;
-      return Result;
-   end Next_Id;
 
    procedure Finish_Write (Stmt : in out Statement_Type'Class; Inserting : Boolean) is
       Matched : Natural;
@@ -84,17 +53,21 @@ package body IMO.Database.Storage is
    begin
       Begin_Write;
       begin
-         if Inserting then
-            Set_Id (Saved, Next_Id (DB));
-         end if;
          declare
             Stmt : Statement_Type'Class :=
               DB.Prepare (if Inserting then Insert_SQL else Update_SQL);
          begin
             Bind_Record (Stmt, Saved);
-            Stmt.Set (Count + 1, NATDB.Backend.Integer_Type (Get_Id (Saved)));
+            if not Inserting then
+               Stmt.Set (Count + 1, NATDB.Backend.Integer_Type (Get_Id (Saved)));
+            end if;
             Finish_Write (Stmt, Inserting);
          end;
+         if Inserting then
+            -- Read the generated ID on the same connection before commit;
+            -- publish it to the caller only if the transaction succeeds.
+            Set_Id (Saved, Last_Inserted_Id);
+         end if;
          DB.Commit;
       exception
          when others =>

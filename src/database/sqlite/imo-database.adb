@@ -5,11 +5,9 @@ with NATDB.Backend.Selected;
 package body IMO.Database is
    DB_Instance : aliased NATDB.Backend.Selected.Database_Type;
    Owner : Task_Id := Null_Task_Id;
-   Temporary : Boolean := False;
-   Temporary_Last_Id : NATDB.Backend.Integer_Type := 0;
 
    Application_Id : constant NATDB.Backend.Integer_Type := 16#494D4F31#;
-   Schema_Version : constant NATDB.Backend.Integer_Type := 12;
+   Schema_Version : constant NATDB.Backend.Integer_Type := 13;
 
    function Read_Number (DB : in out NATDB.Backend.Connection_Type'Class; SQL : String) return NATDB.Backend.Integer_Type is
       Stmt : Statement_Type'Class := DB.Prepare (SQL);
@@ -28,18 +26,14 @@ package body IMO.Database is
 
    procedure Create_Schema (DB : in out NATDB.Backend.Connection_Type'Class) is
    begin
+      DB.Execute ("CREATE TABLE properties ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), name TEXT NOT NULL)");
       DB.Execute
-        ("CREATE TABLE imo_identity ( singleton INTEGER PRIMARY KEY CHECK(singleton = 1), last_id " &
-         "INTEGER NOT NULL CHECK(typeof(last_id) = 'integer' AND last_id >= 0))");
-      DB.Execute ("INSERT INTO imo_identity (singleton, last_id) VALUES (1, 0)");
-      DB.Execute ("CREATE TABLE properties ( id INTEGER PRIMARY KEY CHECK(id > 0), name TEXT NOT NULL)");
-      DB.Execute
-        ("CREATE TABLE buildings ( id INTEGER PRIMARY KEY CHECK(id > 0), property_id INTEGER NOT NULL " &
+        ("CREATE TABLE buildings ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), property_id INTEGER NOT NULL " &
          "REFERENCES properties(id) ON DELETE RESTRICT, name TEXT NOT NULL, street TEXT NOT NULL, " &
          "postal_code TEXT NOT NULL, city TEXT NOT NULL)");
       DB.Execute ("CREATE INDEX buildings_property ON buildings(property_id)");
       DB.Execute
-        ("CREATE TABLE units ( id INTEGER PRIMARY KEY CHECK(id > 0), building_id INTEGER NOT NULL " &
+        ("CREATE TABLE units ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), building_id INTEGER NOT NULL " &
          "REFERENCES buildings(id) ON DELETE RESTRICT, name TEXT NOT NULL, area TEXT NOT NULL " &
          "CHECK(typeof(area) = 'text' AND instr(area, char(0)) = 0 AND length(area) - " &
          "length(replace(area, '.', '')) = 1 AND instr(area, '.') = length(area) - 2 AND length(area) " &
@@ -48,24 +42,24 @@ package body IMO.Database is
          "NULL)");
       DB.Execute ("CREATE INDEX units_building ON units(building_id)");
       DB.Execute
-        ("CREATE TABLE metertypes ( id INTEGER PRIMARY KEY CHECK(id > 0), name TEXT NOT NULL, " &
+        ("CREATE TABLE metertypes ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), name TEXT NOT NULL, " &
          "unit TEXT NOT NULL)");
       DB.Execute
-        ("CREATE TABLE building_meters ( id INTEGER PRIMARY KEY CHECK(id > 0), building_id INTEGER NOT " &
+        ("CREATE TABLE building_meters ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), building_id INTEGER NOT " &
          "NULL REFERENCES buildings(id) ON DELETE RESTRICT, metertype_id INTEGER NOT NULL REFERENCES " &
          "metertypes(id) ON DELETE RESTRICT, number TEXT NOT NULL, installed_at TEXT NOT NULL, " &
          "removed_at TEXT NOT NULL, info TEXT NOT NULL)");
       DB.Execute ("CREATE INDEX building_meters_building ON building_meters(building_id)");
       DB.Execute ("CREATE INDEX building_meters_type ON building_meters(metertype_id)");
       DB.Execute
-        ("CREATE TABLE unit_meters ( id INTEGER PRIMARY KEY CHECK(id > 0), unit_id INTEGER NOT NULL " &
+        ("CREATE TABLE unit_meters ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), unit_id INTEGER NOT NULL " &
          "REFERENCES units(id) ON DELETE RESTRICT, metertype_id INTEGER NOT NULL REFERENCES " &
          "metertypes(id) ON DELETE RESTRICT, number TEXT NOT NULL, installed_at TEXT NOT NULL, " &
          "removed_at TEXT NOT NULL, info TEXT NOT NULL)");
       DB.Execute ("CREATE INDEX unit_meters_unit ON unit_meters(unit_id)");
       DB.Execute ("CREATE INDEX unit_meters_type ON unit_meters(metertype_id)");
       DB.Execute
-        ("CREATE TABLE building_meter_readings ( id INTEGER PRIMARY KEY CHECK(id > 0), building_meter_id " &
+        ("CREATE TABLE building_meter_readings ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), building_meter_id " &
          "INTEGER NOT NULL REFERENCES building_meters(id) ON DELETE RESTRICT, date TEXT NOT " &
          "NULL, value TEXT NOT NULL CHECK(typeof(value) = 'text' AND " &
          "instr(value, char(0)) = 0 AND length(value) - length(replace(value, " &
@@ -74,7 +68,7 @@ package body IMO.Database is
          "AND (substr(value, 1, 1) <> '0' OR instr(value, '.') = 2)), " &
          "UNIQUE(building_meter_id, date))");
       DB.Execute
-        ("CREATE TABLE unit_meter_readings ( id INTEGER PRIMARY KEY CHECK(id > 0), unit_meter_id INTEGER " &
+        ("CREATE TABLE unit_meter_readings ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), unit_meter_id INTEGER " &
          "NOT NULL REFERENCES unit_meters(id) ON DELETE RESTRICT, date TEXT NOT NULL, " &
          "value TEXT NOT NULL CHECK(typeof(value) = 'text' AND instr(value, " &
          "char(0)) = 0 AND length(value) - length(replace(value, '.', '')) = 1 AND " &
@@ -82,7 +76,7 @@ package body IMO.Database is
          "19 AND replace(value, '.', '') NOT GLOB '*[^0-9]*' AND (substr(value, 1, 1) <> " &
          "'0' OR instr(value, '.') = 2)), UNIQUE(unit_meter_id, date))");
       DB.Execute
-        ("CREATE TABLE invoices ( id INTEGER PRIMARY KEY CHECK(id > 0), building_id INTEGER NOT NULL " &
+        ("CREATE TABLE invoices ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), building_id INTEGER NOT NULL " &
          "REFERENCES buildings(id) ON DELETE RESTRICT, number TEXT NOT NULL, date TEXT " &
          "NOT NULL, due_date TEXT NOT NULL, supplier TEXT NOT NULL, amount TEXT NOT NULL " &
          "CHECK(typeof(amount) = 'text' AND instr(amount, char(0)) = 0 AND length(amount) - " &
@@ -93,11 +87,11 @@ package body IMO.Database is
          "allocatable IN (0, 1)))");
       DB.Execute ("CREATE INDEX invoices_building ON invoices(building_id)");
       DB.Execute
-        ("CREATE TABLE tenants ( id INTEGER PRIMARY KEY CHECK(id > 0), salutation TEXT NOT NULL, " &
+        ("CREATE TABLE tenants ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), salutation TEXT NOT NULL, " &
          "first_name TEXT NOT NULL, last_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL, " &
          "account_name TEXT NOT NULL, iban TEXT NOT NULL, bic TEXT NOT NULL, info TEXT NOT NULL)");
       DB.Execute
-        ("CREATE TABLE leases ( id INTEGER PRIMARY KEY CHECK(id > 0), unit_id INTEGER NOT NULL " &
+        ("CREATE TABLE leases ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), unit_id INTEGER NOT NULL " &
          "REFERENCES units(id) ON DELETE RESTRICT, tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON " &
          "DELETE RESTRICT, start_date TEXT NOT NULL, end_date TEXT NOT NULL, base_rent TEXT NOT NULL " &
          "CHECK(typeof(base_rent) = 'text' AND instr(base_rent, char(0)) = 0 AND length(base_rent) - " &
@@ -116,7 +110,7 @@ package body IMO.Database is
       DB.Execute ("CREATE INDEX leases_unit ON leases(unit_id)");
       DB.Execute ("CREATE INDEX leases_tenant ON leases(tenant_id)");
       DB.Execute
-        ("CREATE TABLE rents ( id INTEGER PRIMARY KEY CHECK(id > 0), lease_id INTEGER NOT NULL " &
+        ("CREATE TABLE rents ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), lease_id INTEGER NOT NULL " &
          "REFERENCES leases(id) ON DELETE RESTRICT, month TEXT NOT NULL, base_rent TEXT NOT NULL " &
          "CHECK(typeof(base_rent) = 'text' AND instr(base_rent, char(0)) = 0 AND length(base_rent) - " &
          "length(replace(base_rent, '.', '')) = 1 AND instr(base_rent, '.') = length(base_rent) - 2 AND " &
@@ -130,7 +124,7 @@ package body IMO.Database is
          "NULL, UNIQUE(lease_id, month))");
       DB.Execute ("CREATE INDEX rents_lease ON rents(lease_id)");
       DB.Execute
-        ("CREATE TABLE payments ( id INTEGER PRIMARY KEY CHECK(id > 0), lease_id INTEGER NOT NULL " &
+        ("CREATE TABLE payments ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), lease_id INTEGER NOT NULL " &
          "REFERENCES leases(id) ON DELETE RESTRICT, date TEXT NOT NULL, amount TEXT NOT NULL " &
          "CHECK(typeof(amount) = 'text' AND instr(amount, char(0)) = 0 AND length(amount) - " &
          "length(replace(amount, '.', '')) = 1 AND instr(amount, '.') = length(amount) - 2 AND " &
@@ -139,7 +133,7 @@ package body IMO.Database is
          "reference TEXT NOT NULL, info TEXT NOT NULL)");
       DB.Execute ("CREATE INDEX payments_lease ON payments(lease_id)");
       DB.Execute
-        ("CREATE TABLE deposits ( id INTEGER PRIMARY KEY CHECK(id > 0), lease_id INTEGER NOT NULL " &
+        ("CREATE TABLE deposits ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), lease_id INTEGER NOT NULL " &
          "REFERENCES leases(id) ON DELETE RESTRICT, date TEXT NOT NULL, amount TEXT NOT NULL " &
          "CHECK(((typeof(amount) = 'text' AND instr(amount, char(0)) = 0 AND length(amount) - " &
          "length(replace(amount, '.', '')) = 1 AND instr(amount, '.') = length(amount) - 2 AND " &
@@ -153,7 +147,7 @@ package body IMO.Database is
          "substr(amount, 2) <> '0.00'))), info TEXT NOT NULL)");
       DB.Execute ("CREATE INDEX deposits_lease ON deposits(lease_id)");
       DB.Execute
-        ("CREATE TABLE billing ( id INTEGER PRIMARY KEY CHECK(id > 0), lease_id INTEGER NOT NULL " &
+        ("CREATE TABLE billing ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), lease_id INTEGER NOT NULL " &
          "REFERENCES leases(id) ON DELETE RESTRICT, start_date TEXT NOT NULL, end_date TEXT NOT NULL, " &
          "costs TEXT NOT NULL CHECK(typeof(costs) = 'text' AND instr(costs, char(0)) = 0 AND " &
          "length(costs) - length(replace(costs, '.', '')) = 1 AND instr(costs, '.') = length(costs) - 2 " &
@@ -166,16 +160,10 @@ package body IMO.Database is
          "NOT NULL)");
       DB.Execute ("CREATE INDEX billing_lease ON billing(lease_id)");
       DB.Execute ("PRAGMA application_id = 1229803313");
-      DB.Execute ("PRAGMA user_version = 12");
+      DB.Execute ("PRAGMA user_version = 13");
    end Create_Schema;
 
-   function Last_Id (DB : in out NATDB.Backend.Connection_Type'Class)
-      return NATDB.Backend.Integer_Type is
-     (Read_Number (DB, "SELECT last_id FROM imo_identity WHERE singleton = 1"));
-
-   procedure Initialize_Schema
-     (DB : in out NATDB.Backend.Connection_Type'Class;
-      Initial_Last_Id : NATDB.Backend.Integer_Type) is
+   procedure Initialize_Schema (DB : in out NATDB.Backend.Connection_Type'Class) is
       File_Id, Version : NATDB.Backend.Integer_Type;
    begin
       if Read_Number (DB, "PRAGMA foreign_keys") /= 1 then
@@ -190,15 +178,6 @@ package body IMO.Database is
                raise Data_Error with "Refusing to initialize an unrelated SQLite database";
             end if;
             Create_Schema (DB);
-            if Initial_Last_Id > 0 then
-               declare
-                  Stmt : Statement_Type'Class :=
-                    DB.Prepare ("UPDATE imo_identity SET last_id = ? WHERE singleton = 1");
-               begin
-                  Stmt.Set (1, Initial_Last_Id);
-                  Stmt.Execute;
-               end;
-            end if;
          elsif File_Id = Application_Id and then Version = 9 then
             raise Data_Error with
               "IMO schema 9 requires migration/sqlite/010_natdb_time.py";
@@ -208,11 +187,11 @@ package body IMO.Database is
          elsif File_Id = Application_Id and then Version = 11 then
             raise Data_Error with
               "IMO schema 11 requires migration/sqlite/012_field_names.py";
+         elsif File_Id = Application_Id and then Version = 12 then
+            raise Data_Error with
+              "IMO schema 12 requires migration/sqlite/013_table_ids.py";
          elsif File_Id /= Application_Id or else Version /= Schema_Version then
             raise Data_Error with "Unsupported IMO database schema (no automatic migration)";
-         end if;
-         if Read_Number (DB, "SELECT last_id FROM imo_identity WHERE singleton = 1") < 0 then
-            raise Data_Error with "Invalid IMO identity sequence";
          end if;
          declare
             Stmt : Statement_Type'Class := DB.Prepare ("PRAGMA foreign_key_check");
@@ -247,6 +226,17 @@ package body IMO.Database is
       Active.Execute ("BEGIN IMMEDIATE");
    end Begin_Write;
 
+   function Last_Inserted_Id return Id_Type is
+      DB : NATDB.Backend.Connection_Type'Class renames Connection.all;
+      Value : constant NATDB.Backend.Integer_Type :=
+        Read_Number (DB, "SELECT last_insert_rowid()");
+   begin
+      if Value <= 0 then
+         raise Data_Error with "Invalid generated SQLite identity";
+      end if;
+      return Id_Type (Value);
+   end Last_Inserted_Id;
+
    procedure Initialize (Location : String) is
    begin
       if Is_Initialized or else DB_Instance.Is_Open then
@@ -258,14 +248,12 @@ package body IMO.Database is
 
       DB_Instance.Open (Location);
       begin
-         Initialize_Schema
-           (DB_Instance, (if Location = ":memory:" then Temporary_Last_Id else 0));
+         Initialize_Schema (DB_Instance);
       exception
          when others =>
             DB_Instance.Close;
             raise;
       end;
-      Temporary := Location = ":memory:";
       Owner := Current_Task;
    exception
       when E : NATDB.Backend.Database_Error | NATDB.Backend.Statement_Error |
@@ -285,12 +273,8 @@ package body IMO.Database is
             raise State_Error with "IMO database belongs to another task";
          end if;
          if DB_Instance.Is_Open then
-            if Temporary then
-               Temporary_Last_Id := Last_Id (DB_Instance);
-            end if;
             DB_Instance.Close;
          end if;
-         Temporary := False;
          Owner := Null_Task_Id;
       end if;
    exception

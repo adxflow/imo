@@ -34,7 +34,7 @@ def run():
     for sql in commands:
         db.execute(sql)
     db.commit()
-    assert db.execute("PRAGMA user_version").fetchone() == (12,)
+    assert db.execute("PRAGMA user_version").fetchone() == (13,)
     assert db.execute("PRAGMA application_id").fetchone() == (0x494D4F31,)
     assert db.execute("PRAGMA foreign_keys").fetchone() == (1,)
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -61,12 +61,14 @@ def run():
         assert sorted(map(int, re.findall(r'Bind \(DB, (\d+),', text))) == list(range(1, len(columns) + 1))
         tables.add(table)
     assert len(tables) == 15 and matched == set(records) and field_count == 91
-    assert {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")} == tables | {"imo_identity"}
+    for table in tables:
+        ddl = db.execute("SELECT sql FROM sqlite_master WHERE name=?", (table,)).fetchone()[0]
+        assert "INTEGER PRIMARY KEY AUTOINCREMENT" in ddl, table
+    assert {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")} == tables | {"sqlite_sequence"}
     db.execute("BEGIN IMMEDIATE")
-    db.execute("UPDATE imo_identity SET last_id=last_id+1 WHERE singleton=1")
-    db.execute("INSERT INTO properties (id, name) VALUES (?, ?)", (1, "rollback"))
+    db.execute("INSERT INTO properties (name) VALUES (?)", ("rollback",))
     db.rollback()
-    assert db.execute("SELECT last_id FROM imo_identity").fetchone() == (0,)
+    assert db.execute("SELECT seq FROM sqlite_sequence WHERE name='properties'").fetchone() is None
     assert db.execute("SELECT count(*) FROM properties").fetchone() == (0,)
     try:
         db.execute("INSERT INTO buildings (id, property_id, name, street, postal_code, city) VALUES (1, 999, '', '', '', '')")

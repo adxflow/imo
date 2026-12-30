@@ -99,7 +99,7 @@ begin
    Fresh.Create (Fresh_Property);
    Fresh.Set_Name ("Session B");
    Fresh.Save;
-   Check (Fresh.Get_Id /= Building_Id, "temporary SQLite identity not reused across sessions");
+   Check (Fresh.Get_Id = Building_Id, "new temporary SQLite store starts a new sequence");
 
    -- A draft with No_Id must also be rejected after a session change.
    begin

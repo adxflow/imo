@@ -38,6 +38,16 @@ def run():
     assert db.execute("PRAGMA application_id").fetchone() == (0x494D4F31,)
     assert db.execute("PRAGMA foreign_keys").fetchone() == (1,)
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+    # Check the INSERT template actually used by the shared Ada storage body.
+    # Preparing with one parameter per mapped field catches an extra placeholder
+    # even when the Ada compiler is unavailable.
+    storage = (DATABASE / "imo-database-storage.adb").read_text()
+    parameter_formula = re.search(
+        r'Parameters : constant String := Ada\.Strings\.Fixed\."\*" '
+        r'\(Count(?: - (\d+))?, "\?, "\) & "\?";', storage)
+    assert parameter_formula, "Review the INSERT parameter test after changing the template"
+    parameter_offset = int(parameter_formula.group(1) or 0)
+    insert_parts = re.search(r'Insert_SQL : constant String :=\s*(.*?);', storage, re.S).group(1)
     tables = set()
     records = {record.attrib["name"].lower(): record
                for record in ET.parse(ROOT / "schema.xml").getroot().findall("record")}
@@ -59,6 +69,13 @@ def run():
         field_count += len(fields)
         assert sorted(map(int, re.findall(r'Read_\w+ \(DB, (\d+)\)', text))) == list(range(1, len(columns) + 2))
         assert sorted(map(int, re.findall(r'Bind \(DB, (\d+),', text))) == list(range(1, len(columns) + 1))
+        count = len(columns)
+        parameters = "?, " * (count - parameter_offset) + "?"
+        parts = {"Table_Name": table, "Columns": ", ".join(columns),
+                 "Parameters": parameters}
+        insert_sql = "".join(parts.get(part.strip(), part.strip()[1:-1])
+                             for part in insert_parts.split("&"))
+        db.execute("EXPLAIN " + insert_sql, (None,) * count).fetchall()
         tables.add(table)
     assert len(tables) == 15 and matched == set(records) and field_count == 91
     for table in tables:
@@ -77,7 +94,7 @@ def run():
     else:
         raise AssertionError("foreign key accepted")
     db.close()
-    print("PASS: initial SQLite schema, 15 typed mappings, all 91 XML field names, one-based columns, rollback and foreign keys")
+    print("PASS: initial SQLite schema, 15 typed mappings, all 91 XML field names, one-based columns, INSERT placeholders, rollback and foreign keys")
 
 
 if __name__ == "__main__":

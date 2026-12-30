@@ -1,3 +1,5 @@
+with IMO.Database.Building_Meter_Reading;
+with IMO.Database.Building_Meter;
 with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Core.Metering;
 with IMO.Core.Buildings;
@@ -20,7 +22,7 @@ package body IMO.Core.Building_Meters is
                raise Data_Error with "Meter assignment and type cannot be changed";
             end if;
          end;
-         for Reading of Driver.all.Get_Building_Meter_Reading_List loop
+         for Reading of IMO.Database.Building_Meter_Reading.Get_List loop
             if Reading.Building_Meter_Id = Item.Id and then
               not Metering.Contains_Date (Item.Installed_At, Item.Removed_At, Reading.Date)
             then
@@ -28,11 +30,11 @@ package body IMO.Core.Building_Meters is
             end if;
          end loop;
       end if;
-      Driver.all.Save_Building_Meter (Item);
+      IMO.Database.Building_Meter.Save (Item);
    end Save_Building_Meter;
 
    function Get_Building_Meter (Id : Id_Type) return Building_Meter_Record_Type is
-     (Driver.all.Get_Building_Meter (Id));
+     (IMO.Database.Building_Meter.Get (Id));
 
    procedure Require_Building_Meter (Id : Id_Type) is
    begin
@@ -47,16 +49,16 @@ package body IMO.Core.Building_Meters is
    procedure Delete_Building_Meter (Id : Id_Type) is
    begin
       Require_Building_Meter (Id);
-      for Child of Driver.all.Get_Building_Meter_Reading_List loop
+      for Child of IMO.Database.Building_Meter_Reading.Get_List loop
          if Child.Building_Meter_Id = Id then
             raise Data_Error with "Building_Meter still has dependent Building_Meter_Readings";
          end if;
       end loop;
-      Driver.all.Delete_Building_Meter (Id);
+      IMO.Database.Building_Meter.Delete (Id);
    end Delete_Building_Meter;
 
    function Get_Building_Meter_List return Building_Meter_Vectors.Vector is
-     (Driver.all.Get_Building_Meter_List);
+     (IMO.Database.Building_Meter.Get_List);
 
    function Get_Building_Meter_List_From_Building_Id
      (Building_Id : Id_Type) return Building_Meter_Vectors.Vector

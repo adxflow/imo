@@ -1,34 +1,24 @@
+with IMO.Database;
 with Ada.Strings;
 with Ada.Strings.Fixed;
 with Ada.Task_Identification; use Ada.Task_Identification;
 
 package body IMO.Core is
-   use type Backend.Backend_Access;
-
-   Storage : Backend.Backend_Access := null;
    Owner   : Task_Id := Null_Task_Id;
    Current : Session_Type := No_Session;
 
-   function Is_Initialized return Boolean is (Storage /= null);
-
-   function Driver return not null Backend.Backend_Access is
-   begin
-      if Storage = null or else Owner /= Current_Task then
-         raise State_Error with "IMO application is not initialized on this task";
-      end if;
-      return Storage;
-   end Driver;
+   function Is_Initialized return Boolean is (Database.Is_Initialized);
 
    function Session return Session_Type is
    begin
-      if Storage = null or else Owner /= Current_Task then
+      if not Database.Is_Initialized or else Owner /= Current_Task then
          raise State_Error with "IMO application is not initialized on this task";
       end if;
       return Current;
    end Session;
 
    function Is_Current (Id : Session_Type) return Boolean is
-     (Storage /= null and then Owner = Current_Task
+     (Database.Is_Initialized and then Owner = Current_Task
       and then Id /= No_Session and then Id = Current);
 
    procedure Require_Session (Id : Session_Type) is
@@ -38,23 +28,21 @@ package body IMO.Core is
       end if;
    end Require_Session;
 
-   procedure Initialize (Store : not null Backend.Backend_Access) is
+   procedure Initialize (Filename : String := ":memory:") is
       Next : constant Session_Type := Current + 1;
    begin
       if Is_Initialized then
          raise State_Error with "IMO is already initialized";
       end if;
-      Store.all.Reset;
+      Database.Initialize (Filename);
       Current := Next;
       Owner := Current_Task;
-      Storage := Store;
    end Initialize;
 
    procedure Shutdown is
    begin
       if Is_Initialized then
-         Driver.all.Shutdown;
-         Storage := null;
+         Database.Shutdown;
          Owner := Null_Task_Id;
       end if;
    end Shutdown;

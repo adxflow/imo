@@ -1,3 +1,4 @@
+with IMO.Database.Rent;
 with IMO.Core.Leases;
 
 package body IMO.Core.Rents is
@@ -31,11 +32,11 @@ package body IMO.Core.Rents is
             raise Data_Error with "Rent already exists for this month";
          end if;
       end loop;
-      Driver.all.Save_Rent (Item);
+      IMO.Database.Rent.Save (Item);
    end Save_Rent;
 
    function Get_Rent (Id : Id_Type) return Rent_Record_Type is
-     (Driver.all.Get_Rent (Id));
+     (IMO.Database.Rent.Get (Id));
 
    procedure Require_Rent (Id : Id_Type) is
    begin
@@ -50,11 +51,11 @@ package body IMO.Core.Rents is
    procedure Delete_Rent (Id : Id_Type) is
    begin
       Require_Rent (Id);
-      Driver.all.Delete_Rent (Id);
+      IMO.Database.Rent.Delete (Id);
    end Delete_Rent;
 
    function Get_Rent_List return Rent_Vectors.Vector is
-     (Driver.all.Get_Rent_List);
+     (IMO.Database.Rent.Get_List);
 
    function Get_Rent_List_From_Lease_Id (Lease_Id : Id_Type) return Rent_Vectors.Vector is
       Result : Rent_Vectors.Vector;

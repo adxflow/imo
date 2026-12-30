@@ -11,7 +11,7 @@ IMO is an independent property management application written in Ada. The projec
 | Public | Simple, strongly typed application API |
 | Model | Independent shared types, records and vectors |
 | Core | Business rules, relationships, validation and calculations |
-| Backend | Replaceable data storage through a typed contract |
+| Database | Typed table storage using NATDB |
 | Frontend | Optional desktop GUI, CLI or API |
 
 ```text
@@ -21,34 +21,18 @@ Frontend (optional)
         |
        Core
         |
-      Backend
-        ^
-   Memory / SQL (SQLite; MySQL planned)
-
-Public, Core, Backend
+    IMO.Database
         |
-      Model
+    NATDB.Backend
+        |
+    SQLite (initial integration)
 ```
 
-Model defines shared types in IMO.Model.Types and one record and vector package per entity. Core and Backend depend directly on Model; Public aliases its types and vector packages, sharing one canonical record per entity. Model needs no application initialization.
-
-IMO is the application, not its GUI or database. The default configuration uses Memory storage and standard Ada only. Persistent SQL storage and a NAT-based GUI are independent extensions.
-
-### Backend organization
-
-- `IMO.Backend` — typed abstract interface, with independent initialization and shutdown hooks.
-- `IMO.Backend.Memory` — fifteen typed vectors and one shared identity sequence.
-- `IMO.Backend.Memory_Storage` — private Ada generic implementing shared Find, Save, Get and Delete behavior using the existing Model vector packages. One instance per entity; no Model or Public API changes.
-
-- `IMO.Backend.SQL` — optional persistent backend implementing the same typed operations.
-- `IMO.Backend.SQL_Storage` — private generic for prepared-statement CRUD, identity allocation and write transactions; one typed mapping per entity in `IMO.Backend.SQL.*`.
-- `IMO.Backend.SQL_Drivers` — internal connection and statement interface. The SQLite implementation calls the native SQLite C API directly from Ada. MySQL remains a future driver.
-
-No SQL library is required for the default build.
+Model is independent of storage. Core and Database use the same typed Model records; Public aliases those types. IMO.Database replaces the previous IMO.Backend, Memory and SQL packages. Each table has one singular package, e.g. IMO.Database.Invoice, with Save, Get, Delete and Get_List. The private Storage generic shares SQL CRUD and Values preserves the existing exact storage format. NATDB is bundled under vendor/natdb. The source-only project `imo_natdb.gpr` selects SQLite and excludes standalone NATDB examples/tests (which share some unit names with NAT/IMO).
 
 ### Core organization
 
-- `IMO.Core` — application context, private backend access and shared validation.
+- `IMO.Core` — application context, typed Database access and shared validation.
 - `IMO.Core.Properties` — Property rules and storage operations.
 - `IMO.Core.Buildings` — Building rules and Property relationships.
 - `IMO.Core.Units` — Unit rules and Building relationships.
@@ -110,7 +94,7 @@ Unit.Save;
 IMO.Application.Shutdown;
 ```
 
-The application exposes an explicitly initialized default Memory context. Business objects are prepared with Create, loaded with Open, and stored explicitly with Save. Mandatory relationships are represented by typed Create parameters. Ada reference lifetime never implicitly saves or deletes a business entity. Editable objects extend the abstract `IMO.Object_Type`, which owns the session and implements the shared `Open`, `Save`, `Delete` and `Get_Id` contract. Each object owns its typed data record and key-guarded storage hooks; the lifecycle is derived from Session and Id, without a separate state field. The familiar typed Create and list APIs are unchanged. See [DESIGN_CONTRACT.md](DESIGN_CONTRACT.md).
+The application exposes an explicitly initialized default temporary SQLite context. Business objects are prepared with Create, loaded with Open, and stored explicitly with Save. Mandatory relationships are represented by typed Create parameters. Ada reference lifetime never implicitly saves or deletes a business entity. Editable objects extend the abstract `IMO.Object_Type`, which owns the session and implements the shared `Open`, `Save`, `Delete` and `Get_Id` contract. Each object owns its typed data record and key-guarded storage hooks; the lifecycle is derived from Session and Id, without a separate state field. The familiar typed Create and list APIs are unchanged. See [DESIGN_CONTRACT.md](DESIGN_CONTRACT.md).
 
 ### List API
 
@@ -139,7 +123,7 @@ begin
 end Main;
 ```
 
-Lists contain independent plain record snapshots using standard Ada vectors. Read their fields directly; Get_* and Set_* are methods of the separate editable objects only. Load replaces their contents; Clear and inherited vector operations never alter saved entities. Lists and extracted records remain readable after Application.Shutdown. Public record fields can be edited locally, but only the explicit Object API Save persists business changes. No custom iterator, cursor, revision or list-session mechanism is needed. Property_List.Load, Building_List.Load and Unit_List.Load return all corresponding entities. Building_List.Load (Property) and Unit_List.Load (Building) filter by a saved editable parent or a detached parent record. Core validates and filters the backend's complete lists. All entities require a nonblank name; Units require a positive area in square metres. Buildings and Units require saved parents. Parent deletion is rejected while saved children exist; parent reassignment is not supported.
+Lists contain independent plain record snapshots using standard Ada vectors. Read their fields directly; Get_* and Set_* are methods of the separate editable objects only. Load replaces their contents; Clear and inherited vector operations never alter saved entities. Lists and extracted records remain readable after Application.Shutdown. Public record fields can be edited locally, but only the explicit Object API Save persists business changes. No custom iterator, cursor, revision or list-session mechanism is needed. Property_List.Load, Building_List.Load and Unit_List.Load return all corresponding entities. Building_List.Load (Property) and Unit_List.Load (Building) filter by a saved editable parent or a detached parent record. Core validates and filters the Database's complete lists. All entities require a nonblank name; Units require a positive area in square metres. Buildings and Units require saved parents. Parent deletion is rejected while saved children exist; parent reassignment is not supported.
 
 ## Metering
 
@@ -278,45 +262,25 @@ Run `./bin/rental` after building for a small example. See
 
 ## Project status
 
-Minimal Memory-backed Property, Building and Unit hierarchy with one shared Model record per entity and native Ada vectors. IMO.Application, IMO.Properties, IMO.Buildings and IMO.Units provide explicit initialization, create/open/save/delete, typed getters/setters and iterable list snapshots with parent-based filtering. The English API deliberately replaces the initial German two-entity API. The five metering entities, incoming invoices and six rental/financial entities extend this hierarchy using the same API and Memory backend. An optional NAT desktop frontend provides CRUD pages for the fifteen entities; the deposit movement page is not exposed in navigation. Web and CLI entry points remain stubs. Optional SQLite persistence is implemented for all fifteen entities and can be selected independently of the desktop rendering backend; MySQL, an HTTP server, CLI commands, a public transaction API, consumption calculation and further business modules remain future work.
+The fifteen typed entities and NAT desktop frontend use the same public APIs as before. IMO.Database uses the SQLite backend from the vendored NATDB snapshot. MySQL, Oracle and NATDB Memory are future work (dialect/schema and composition). The prior native IMO Memory backend and old SQL driver layer have been removed.
 
 ### Build and run
 
-Requires GNAT and GPRbuild:
+Requires GNAT, GPRbuild and the SQLite development library (for example
+`libsqlite3-dev` on Debian-based distributions), even for the temporary default store.
 
 ```sh
-./build.sh
+./build.sh sqlite
 ./bin/property
-./bin/building
-./bin/unit
-./bin/meter
-./bin/invoice
-./bin/rental
-```
-
-Run all tests with assertions enabled and disabled:
-
-```sh
 ./tests/run.sh
 ```
 
-The test runner includes the model, three entity and five Public API suites: application context, object lifecycle, validation and failed writes, list snapshots and relationship integrity. The metering suite covers both separate meter and reading paths. The `test_invoices` suite covers CRUD, typed parent filtering, required fields and restricted deletion. The `test_memory_backend` baseline exercises the original eight generic storage instances through the Public API, including insertion, replacement of nonfirst vector elements, lookup after deletion, missing IDs, snapshots, and the shared monotonic ID sequence across application sessions. The Public API suites require no direct Model, Core or Backend access.
+The default Application.Initialize opens a temporary SQLite :memory: database.
+No server is needed; records are discarded at shutdown. The process-local
+temporary ID sequence is preserved across sessions. Public object and list
+lifecycle and the Model/Core rules are unchanged.
 
-The build script uses the default Memory backend and forwards additional arguments to GPRbuild. For example, to build with assertions disabled:
-
-```sh
-./build.sh -XIMO_ASSERTIONS=disabled
-```
-
-Baseline verification (2026-12-27): the developer reported warning-free builds and all eleven Memory tests plus the SQLite integration test and separate-process persistence check passing in both assertion modes (26 successful test executions) at commit `977e6a4`. The new desktop composition and GUI integration test still require a fresh native build and run.
-
-Target: Ada 2012, GNAT and GPRbuild, with no external library required for the default Memory configuration.
-
-### Optional SQLite backend
-
-On Linux, install the SQLite development library (for example
-`libsqlite3-dev` on Debian-based distributions) in addition to GNAT and GPRbuild.
-The separate GPR project keeps SQLite out of the default build:
+### Persistent SQLite
 
 ```sh
 ./build-sqlite.sh
@@ -324,44 +288,34 @@ The separate GPR project keeps SQLite out of the default build:
 ./bin/sqlite_example demo.imo
 ```
 
-Open an existing IMO database or create a new one:
-
 ```ada
-with IMO.Application;
-with IMO.Application.SQLite;
--- ... normal typed business packages ...
-
--- In the executable's initialization:
 IMO.Application.SQLite.Initialize ("demo.imo");
--- ... normal Create, Open, Save, Delete and list operations ...
+-- Normal typed business operations.
 IMO.Application.Shutdown;
 ```
 
-All successful saves and deletes are committed before returning. Shutdown
-closes the connection without erasing any data. The version-9 schema and migrations from versions 1–8 are
-embedded; an unrelated nonempty SQLite database or unsupported format is
-rejected rather than overwritten. The shared ID sequence is persisted and
-updated atomically with inserts. Area, reading and monetary values use scaled integers;
-calendar times retain their UTC date, time, fractional seconds and leap-second
-flag. Foreign keys supplement the same Core rules. The optional test runner
-uses temporary databases, exercises all fifteen mappings and rollback,
-migrates populated version-1 and version-2 files, and reopens a database in a separate
-process, in both assertion modes.
+The complete initial schema is embedded, with version 9 and the existing
+application ID, constraints, indexes and exact scaled integer/time encodings.
+Empty databases are initialized in a transaction. Existing version-9 files
+can be opened; older/unknown schemas and unrelated databases are rejected.
+There is no automatic migration. Historical migration SQL is retained only
+for reference. Back up existing files before using a new executable.
+Writes commit before returning, rollback on failure and use a persisted
+global ID sequence. One active context and owning Ada task are supported.
+No public multi-entity transaction API or concurrent writers are claimed.
 
-**Existing database:** back up the file with all applications closed before
-opening it with the updated executable. The migrations add the missing tables, indexes and invoice allocation flag without rewriting existing data or identities. See [migration/README.md](migration/README.md).
+The optional SQL-only schema check requires Python 3: `python3 tests/sqlite/test_initial_schema.py`.
 
-One owning Ada task and one active context per process remain supported.
-Concurrent application writers and public multi-entity transactions are not
-supported by this initial implementation. Future schema versions and MySQL
-require separate driver-specific work. The developer verified the native SQLite Ada build and both assertion modes at the baseline above. See the desktop frontend section for optional SQLite GUI configuration.
+The refactor requires fresh compiler and runtime verification. Historical
+test results from the removed backends do not establish NATDB integration
+conformance. Run the default, SQLite and GUI suites in both assertion modes.
 
 ### Optional NAT desktop frontend
 
 The desktop frontend in `src/frontend/gui` uses only the public NAT and IMO APIs.
 The pure `GUI` package is a namespace. `GUI.Main` exposes only `Run` and owns the window and navigation; child packages `Style`,
 `Overview`, `Properties`, `Buildings`, `Units` and the five metering pages, `Invoices`, `Tenants`, `Leases`, `Rents`, `Payments`, `Deposits` and `Billing` implement the common style
-and individual pages. `GUI_Main` (Memory) and `GUI_SQLite_Main` (SQLite) initialize and shut down IMO around the same `GUI.Main.Run (Storage_Status)` call. The shell receives only the status text and has no storage selection or lifecycle logic. Each page owns its own list snapshots and editor state.
+and individual pages. `GUI_Main` (temporary SQLite) and `GUI_SQLite_Main` (SQLite) initialize and shut down IMO around the same `GUI.Main.Run (Storage_Status)` call. The shell receives only the status text and has no storage selection or lifecycle logic. Each page owns its own list snapshots and editor state.
 `GUI.Utils` contains shared presentation types and general string conversions,
 and `GUI.Dialogs` confirmation dialogs bound to the shell's window. The
 reusable GUI controls are `GUI.Fields` (labelled text input and field errors),
@@ -377,10 +331,10 @@ records. Clicking a row loads its fields; + Neu resets the editor. Creating a ch
 child's parent cannot be reassigned. Failed saves keep the entered values,
 and deletion requires confirmation. All business validation remains in IMO.
 
-The default GUI uses Memory (no persistence between application restarts).
-SQLite is opt-in. The `IMO_STORAGE` GPR scenario (`memory` or `sqlite`) is
-independent of `NAT_BACKEND` (`gtk`, `wxwidgets`, `win32` or `mock`).
-The default GUI does not compile or link SQLite sources. The default
+The default GUI uses temporary SQLite (no persistence between restarts).
+The `IMO_STORAGE` GPR scenario (`memory` or `sqlite`) selects temporary or
+persistent SQLite, independently of `NAT_BACKEND` (`gtk`, `wxwidgets`,
+`win32` or `mock`). Both modes link SQLite through NATDB. The default
 application and tests do not depend on NAT.
 
 NAT is included as a full source snapshot under `vendor/nat` at upstream
@@ -415,13 +369,13 @@ For persistent SQLite storage, install the SQLite development library
 ```
 
 The SQLite executable requires an explicit database filename. It opens an
-existing IMO database or creates one using the versioned schema. It displays
+existing version-9 IMO database or creates one using the initial schema. It displays
 the selected filename in the footer and does not fall back to Memory on an
 open error. Changes are persisted when the existing Save/Delete operations
 succeed. Close and reopen with the same filename to continue editing.
 Do not start concurrent writers; back up the database while the application
 is closed. Local database and SQLite sidecar files are ignored by Git.
-The Memory and SQLite binaries and object directories remain separate.
+The temporary and persistent SQLite binaries and object directories remain separate.
 For GNAT Studio, open `src/frontend/gui/gui.gpr` and choose the
 `IMO_STORAGE` and `NAT_BACKEND` scenarios.
 
@@ -440,7 +394,7 @@ directory or make GNAT/GPRbuild available on PATH.
 MSYS2 is expected at `C:\msys64` (override with `MSYS2_ROOT`).
 Install compatible GNAT/GPRbuild and the MSYS2 UCRT64 packages
 `mingw-w64-ucrt-x86_64-wxwidgets3.2-msw` and
-`mingw-w64-ucrt-x86_64-binutils`. The build script supports
+`mingw-w64-ucrt-x86_64-binutils` and `mingw-w64-ucrt-x86_64-sqlite3`. The build script supports
 `WX_CONFIG` (default `/ucrt64/bin/wx-config`) and optional preconfigured
 `NAT_WX_CXXFLAGS` / `NAT_WX_LIBS`. It converts MSYS include/library
 paths to Windows paths and links a Windows GUI executable (`-mwindows`).
@@ -448,9 +402,7 @@ After linking, `deploy_windows.sh` recursively collects imported non-system
 runtime DLLs next to `bin/imo_gui.exe`, so the executable can be started without
 adding wxWidgets DLLs to PATH. No GTK installation is required for wxMSW.
 
-For the optional SQLite wxMSW build, install
-`mingw-w64-ucrt-x86_64-sqlite3` in the same MSYS2 UCRT64 environment,
-then run from PowerShell:
+For the persistent SQLite wxMSW build, run from PowerShell:
 
 ```powershell
 .\src\frontend\gui\build_windows.bat -XIMO_STORAGE=sqlite
@@ -468,7 +420,8 @@ The application and every entity page use the same public NAT API as GTK
 and wxWidgets. This build keeps a separate executable and console diagnostics. From the repository root in PowerShell:
 
 ```powershell
-.\src\frontend\gui\build_win32.bat
+.\src\frontend\gui\build_win32.bat -largs "-LC:\msys64\ucrt64\lib"
+$env:Path = "C:\msys64\ucrt64\bin;$env:Path"
 .\bin\imo_gui_win32.exe
 ```
 
@@ -484,7 +437,7 @@ $env:Path = "C:\msys64\ucrt64\bin;$env:Path"
 ```
 
 This optional Win32 SQLite build has not yet been verified or packaged for
-standalone distribution. The Memory and SQLite build targets remain separate.
+standalone distribution. The temporary and persistent SQLite build targets remain separate.
 
 The previous vendored IMO/Win32 build was confirmed running on Windows.
 The current upstream NAT snapshot adds native tabs, file/directory selection
@@ -521,7 +474,7 @@ It does not run the native desktop event loop.
 ./bin/test_gui_components
 ```
 
-Run the same page tests over Memory and SQLite, including reopen and
+Run the same page tests over temporary and persistent SQLite, including reopen and
 persistence checks, with assertions enabled and disabled:
 
 ```sh
@@ -543,7 +496,7 @@ Also create a Zählertyp, a building meter and a unit meter, and enter a reading
 ### Optional Web and CLI stubs
 
 `src/frontend/web` and `src/frontend/cli` contain independent entry points.
-They initialize the default Memory application, print a stub message and
+They initialize the default temporary SQLite application, print a stub message and
 shut down. They require no NAT or web framework.
 
 ```sh

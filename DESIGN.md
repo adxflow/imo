@@ -4,7 +4,7 @@
 
 ## 1. Design philosophy
 
-IMO is an independent, native Ada application for property management. Its public API is the application from the developer's perspective. The Model defines shared business data. The Core implements the business rules. The Backend is replaceable. The Frontend is optional.
+IMO is an independent, native Ada application for property management. Its public API is the application from the developer's perspective. The Model defines shared business data. The Core implements the business rules. Database stores typed records via NATDB. The Frontend is optional.
 
 Use Ada's language features rather than inventing framework mechanisms. Prefer strong typing, explicit ownership, composition, compile-time guarantees and meaningful contracts. Introduce abstractions only for concrete requirements.
 
@@ -17,7 +17,7 @@ The architecture follows the same principles as NAT (Native Ada Application Tool
 | Public | Simplicity | Typed application API and business objects |
 | Model | Independence | Shared value types, plain records and vector instances |
 | Core | Correctness | Business rules, identity, relationships, validation and transaction coordination |
-| Backend | Replaceability | Typed storage contract and concrete data storage implementations |
+| Database | Persistence | Typed table packages using NATDB |
 | Frontend | Usability | Optional interaction with users or external systems |
 
 ```text
@@ -27,21 +27,17 @@ The architecture follows the same principles as NAT (Native Ada Application Tool
                |
               Core
                |
-      IMO.Backend (contract)
-          ^           ^
-          |           |
-        Memory      SQL
-                      |
-                 SQLite / MySQL
-
-    Public, Core, Backend
+         IMO.Database
+               |
+         NATDB.Backend
+               |
+         Selected (SQLite)
+    Public, Core, Database
                |
              Model
 ```
 
-Arrows denote dependencies, not runtime call direction. Public bodies use Core services; Core uses the abstract backend contract. Memory implements that contract; optional persistent SQL storage implements the same contract. A private composition point may select or construct the default Memory implementation; business logic must depend only on the contract. Frontends use the Public API, not Core or raw storage operations. Public, Core and Backend use the common Model directly. Model packages depend only on standard Ada, the minimal IMO root package and other Model packages. Core and Backend never depend on public business packages; the root package defines the shared exception, identity and editable-object lifecycle contract; its body delegates session checks to Core.
-
-The complete application must be usable without NAT, a database server, SQLite, a web server or any other external runtime library. The default Memory backend is real, functional storage, not merely a test double. A concrete persistent backend and a frontend can be added independently. The application must not require either.
+Public bodies use Core services; Core uses typed Database child packages. Database uses the shared Model and NATDB, not Core or public business packages. Frontends use only Public. Model remains independent of storage and initialization. NATDB is the only database abstraction; the default application is independent of NAT and database servers but currently requires SQLite, including for temporary storage.
 
 ## 3. Source and package organization
 
@@ -66,17 +62,11 @@ imo/
 │   │   ├── imo-core-properties.ads / adb
 │   │   ├── imo-core-buildings.ads / adb
 │   │   └── imo-core-units.ads / adb
-│   ├── backend/
-│   │   ├── imo-backend.ads
-│   │   ├── imo-backend-memory.ads / adb
-│   │   ├── imo-backend-memory_storage.ads / adb
-│   │   └── sql/
-│   │       ├── imo-backend-sql.ads / adb
-│   │       ├── imo-backend-sql_storage.ads / adb
-│   │       ├── imo-backend-sql_values.ads / adb
-│   │       ├── imo-backend-sql_drivers.ads
-│   │       ├── imo-backend-sql-<entity>.ads / adb (fifteen mappings)
-│   │       └── sqlite/ (native driver, schema, composition)
+│   ├── database/
+│   │   ├── imo-database.ads / adb
+│   │   ├── imo-database-<entity>.ads / adb (fifteen tables)
+│   │   ├── imo-database-storage.ads / adb
+│   │   └── imo-database-values.ads / adb
 │   └── frontend/
 │       ├── gui/
 │       ├── web/
@@ -84,10 +74,12 @@ imo/
 │       ├── frontends.gpr
 │       └── build.sh
 ├── vendor/
-│   └── nat/
+│   ├── nat/
+│   └── natdb/
 ├── examples/
 ├── tests/
-├── migration/
+├── migration/ (historical SQL only)
+├── imo_natdb.gpr (source-only NATDB dependency)
 ├── imo.gpr
 ├── imo_sqlite.gpr
 ├── DESIGN.md
@@ -95,7 +87,7 @@ imo/
 └── README.md
 ```
 
-The Public API uses direct child packages of IMO, not an additional Domain or Public namespace. Model, Core and Backend are identifiable implementation areas. Frontends live under src/frontend alongside the other architecture areas, but are excluded from the default IMO build. Separate build projects or explicit source selection must prevent optional dependencies from entering the default build. Keep all backends independently testable. Do not create placeholder packages purely to match this tree.
+The Public API uses direct child packages of IMO, not an additional Domain or Public namespace. Model, Core and Database are identifiable implementation areas. Frontends live under src/frontend alongside the other architecture areas, but are excluded from the default IMO build. Separate build projects or explicit source selection must prevent optional dependencies from entering the default build. Keep NATDB independently testable. Do not create placeholder packages purely to match this tree.
 
 ### Model — Independence
 
@@ -389,45 +381,15 @@ Business operations affecting multiple entities must be atomic. Expose explicit 
 
 Prefer one application owner task initially. Concurrent mutation or multi-user access is not assumed safe until an explicit concurrency contract and tests exist.
 
-## 6. Backend — Replaceability
+## 6. Database — Persistence
 
-Define a small, strongly typed, application-owned storage contract in IMO.Backend. Use Ada limited interfaces, abstract operations and dispatching where a genuine substitution point is needed.
+The agreed NATDB integration replaces the old IMO.Backend contract, Memory, SQL and SQL_Drivers. The internal IMO.Database package owns the single selected connection. Each table has one singular child package, for example IMO.Database.Invoice, with Save, Get, Delete and Get_List using the existing Model record and vector. Core owns all business validation and filters detached list snapshots. No new public storage abstractions or generic CRUD API are exposed.
 
-- Memory is the default backend, using standard Ada vectors.
-- SQL is the optional persistent backend, initially using SQLite. MySQL remains planned.
-- Other storage systems may follow if justified.
-- A mock/fault-injection implementation may be used for testing.
+The private Storage generic shares transactional CRUD and identity allocation; the private Values package preserves scaled integer amounts, area and readings, UTC time text (including fractional precision and leap flag), and byte-exact UTF-8. Each mapping uses scoped NATDB statements with 1-based parameters and columns. The statements finalize before transaction completion. The native connection and prepared-statement contract belongs entirely to NATDB.
 
-A backend stores and retrieves the same typed Model record values and provides the storage-level atomicity required by the contract. Each entity has a single Save operation that inserts when Id equals No_Id and otherwise updates an existing record. Core performs validation before dispatching Save. The backend does not decide business policy. Prefer typed operations over arbitrary table names, field names, SQL strings or untyped payloads. Use the independent Model record and vector declarations directly in the contract; never depend on public editable handle internals, Core services or concrete backends. No circular package dependencies.
+NATDB_BACKEND is selected at compile time by imo_natdb.gpr, a source-only dependency project (no duplicate standalone test/example units). This revision implements SQLite only; MySQL, Oracle, native Memory and Mock need their own schema/composition work. SQLite :memory: serves the default disposable context, while IMO.Application.SQLite.Initialize (Filename) opens a persistent file. Temporary IDs are not reused across sessions in a process, and persistent IDs remain in the database sequence. Both modes use the same table packages. One owning task and one active context are supported.
 
-Use four uniform storage operations per entity: `Save_<Entity>`, `Get_<Entity>`, `Delete_<Entity>` and `Get_<Entity>_List`. Each list operation returns an unfiltered snapshot. Core validates relationship-based filters and selects matching records from the full snapshot, for example Get_Building_List_From_Property_Id and Get_Unit_List_From_Building_Id. No_Id is an unassigned identity, not a list-filter sentinel. Keep filtered storage queries out of the initial backend contract; only extend it if demonstrated performance requirements justify a design review.
-
-### Backend-private generic storage
-
-OOP (the limited Backend_Type interface) is the substitution boundary. Ada generics are an internal reuse mechanism rather than a new public framework. Memory_Type continues to own the fifteen strongly typed Model vectors and one shared Last_Id. The private IMO.Backend.Memory_Storage generic takes the existing record type and vector package, simple typed ID getter/setter subprograms and an entity name for diagnostics. Each entity instantiates it once in the Memory body. The generic implements Find, Save, Get and Delete; the typed Get_<Entity>_List wrappers return detached vector values directly. Model, Core, the abstract backend contract, Public and frontends remain unchanged.
-
-On insert, advance the shared identity sequence only after a successful append. On update, require the existing identity and replace its record without changing the sequence. A missing identity continues to raise Not_Found with the entity-specific message. Reset clears all vectors but retains Last_Id across Initialize/Shutdown sessions. Each instance operates only on the vector passed to it; it has no global storage, independent sequence or business validation. The all-entity Public API regression test exercises insert, update, lookup, deletion, detached snapshots and reset/identity behavior.
-
-### Persistent SQL backend
-
-```text
-IMO.Backend (typed contract)
-├── Memory
-│   └── Memory_Storage generic using Model vectors
-└── SQL
-    ├── SQL_Storage generic and typed entity mappings
-    └── SQL_Drivers (connection interface)
-        ├── SQLite driver
-        └── MySQL driver (planned)
-```
-
-Keep SQL prepared-statement handling, CRUD logic and Record-to-column mappings behind the backend interface. The private SQL_Storage generic is instantiated once per entity. Its parameters are the existing Model record and vector package, trusted table/column metadata, typed ID accessors and record binding/reading subprograms. SQL_Values centralizes the exact conversion of Model values. SQL_Drivers owns the driver contract: one prepared statement at a time, parameter binding, row reading, matched-row counts and standalone write transactions. Drivers own native handles, transaction primitives, dialect-specific schema and migration handling. SQLite uses its native C API directly from Ada.
-
-Only the application composition/configuration boundary and backend extensions know the concrete implementation. Ordinary clients use IMO.Application.Initialize for Memory or IMO.Application.SQLite.Initialize (Filename) in the optional SQLite project. Existing entity and list APIs are unchanged. Changing backend on a live application is not supported. Core calls the backend's internal Shutdown hook to end a session; Memory clears its vectors, while SQL closes its connection. SQL Reset at initialization releases pending statement resources, never persisted entities.
-
-The embedded SQLite version-9 schema marks the application and schema version and rejects unrelated nonempty databases and unsupported versions. It uses foreign keys and indexes for relationships, exact scaled integers for Area_Type, Reading_Type and Amount_Type, and canonical UTC text with a fractional-second and leap-second component for Time_Type. Text parameters preserve byte lengths. The common identity sequence is stored in one database row; allocation and insertion run in the same write transaction. Save and Delete commit before returning, roll back on failure, and report missing update/delete identities consistently with Memory. No new identity is assigned to the caller until commit succeeds. The existing Core rules remain authoritative; SQL constraints are additional protection. SQLite is not part of the default project or default Memory GUI build.
-
-The current implementation supports standalone atomic writes only. Versions 1–8 are upgraded transactionally by applying the missing additive migrations through version 9; the version advances after integrity checks, and existing records and the shared identity sequence remain unchanged. The SQL fragments and migration rules live in migration/. Concurrent application writers, explicit multi-entity transactions, multi-context operation and MySQL are future work. The shared SQL generic assumes positional parameters and matched rows on updates; a future driver must implement that contract and supply its own schema initialization. Run the optional SQLite integration suite in both assertion modes, including separate-process reopen, before claiming backend conformance.
+The complete initial SQLite schema uses the existing version-9 format, with foreign keys and indexes. An empty database is initialized transactionally. Existing version-9 files can be opened; unrelated databases and other schema versions are rejected without automatic conversion. There is deliberately no migration logic. Historical SQL files are retained for reference; they are not used in builds or the current test runner. Save and Delete are standalone atomic writes; a failed write cannot assign a new ID to the caller. Public multi-entity transactions and concurrent writers remain out of scope.
 
 ## 7. Frontend — Usability
 
@@ -453,7 +415,7 @@ IMO and WAWI should share conventions, not a dependency on each other.
 | IMO.Model.Types | WAWI.Model.Types |
 | IMO.Model.Buildings | WAWI.Model.Artikel |
 | IMO.Core | WAWI.Core |
-| IMO.Backend.Memory | WAWI.Backend.Memory |
+| IMO.Database | WAWI.Database |
 
 Both use the same logical source organization, explicitly initialized default application context, typed Object API (Create/Open/Save/Delete/Get_*/Set_*), List API (Load/Clear/Count/Is_Empty with native Ada element iteration), identity/lifetime conventions, storage contracts and optional frontends. For example, WAWI.Application.Initialize; Kunde.Create; Kunde.Save; Auftrag.Create (Kunde); follows the same conventions as IMO, without sharing the implementation. Each defines its own business rules and storage contract. Extract shared utility libraries only after real duplication has been demonstrated. Do not build a speculative ERP framework or introduce a dependency on WAWI.
 
@@ -461,7 +423,7 @@ Both use the same logical source organization, explicitly initialized default ap
 
 Target Ada 2012 and GNAT/GPRbuild. Prefer standard Ada and keep foreign interfaces isolated. Use contracts to clarify meaningful invariants, but enforce essential integrity checks even when assertions are disabled. Keep lifecycle and resource ownership explicit; use controlled types where they solve a real ownership problem.
 
-Develop executable examples using the Public API and shared backend conformance tests. Verify explicit initialization and shutdown, default Memory behavior, state transitions, identity and reference lifetimes, stale handles across application sessions, invalid relationships, save/delete semantics, empty and filtered lists, reload/clear behavior, detached record and list readability, native container iteration and local list edits, native element iteration, exact calculations, transactions, rollback and error paths. Run relevant tests with assertions enabled and disabled. A build alone is not evidence of correctness.
+Develop executable examples using the Public API and shared backend conformance tests. Verify explicit initialization and shutdown, default temporary SQLite behavior, state transitions, identity and reference lifetimes, stale handles across application sessions, invalid relationships, save/delete semantics, empty and filtered lists, reload/clear behavior, detached record and list readability, native container iteration and local list edits, native element iteration, exact calculations, transactions, rollback and error paths. Run relevant tests with assertions enabled and disabled. A build alone is not evidence of correctness.
 
 Develop in small vertical increments: application foundation and Memory; properties, buildings and units; tenants and leases; rent and payments; costs and invoices; meters and consumption; billing; persistent storage; optional frontends. Build the first useful business slice before generalizing the storage contract. Introduce each abstraction only when it has a concrete purpose.
 

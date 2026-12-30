@@ -1,3 +1,6 @@
+with IMO.Database.Unit;
+with IMO.Database.Unit_Meter;
+with IMO.Database.Lease;
 with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Core.Buildings;
 
@@ -13,11 +16,11 @@ package body IMO.Core.Units is
       if Item.Id /= No_Id and then Get_Unit (Item.Id).Building_Id /= Item.Building_Id then
          raise Data_Error with "Unit cannot be moved to another Building";
       end if;
-      Driver.all.Save_Unit (Item);
+      IMO.Database.Unit.Save (Item);
    end Save_Unit;
 
    function Get_Unit (Id : Id_Type) return Unit_Record_Type is
-     (Driver.all.Get_Unit (Id));
+     (IMO.Database.Unit.Get (Id));
 
    procedure Require_Unit (Id : Id_Type) is
    begin
@@ -32,21 +35,21 @@ package body IMO.Core.Units is
    procedure Delete_Unit (Id : Id_Type) is
    begin
       Require_Unit (Id);
-      for Meter of Driver.all.Get_Unit_Meter_List loop
+      for Meter of IMO.Database.Unit_Meter.Get_List loop
          if Meter.Unit_Id = Id then
             raise Data_Error with "Unit still contains meters";
          end if;
       end loop;
-      for Lease of Driver.all.Get_Lease_List loop
+      for Lease of IMO.Database.Lease.Get_List loop
          if Lease.Unit_Id = Id then
             raise Data_Error with "Unit still has leases";
          end if;
       end loop;
-      Driver.all.Delete_Unit (Id);
+      IMO.Database.Unit.Delete (Id);
    end Delete_Unit;
 
    function Get_Unit_List return Unit_Vectors.Vector is
-     (Driver.all.Get_Unit_List);
+     (IMO.Database.Unit.Get_List);
 
    function Get_Unit_List_From_Building_Id
      (Building_Id : Id_Type) return Unit_Vectors.Vector

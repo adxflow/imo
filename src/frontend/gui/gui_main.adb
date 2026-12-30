@@ -4,7 +4,7 @@ with GUI.Main;
 procedure GUI_Main is
 begin
    IMO.Application.Initialize;
-   GUI.Main.Run ("Memory-Testbetrieb");
+   GUI.Main.Run ("SQLite-Testbetrieb (Arbeitsspeicher)");
    IMO.Application.Shutdown;
 exception
    when others =>

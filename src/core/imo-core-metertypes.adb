@@ -1,3 +1,6 @@
+with IMO.Database.Building_Meter;
+with IMO.Database.Unit_Meter;
+with IMO.Database.Metertype;
 with IMO.Model.Types; use IMO.Model.Types;
 with Ada.Strings;
 with Ada.Strings.Fixed;
@@ -11,22 +14,22 @@ package body IMO.Core.Metertypes is
          raise Data_Error with "Measurement unit must not be empty";
       end if;
       if Item.Id /= No_Id and then Get_Metertype (Item.Id).Unit /= Item.Unit then
-         for Meter of Driver.all.Get_Building_Meter_List loop
+         for Meter of IMO.Database.Building_Meter.Get_List loop
             if Meter.Metertype_Id = Item.Id then
                raise Data_Error with "Measurement unit of a used Metertype cannot be changed";
             end if;
          end loop;
-         for Meter of Driver.all.Get_Unit_Meter_List loop
+         for Meter of IMO.Database.Unit_Meter.Get_List loop
             if Meter.Metertype_Id = Item.Id then
                raise Data_Error with "Measurement unit of a used Metertype cannot be changed";
             end if;
          end loop;
       end if;
-      Driver.all.Save_Metertype (Item);
+      IMO.Database.Metertype.Save (Item);
    end Save_Metertype;
 
    function Get_Metertype (Id : Id_Type) return Metertype_Record_Type is
-     (Driver.all.Get_Metertype (Id));
+     (IMO.Database.Metertype.Get (Id));
 
    procedure Require_Metertype (Id : Id_Type) is
    begin
@@ -41,19 +44,19 @@ package body IMO.Core.Metertypes is
    procedure Delete_Metertype (Id : Id_Type) is
    begin
       Require_Metertype (Id);
-      for Child of Driver.all.Get_Building_Meter_List loop
+      for Child of IMO.Database.Building_Meter.Get_List loop
          if Child.Metertype_Id = Id then
             raise Data_Error with "Metertype still has dependent Building_Meters";
          end if;
       end loop;
-      for Child of Driver.all.Get_Unit_Meter_List loop
+      for Child of IMO.Database.Unit_Meter.Get_List loop
          if Child.Metertype_Id = Id then
             raise Data_Error with "Metertype still has dependent Unit_Meters";
          end if;
       end loop;
-      Driver.all.Delete_Metertype (Id);
+      IMO.Database.Metertype.Delete (Id);
    end Delete_Metertype;
 
    function Get_Metertype_List return Metertype_Vectors.Vector is
-     (Driver.all.Get_Metertype_List);
+     (IMO.Database.Metertype.Get_List);
 end IMO.Core.Metertypes;

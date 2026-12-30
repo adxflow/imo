@@ -99,7 +99,7 @@ begin
    Fresh.Create (Fresh_Property);
    Fresh.Set_Name ("Session B");
    Fresh.Save;
-   Check (Fresh.Get_Id /= Building_Id, "Memory identity not reused across sessions");
+   Check (Fresh.Get_Id /= Building_Id, "temporary SQLite identity not reused across sessions");
 
    -- A draft with No_Id must also be rejected after a session change.
    begin
@@ -158,7 +158,7 @@ begin
 
    Buildings.Load;
    Units.Load;
-   Check (Buildings.Count = 1 and Units.Is_Empty, "fresh Memory session");
+   Check (Buildings.Count = 1 and Units.Is_Empty, "fresh temporary SQLite session");
    Check (To_String (Buildings.First_Element.Name) = "Session B", "fresh entity intact");
    IMO.Application.Shutdown;
    Put_Line ("PASS: test_application");

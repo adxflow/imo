@@ -19,7 +19,6 @@ with IMO.Unit_Meters; use IMO.Unit_Meters;
 with IMO.Unit_Meter_Readings; use IMO.Unit_Meter_Readings;
 
 with IMO.Invoices;
-with IMO.Tenants;
 
 procedure Test_SQLite is
    package C renames Interfaces.C;
@@ -83,23 +82,7 @@ procedure Test_SQLite is
       Check (Exec_Code = 0 and Close_Code = 0, "Test native SQL failed");
    end Raw_Execute;
 
-   function Read_File (Filename : String) return String is
-      File : File_Type;
-      Content : Unbounded_String;
-   begin
-      Open (File, In_File, Filename);
-      while not End_Of_File (File) loop
-         Append (Content, Get_Line (File) & ASCII.LF);
-      end loop;
-      Close (File);
-      return To_String (Content);
-   exception
-      when others =>
-         if Is_Open (File) then Close (File); end if;
-         raise;
-   end Read_File;
-
-   procedure Check_Lists (Expected : Natural; Include_Invoices : Boolean := True) is
+   procedure Check_Lists (Expected : Natural) is
       Buildings : Building_List_Type;
       Units : Unit_List_Type;
       Types : Metertype_List_Type;
@@ -120,7 +103,7 @@ procedure Test_SQLite is
       Invoices.Load;
       Check (Properties.Count = Expected and Buildings.Count = Expected and Units.Count = Expected
              and Types.Count = Expected and BMs.Count = Expected and BRs.Count = Expected
-             and UMs.Count = Expected and URs.Count = Expected and Invoices.Count = (if Include_Invoices then Expected else 0),
+             and UMs.Count = Expected and URs.Count = Expected and Invoices.Count = Expected,
              "Unexpected SQL list count");
    end Check_Lists;
 
@@ -129,102 +112,7 @@ begin
    declare
       Path : constant String := Ada.Command_Line.Argument (1);
    begin
-      if Ada.Command_Line.Argument_Count = 2 and then
-        Ada.Command_Line.Argument (2) in "migrate_v2" | "migrate_v8"
-      then
-         Check (not Ada.Directories.Exists (Path), "Migration fixture must be new");
-         Raw_Execute (Path, Read_File ("migration/sqlite/001_initial.sql"));
-         Raw_Execute (Path, Read_File ("tests/sqlite/fixtures/v1_data.sql"));
-         Raw_Execute (Path, Read_File ("migration/sqlite/002_add_invoices.sql"));
-         Raw_Execute (Path, "INSERT INTO invoices VALUES (43,2,'Legacy invoice'," &
-                      "'2026-01-01 00:00:00|0.0|0','1901-01-01 00:00:00|0.0|0'," &
-                      "'Legacy supplier',12345,'Legacy info');" &
-                      "UPDATE imo_identity SET last_id=43; PRAGMA user_version=2");
-         if Ada.Command_Line.Argument (2) = "migrate_v8" then
-            Raw_Execute (Path, Read_File ("migration/sqlite/003_add_tenants.sql"));
-            Raw_Execute (Path, Read_File ("migration/sqlite/004_add_leases.sql"));
-            Raw_Execute (Path, Read_File ("migration/sqlite/005_add_rents.sql"));
-            Raw_Execute (Path, Read_File ("migration/sqlite/006_add_payments.sql"));
-            Raw_Execute (Path, Read_File ("migration/sqlite/007_add_deposits.sql"));
-            Raw_Execute (Path, Read_File ("migration/sqlite/008_add_billing.sql"));
-            Raw_Execute (Path, "PRAGMA user_version=8");
-         end if;
-         IMO.Application.SQLite.Initialize (Path);
-         Check_Lists (1);
-         Invoice.Open (43);
-         Check (Invoice.Get_Number = "Legacy invoice" and Invoice.Get_Amount = 123.45
-                and Invoice.Get_Supplier = "Legacy supplier" and Invoice.Get_Info = "Legacy info"
-                and not Invoice.Get_Allocatable,
-                "Migration lost invoice or default flag");
-         declare
-            Tenant : IMO.Tenants.Tenant_Type;
-            Tenants : IMO.Tenants.Tenant_List_Type;
-         begin
-            Tenants.Load;
-            Check (Tenants.Is_Empty, "New tenant table is not empty");
-            Tenant.Create;
-            Tenant.Set_Last_Name ("First tenant");
-            Tenant.Save;
-            Check (Tenant.Get_Id = 44, "Migration reset identity sequence");
-         end;
-         Invoice.Set_Allocatable (True);
-         Invoice.Save;
-         IMO.Application.Shutdown;
-         IMO.Application.SQLite.Initialize (Path);
-         Invoice_2.Open (43);
-         Check (Invoice_2.Get_Allocatable and Invoice_2.Get_Amount = 123.45,
-                "Migrated invoice flag did not persist after reopen");
-         IMO.Application.Shutdown;
-         Put_Line ("PASS: test_sqlite " & Ada.Command_Line.Argument (2));
-         return;
-      elsif Ada.Command_Line.Argument_Count = 2 and then
-        Ada.Command_Line.Argument (2) = "migrate"
-      then
-         Check (not Ada.Directories.Exists (Path), "Migration fixture must be new");
-         Raw_Execute (Path, Read_File ("migration/sqlite/001_initial.sql"));
-         Raw_Execute (Path, Read_File ("tests/sqlite/fixtures/v1_data.sql"));
-         IMO.Application.SQLite.Initialize (Path);
-         Check_Lists (1, Include_Invoices => False);
-         P.Open (1); B.Open (2); U.Open (3); M.Open (4);
-         BM.Open (5); BR.Open (6); UM.Open (7); UR.Open (8);
-         Check (P.Get_Name = "Legacy property" and B.Get_Name = "Legacy building"
-                and B.Get_Postal_Code = "01234" and U.Get_Area = 85.50
-                and U.Get_Floor = -1 and M.Get_Unit = "m3"
-                and BM.Get_Number = "B-1" and BR.Get_Value = 12.3456
-                and UM.Get_Number = "U-1" and UR.Get_Value = 4.5678,
-                "Migration modified legacy data");
-         Invoice.Create (B);
-         Invoice.Set_Number ("Migrated"); Invoice.Set_Supplier ("Supplier");
-         Invoice.Set_Date (Installed); Invoice.Set_Amount (0.01); Invoice.Save;
-         Check (Invoice.Get_Id = 43, "Migration reset identity sequence");
-         IMO.Application.Shutdown;
-         IMO.Application.SQLite.Initialize (Path);
-         Check_Lists (1);
-         Invoice_2.Open (43);
-         Check (Invoice_2.Get_Amount = 0.01 and Invoice_2.Get_Due_Date = No_Time
-                and not Invoice_2.Get_Allocatable,
-                "Migrated database did not persist invoice");
-         IMO.Application.Shutdown;
-         -- Try a migration with a broken legacy foreign key. Its DDL and
-         -- version must roll back so a repaired version-1 file can migrate.
-         Check (not Ada.Directories.Exists (Path & ".broken"), "Broken fixture must be new");
-         Raw_Execute (Path & ".broken", Read_File ("migration/sqlite/001_initial.sql"));
-         Raw_Execute (Path & ".broken", Read_File ("tests/sqlite/fixtures/v1_data.sql"));
-         Raw_Execute (Path & ".broken", "PRAGMA foreign_keys = OFF; UPDATE units SET building_id=999");
-         begin
-            IMO.Application.SQLite.Initialize (Path & ".broken");
-            raise Program_Error with "Broken legacy database migrated";
-         exception
-            when IMO.Data_Error => null;
-         end;
-         Check (not IMO.Application.Is_Initialized, "Failed migration left context active");
-         Raw_Execute (Path & ".broken", "UPDATE units SET building_id=2");
-         IMO.Application.SQLite.Initialize (Path & ".broken");
-         Check_Lists (1, Include_Invoices => False);
-         IMO.Application.Shutdown;
-         Put_Line ("PASS: test_sqlite version 1 migration");
-         return;
-      elsif Ada.Command_Line.Argument_Count = 2 then
+      if Ada.Command_Line.Argument_Count = 2 then
          Check (Ada.Command_Line.Argument (2) = "verify", "Unknown test mode");
          IMO.Application.SQLite.Initialize (Path);
          Properties.Load;
@@ -247,7 +135,16 @@ begin
          when IMO.Data_Error => null;
       end;
       Check (not IMO.Application.Is_Initialized, "Failed initialize left context active");
-      Raw_Execute (Path & ".foreign", "DROP TABLE unrelated");
+      Raw_Execute (Path & ".foreign", "DROP TABLE unrelated; PRAGMA application_id=1229803313; PRAGMA user_version=8");
+      for Attempt in 1 .. 2 loop
+         begin
+            IMO.Application.SQLite.Initialize (Path & ".foreign");
+            raise Program_Error with "Older schema was accepted or modified";
+         exception
+            when IMO.Data_Error => null;
+         end;
+         Check (not IMO.Application.Is_Initialized, "Failed schema check left context active");
+      end loop;
 
       IMO.Application.SQLite.Initialize (Path);
       Check_Lists (0);
@@ -381,7 +278,7 @@ begin
       IMO.Application.Shutdown;
       Raw_Execute (Path, "DROP TRIGGER test_rejected_insert");
 
-      -- Memory remains an independent optional store and uses the same API.
+      -- The temporary SQLite store is independent of persistent files.
       IMO.Application.Initialize;
       Check_Lists (0);
       IMO.Application.Shutdown;

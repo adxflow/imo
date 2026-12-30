@@ -1,3 +1,4 @@
+with IMO.Database.Payment;
 with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Core.Leases;
 
@@ -13,11 +14,11 @@ package body IMO.Core.Payments is
       if Item.Amount <= 0.0 then
          raise Data_Error with "Payment amount must be positive";
       end if;
-      Driver.all.Save_Payment (Item);
+      IMO.Database.Payment.Save (Item);
    end Save_Payment;
 
    function Get_Payment (Id : Id_Type) return Payment_Record_Type is
-     (Driver.all.Get_Payment (Id));
+     (IMO.Database.Payment.Get (Id));
 
    procedure Require_Payment (Id : Id_Type) is
    begin
@@ -32,11 +33,11 @@ package body IMO.Core.Payments is
    procedure Delete_Payment (Id : Id_Type) is
    begin
       Require_Payment (Id);
-      Driver.all.Delete_Payment (Id);
+      IMO.Database.Payment.Delete (Id);
    end Delete_Payment;
 
    function Get_Payment_List return Payment_Vectors.Vector is
-     (Driver.all.Get_Payment_List);
+     (IMO.Database.Payment.Get_List);
 
    function Get_Payment_List_From_Lease_Id (Lease_Id : Id_Type) return Payment_Vectors.Vector is
       Result : Payment_Vectors.Vector;

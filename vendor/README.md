@@ -106,5 +106,6 @@ These changes have not been built or executed.
 The complete tracked upstream tree is bundled as ordinary files, including
 source, project file, examples, tests, documentation and build scripts.
 The snapshot includes SQLite, MySQL/MariaDB, Oracle, Memory and Mock backends.
-IMO does not yet import the NATDB project or use its API. The existing storage
-implementation and build configuration are unchanged.
+IMO.Database imports the bundled NATDB sources via the source-only imo_natdb.gpr project and uses the SQLite backend.
+The NATDB snapshot remains unchanged; standalone NATDB examples/tests are excluded from IMO builds to avoid duplicate unit names. SQLite is needed for both temporary
+and persistent IMO storage; other NATDB backend compositions are deferred.

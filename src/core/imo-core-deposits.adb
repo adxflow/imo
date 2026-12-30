@@ -1,3 +1,4 @@
+with IMO.Database.Deposit;
 with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Core.Leases;
 
@@ -28,11 +29,11 @@ package body IMO.Core.Deposits is
       if Remaining (Item.Lease_Id, Item.Id) + Item.Amount < 0.0 then
          raise Data_Error with "Deposit refund exceeds recorded deposits";
       end if;
-      Driver.all.Save_Deposit (Item);
+      IMO.Database.Deposit.Save (Item);
    end Save_Deposit;
 
    function Get_Deposit (Id : Id_Type) return Deposit_Record_Type is
-     (Driver.all.Get_Deposit (Id));
+     (IMO.Database.Deposit.Get (Id));
 
    procedure Require_Deposit (Id : Id_Type) is
    begin
@@ -50,11 +51,11 @@ package body IMO.Core.Deposits is
       if Remaining (Get_Deposit (Id).Lease_Id, Id) < 0.0 then
          raise Data_Error with "Deletion would leave a negative deposit balance";
       end if;
-      Driver.all.Delete_Deposit (Id);
+      IMO.Database.Deposit.Delete (Id);
    end Delete_Deposit;
 
    function Get_Deposit_List return Deposit_Vectors.Vector is
-     (Driver.all.Get_Deposit_List);
+     (IMO.Database.Deposit.Get_List);
 
    function Get_Deposit_List_From_Lease_Id (Lease_Id : Id_Type) return Deposit_Vectors.Vector is
       Result : Deposit_Vectors.Vector;

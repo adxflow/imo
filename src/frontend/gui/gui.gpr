@@ -1,4 +1,5 @@
 with "../../../vendor/nat/nat.gpr";
+with "../../../imo_natdb.gpr";
 
 project GUI extends "../../../imo.gpr" is
    type Backend_Mode is ("mock", "gtk", "wxwidgets", "win32");
@@ -14,7 +15,7 @@ project GUI extends "../../../imo.gpr" is
          for Main use ("gui_main.adb");
       when "sqlite" =>
          for Source_Dirs use
-           (".", "icons", "sqlite", "../../backend/sql", "../../backend/sql/sqlite");
+           (".", "icons", "sqlite");
          for Object_Dir use "../../../obj/frontend-gui-" & Backend & "-sqlite";
          for Main use ("gui_sqlite_main.adb");
    end case;
@@ -40,11 +41,7 @@ project GUI extends "../../../imo.gpr" is
    end Builder;
 
    package Linker is
-      case Storage is
-         when "memory" =>
-            for Default_Switches ("Ada") use NAT.Linker'Default_Switches ("Ada");
-         when "sqlite" =>
-            for Default_Switches ("Ada") use NAT.Linker'Default_Switches ("Ada") & ("-lsqlite3");
-      end case;
+      for Default_Switches ("Ada") use NAT.Linker'Default_Switches ("Ada")
+        & IMO_NATDB.Linker'Default_Switches ("Ada");
    end Linker;
 end GUI;

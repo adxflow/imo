@@ -1,4 +1,11 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-gprbuild -f -p -P imo.gpr "$@"
+case "${1:-}" in
+    sqlite) shift ;;
+    mysql|oracle|memory|mock)
+        echo "This IMO revision supports only the SQLite NATDB backend." >&2
+        exit 1 ;;
+esac
+# Only SQLite has an IMO schema and composition at this stage.
+gprbuild -f -p -P imo.gpr "$@" -XNATDB_BACKEND=sqlite

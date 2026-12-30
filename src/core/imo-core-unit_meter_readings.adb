@@ -1,3 +1,4 @@
+with IMO.Database.Unit_Meter_Reading;
 with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Core.Metering;
 with IMO.Core.Unit_Meters;
@@ -26,19 +27,19 @@ package body IMO.Core.Unit_Meter_Readings is
             raise Data_Error with "A reading already exists for this meter and date";
          end if;
       end loop;
-      Driver.all.Save_Unit_Meter_Reading (Item);
+      IMO.Database.Unit_Meter_Reading.Save (Item);
    end Save_Unit_Meter_Reading;
 
    function Get_Unit_Meter_Reading (Id : Id_Type) return Unit_Meter_Reading_Record_Type is
-     (Driver.all.Get_Unit_Meter_Reading (Id));
+     (IMO.Database.Unit_Meter_Reading.Get (Id));
 
    procedure Delete_Unit_Meter_Reading (Id : Id_Type) is
    begin
-      Driver.all.Delete_Unit_Meter_Reading (Id);
+      IMO.Database.Unit_Meter_Reading.Delete (Id);
    end Delete_Unit_Meter_Reading;
 
    function Get_Unit_Meter_Reading_List return Unit_Meter_Reading_Vectors.Vector is
-     (Driver.all.Get_Unit_Meter_Reading_List);
+     (IMO.Database.Unit_Meter_Reading.Get_List);
 
    function Get_Unit_Meter_Reading_List_From_Unit_Meter_Id
      (Unit_Meter_Id : Id_Type) return Unit_Meter_Reading_Vectors.Vector

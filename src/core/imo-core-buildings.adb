@@ -1,3 +1,7 @@
+with IMO.Database.Building;
+with IMO.Database.Unit;
+with IMO.Database.Building_Meter;
+with IMO.Database.Invoice;
 with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Core.Properties;
 with IMO.Model.Units; use IMO.Model.Units;
@@ -11,11 +15,11 @@ package body IMO.Core.Buildings is
       if Item.Id /= No_Id and then Get_Building (Item.Id).Property_Id /= Item.Property_Id then
          raise Data_Error with "Building cannot be moved to another Property";
       end if;
-      Driver.all.Save_Building (Item);
+      IMO.Database.Building.Save (Item);
    end Save_Building;
 
    function Get_Building (Id : Id_Type) return Building_Record_Type is
-     (Driver.all.Get_Building (Id));
+     (IMO.Database.Building.Get (Id));
 
    procedure Require_Building (Id : Id_Type) is
    begin
@@ -31,7 +35,7 @@ package body IMO.Core.Buildings is
    begin
       Require_Building (Id);
       declare
-         Children : constant Unit_Vectors.Vector := Driver.all.Get_Unit_List;
+         Children : constant Unit_Vectors.Vector := IMO.Database.Unit.Get_List;
       begin
          for Unit of Children loop
             if Unit.Building_Id = Id then
@@ -39,20 +43,20 @@ package body IMO.Core.Buildings is
             end if;
          end loop;
       end;
-      for Meter of Driver.all.Get_Building_Meter_List loop
+      for Meter of IMO.Database.Building_Meter.Get_List loop
          if Meter.Building_Id = Id then
             raise Data_Error with "Building still contains meters";
          end if;
       end loop;
-      for Invoice of Driver.all.Get_Invoice_List loop
+      for Invoice of IMO.Database.Invoice.Get_List loop
          if Invoice.Building_Id = Id then
             raise Data_Error with "Building still contains invoices";
          end if;
       end loop;
-      Driver.all.Delete_Building (Id);
+      IMO.Database.Building.Delete (Id);
    end Delete_Building;
 
-   function Get_Building_List return Building_Vectors.Vector is (Driver.all.Get_Building_List);
+   function Get_Building_List return Building_Vectors.Vector is (IMO.Database.Building.Get_List);
 
    function Get_Building_List_From_Property_Id
      (Property_Id : Id_Type) return Building_Vectors.Vector

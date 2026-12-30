@@ -1,0 +1,29 @@
+-- Source-only dependency project: do not import standalone NATDB examples
+-- and tests that have the same unit names as NAT and IMO examples/tests.
+project IMO_NATDB is
+   type Backend_Mode is ("sqlite");
+   Backend : Backend_Mode := external ("NATDB_BACKEND", "sqlite");
+   type Assertion_Mode is ("enabled", "disabled");
+   Assertions : Assertion_Mode := external ("NATDB_ASSERTIONS", "enabled");
+
+   for Languages use ("Ada");
+   case Backend is
+      when "sqlite" =>
+         for Source_Dirs use ("vendor/natdb/src/public", "vendor/natdb/src/backend",
+                              "vendor/natdb/src/backend/sqlite");
+   end case;
+   for Object_Dir use "obj/natdb/" & Backend & "-" & Assertions;
+
+   package Compiler is
+      case Assertions is
+         when "enabled" =>
+            for Default_Switches ("Ada") use ("-gnat2012", "-gnata", "-g", "-gnatwa");
+         when "disabled" =>
+            for Default_Switches ("Ada") use ("-gnat2012", "-g", "-gnatwa");
+      end case;
+   end Compiler;
+
+   package Linker is
+      for Default_Switches ("Ada") use ("-lsqlite3");
+   end Linker;
+end IMO_NATDB;

@@ -1,3 +1,4 @@
+with IMO.Database.Billing;
 with IMO.Core.Leases;
 
 package body IMO.Core.Billing is
@@ -29,11 +30,11 @@ package body IMO.Core.Billing is
             raise Data_Error with "Billing periods overlap";
          end if;
       end loop;
-      Driver.all.Save_Billing (Item);
+      IMO.Database.Billing.Save (Item);
    end Save_Billing;
 
    function Get_Billing (Id : Id_Type) return Billing_Record_Type is
-     (Driver.all.Get_Billing (Id));
+     (IMO.Database.Billing.Get (Id));
 
    procedure Require_Billing (Id : Id_Type) is
    begin
@@ -48,11 +49,11 @@ package body IMO.Core.Billing is
    procedure Delete_Billing (Id : Id_Type) is
    begin
       Require_Billing (Id);
-      Driver.all.Delete_Billing (Id);
+      IMO.Database.Billing.Delete (Id);
    end Delete_Billing;
 
    function Get_Billing_List return Billing_Vectors.Vector is
-     (Driver.all.Get_Billing_List);
+     (IMO.Database.Billing.Get_List);
 
    function Get_Billing_List_From_Lease_Id (Lease_Id : Id_Type) return Billing_Vectors.Vector is
       Result : Billing_Vectors.Vector;

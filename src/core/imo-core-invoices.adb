@@ -1,3 +1,4 @@
+with IMO.Database.Invoice;
 with Ada.Strings;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
@@ -27,11 +28,11 @@ package body IMO.Core.Invoices is
       if Item.Id /= No_Id and then Get_Invoice (Item.Id).Building_Id /= Item.Building_Id then
          raise Data_Error with "Invoice cannot be moved to another Building";
       end if;
-      Driver.all.Save_Invoice (Item);
+      IMO.Database.Invoice.Save (Item);
    end Save_Invoice;
 
    function Get_Invoice (Id : Id_Type) return Invoice_Record_Type is
-     (Driver.all.Get_Invoice (Id));
+     (IMO.Database.Invoice.Get (Id));
 
    procedure Require_Invoice (Id : Id_Type) is
    begin
@@ -46,11 +47,11 @@ package body IMO.Core.Invoices is
    procedure Delete_Invoice (Id : Id_Type) is
    begin
       Require_Invoice (Id);
-      Driver.all.Delete_Invoice (Id);
+      IMO.Database.Invoice.Delete (Id);
    end Delete_Invoice;
 
    function Get_Invoice_List return Invoice_Vectors.Vector is
-     (Driver.all.Get_Invoice_List);
+     (IMO.Database.Invoice.Get_List);
 
    function Get_Invoice_List_From_Building_Id
      (Building_Id : Id_Type) return Invoice_Vectors.Vector

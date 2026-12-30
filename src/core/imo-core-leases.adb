@@ -1,3 +1,8 @@
+with IMO.Database.Rent;
+with IMO.Database.Billing;
+with IMO.Database.Lease;
+with IMO.Database.Payment;
+with IMO.Database.Deposit;
 with Ada.Calendar;
 with Ada.Calendar.Formatting;
 with IMO.Core.Units;
@@ -68,12 +73,12 @@ package body IMO.Core.Leases is
          end if;
       end loop;
       if Item.Id /= No_Id then
-         for Rent of Driver.all.Get_Rent_List loop
+         for Rent of IMO.Database.Rent.Get_List loop
             if Rent.Lease_Id = Item.Id and then not Covers_Month (Item, Rent.Month) then
                raise Data_Error with "Lease dates exclude an existing rent";
             end if;
          end loop;
-         for Bill of Driver.all.Get_Billing_List loop
+         for Bill of IMO.Database.Billing.Get_List loop
             if Bill.Lease_Id = Item.Id and then
               not Covers_Period (Item, Bill.Start_Date, Bill.End_Date)
             then
@@ -81,11 +86,11 @@ package body IMO.Core.Leases is
             end if;
          end loop;
       end if;
-      Driver.all.Save_Lease (Item);
+      IMO.Database.Lease.Save (Item);
    end Save_Lease;
 
    function Get_Lease (Id : Id_Type) return Lease_Record_Type is
-     (Driver.all.Get_Lease (Id));
+     (IMO.Database.Lease.Get (Id));
 
    procedure Require_Lease (Id : Id_Type) is
    begin
@@ -100,31 +105,31 @@ package body IMO.Core.Leases is
    procedure Delete_Lease (Id : Id_Type) is
    begin
       Require_Lease (Id);
-      for Value of Driver.all.Get_Rent_List loop
+      for Value of IMO.Database.Rent.Get_List loop
          if Value.Lease_Id = Id then
             raise Data_Error with "Lease still contains rents";
          end if;
       end loop;
-      for Value of Driver.all.Get_Payment_List loop
+      for Value of IMO.Database.Payment.Get_List loop
          if Value.Lease_Id = Id then
             raise Data_Error with "Lease still contains payments";
          end if;
       end loop;
-      for Value of Driver.all.Get_Deposit_List loop
+      for Value of IMO.Database.Deposit.Get_List loop
          if Value.Lease_Id = Id then
             raise Data_Error with "Lease still contains deposit movements";
          end if;
       end loop;
-      for Value of Driver.all.Get_Billing_List loop
+      for Value of IMO.Database.Billing.Get_List loop
          if Value.Lease_Id = Id then
             raise Data_Error with "Lease still contains billing records";
          end if;
       end loop;
-      Driver.all.Delete_Lease (Id);
+      IMO.Database.Lease.Delete (Id);
    end Delete_Lease;
 
    function Get_Lease_List return Lease_Vectors.Vector is
-     (Driver.all.Get_Lease_List);
+     (IMO.Database.Lease.Get_List);
 
    function Get_Lease_List_From_Unit_Id (Unit_Id : Id_Type) return Lease_Vectors.Vector is
       Result : Lease_Vectors.Vector;
@@ -154,7 +159,7 @@ package body IMO.Core.Leases is
       Total : Amount_Type := 0.0;
    begin
       Require_Lease (Id);
-      for Value of Driver.all.Get_Rent_List loop
+      for Value of IMO.Database.Rent.Get_List loop
          if Value.Lease_Id = Id then
             Total := Total + (Value.Base_Rent + Value.Service_Charges);
          end if;
@@ -166,7 +171,7 @@ package body IMO.Core.Leases is
       Total : Amount_Type := 0.0;
    begin
       Require_Lease (Id);
-      for Value of Driver.all.Get_Payment_List loop
+      for Value of IMO.Database.Payment.Get_List loop
          if Value.Lease_Id = Id then
             Total := Total + Value.Amount;
          end if;
@@ -181,7 +186,7 @@ package body IMO.Core.Leases is
       Total : Amount_Type := 0.0;
    begin
       Require_Lease (Id);
-      for Value of Driver.all.Get_Deposit_List loop
+      for Value of IMO.Database.Deposit.Get_List loop
          if Value.Lease_Id = Id then
             Total := Total + Value.Amount;
          end if;

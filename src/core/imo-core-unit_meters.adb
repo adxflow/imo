@@ -1,3 +1,5 @@
+with IMO.Database.Unit_Meter_Reading;
+with IMO.Database.Unit_Meter;
 with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Core.Metering;
 with IMO.Core.Units;
@@ -20,7 +22,7 @@ package body IMO.Core.Unit_Meters is
                raise Data_Error with "Meter assignment and type cannot be changed";
             end if;
          end;
-         for Reading of Driver.all.Get_Unit_Meter_Reading_List loop
+         for Reading of IMO.Database.Unit_Meter_Reading.Get_List loop
             if Reading.Unit_Meter_Id = Item.Id and then
               not Metering.Contains_Date (Item.Installed_At, Item.Removed_At, Reading.Date)
             then
@@ -28,11 +30,11 @@ package body IMO.Core.Unit_Meters is
             end if;
          end loop;
       end if;
-      Driver.all.Save_Unit_Meter (Item);
+      IMO.Database.Unit_Meter.Save (Item);
    end Save_Unit_Meter;
 
    function Get_Unit_Meter (Id : Id_Type) return Unit_Meter_Record_Type is
-     (Driver.all.Get_Unit_Meter (Id));
+     (IMO.Database.Unit_Meter.Get (Id));
 
    procedure Require_Unit_Meter (Id : Id_Type) is
    begin
@@ -47,16 +49,16 @@ package body IMO.Core.Unit_Meters is
    procedure Delete_Unit_Meter (Id : Id_Type) is
    begin
       Require_Unit_Meter (Id);
-      for Child of Driver.all.Get_Unit_Meter_Reading_List loop
+      for Child of IMO.Database.Unit_Meter_Reading.Get_List loop
          if Child.Unit_Meter_Id = Id then
             raise Data_Error with "Unit_Meter still has dependent Unit_Meter_Readings";
          end if;
       end loop;
-      Driver.all.Delete_Unit_Meter (Id);
+      IMO.Database.Unit_Meter.Delete (Id);
    end Delete_Unit_Meter;
 
    function Get_Unit_Meter_List return Unit_Meter_Vectors.Vector is
-     (Driver.all.Get_Unit_Meter_List);
+     (IMO.Database.Unit_Meter.Get_List);
 
    function Get_Unit_Meter_List_From_Unit_Id
      (Unit_Id : Id_Type) return Unit_Meter_Vectors.Vector

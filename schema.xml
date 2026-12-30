@@ -16,7 +16,7 @@
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Building_Id" type="Id_Type" label="Gebäude" />
         <field name="Name" type="Unbounded_String" label="Bezeichnung" />
-        <field name="Area" type="Area_Type" storage_type="Text_Type" storage_scale="2" label="Fläche (m²)" />
+        <field name="Area" type="Area_Type" label="Fläche (m²)" />
         <field name="Floor" type="Integer" label="Etage" />
         <field name="Info" type="Unbounded_String" label="Information" />
     </record>
@@ -38,7 +38,7 @@
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Building_Meter_Id" type="Id_Type" label="Zähler" />
         <field name="Date" type="Time_Type" label="Ablesedatum" />
-        <field name="Value" type="Reading_Type" storage_type="Text_Type" storage_scale="4" label="Zählerstand" />
+        <field name="Value" type="Reading_Type" label="Zählerstand" />
     </record>
     <record name="Unit_Meter" label="Zähler Einheiten" new_label="Neuer Einheitenzähler" description="Verwaltung der Zähler einer Einheit">
         <id name="Id" type="Id_Type" label="ID" />
@@ -53,7 +53,7 @@
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Unit_Meter_Id" type="Id_Type" label="Zähler" />
         <field name="Date" type="Time_Type" label="Ablesedatum" />
-        <field name="Value" type="Reading_Type" storage_type="Text_Type" storage_scale="4" label="Zählerstand" />
+        <field name="Value" type="Reading_Type" label="Zählerstand" />
     </record>
     <record name="Invoice" label="Rechnungen" new_label="Neue Rechnung" description="Erfassung und Verwaltung von Rechnungen">
         <id name="Id" type="Id_Type" label="ID" />
@@ -62,7 +62,7 @@
         <field name="Date" type="Time_Type" label="Rechnungsdatum" />
         <field name="Due_Date" type="Time_Type" label="Fälligkeitsdatum" />
         <field name="Supplier" type="Unbounded_String" label="Lieferant" />
-        <field name="Amount" type="Amount_Type" storage_type="Text_Type" storage_scale="2" label="Betrag (€)" />
+        <field name="Amount" type="Amount_Type" label="Betrag (€)" />
         <field name="Info" type="Unbounded_String" label="Info" />
         <field name="Allocatable" type="Boolean" label="Umlagefähig" />
     </record>
@@ -84,24 +84,24 @@
         <field name="Tenant_Id" type="Id_Type" label="Mieter" />
         <field name="Start_Date" type="Time_Type" label="Beginn" />
         <field name="End_Date" type="Time_Type" label="Ende" />
-        <field name="Base_Rent" type="Amount_Type" storage_type="Text_Type" storage_scale="2" label="Kaltmiete (€)" />
-        <field name="Service_Charges" type="Amount_Type" storage_type="Text_Type" storage_scale="2" label="Nebenkosten (€)" />
-        <field name="Deposit" type="Amount_Type" storage_type="Text_Type" storage_scale="2" label="Kaution (€)" />
+        <field name="Base_Rent" type="Amount_Type" label="Kaltmiete (€)" />
+        <field name="Service_Charges" type="Amount_Type" label="Nebenkosten (€)" />
+        <field name="Deposit" type="Amount_Type" label="Kaution (€)" />
         <field name="Info" type="Unbounded_String" label="Info" />
     </record>
     <record name="Rent" label="Mietforderungen" new_label="Neue Mietforderung" description="Monatliche Soll-Mieten">
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Lease_Id" type="Id_Type" label="Mietvertrag" />
         <field name="Month" type="Time_Type" label="Monat (JJJJ-MM-01)" />
-        <field name="Base_Rent" type="Amount_Type" storage_type="Text_Type" storage_scale="2" label="Kaltmiete (€)" />
-        <field name="Service_Charges" type="Amount_Type" storage_type="Text_Type" storage_scale="2" label="Nebenkosten (€)" />
+        <field name="Base_Rent" type="Amount_Type" label="Kaltmiete (€)" />
+        <field name="Service_Charges" type="Amount_Type" label="Nebenkosten (€)" />
         <field name="Info" type="Unbounded_String" label="Info" />
     </record>
     <record name="Payment" label="Zahlungen" new_label="Neue Zahlung" description="Erfassung geleisteter Mietzahlungen">
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Lease_Id" type="Id_Type" label="Mietvertrag" />
         <field name="Date" type="Time_Type" label="Datum" />
-        <field name="Amount" type="Amount_Type" storage_type="Text_Type" storage_scale="2" label="Betrag (€)" />
+        <field name="Amount" type="Amount_Type" label="Betrag (€)" />
         <field name="Reference" type="Unbounded_String" label="Verwendungszweck" />
         <field name="Info" type="Unbounded_String" label="Info" />
     </record>
@@ -109,7 +109,7 @@
         <id name="Id" type="Id_Type" label="ID" />
         <field name="Lease_Id" type="Id_Type" label="Mietvertrag" />
         <field name="Date" type="Time_Type" label="Datum" />
-        <field name="Amount" type="Amount_Type" storage_type="Text_Type" storage_scale="2" label="Betrag (+ Einzahlung / - Rückzahlung)" />
+        <field name="Amount" type="Amount_Type" label="Betrag (+ Einzahlung / - Rückzahlung)" />
         <field name="Info" type="Unbounded_String" label="Info" />
     </record>
     <record name="Billing" label="Nebenkostenabrechnungen" new_label="Neue Abrechnung" description="Erfassung der Abrechnungsergebnisse">
@@ -117,8 +117,8 @@
         <field name="Lease_Id" type="Id_Type" label="Mietvertrag" />
         <field name="Start_Date" type="Time_Type" label="Beginn" />
         <field name="End_Date" type="Time_Type" label="Ende" />
-        <field name="Costs" type="Amount_Type" storage_type="Text_Type" storage_scale="2" label="Kostenanteil (€)" />
-        <field name="Prepayments" type="Amount_Type" storage_type="Text_Type" storage_scale="2" label="Geleistete Vorauszahlungen (€)" />
+        <field name="Costs" type="Amount_Type" label="Kostenanteil (€)" />
+        <field name="Prepayments" type="Amount_Type" label="Geleistete Vorauszahlungen (€)" />
         <field name="Info" type="Unbounded_String" label="Info" />
     </record>
 </schema>

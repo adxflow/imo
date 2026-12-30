@@ -54,7 +54,7 @@ package body IMO.Database.Storage is
          if not Stmt.Next then
             raise Data_Error with "IMO identity sequence missing";
          end if;
-         Result := Id_Type (Long_Long_Integer'(Stmt.Get (1)));
+         Result := Id_Type (NATDB.Backend.Integer_Type'(Stmt.Get (1)));
          if Result = No_Id or else Stmt.Next then
             raise Data_Error with "Invalid IMO identity sequence";
          end if;
@@ -92,7 +92,7 @@ package body IMO.Database.Storage is
               DB.Prepare (if Inserting then Insert_SQL else Update_SQL);
          begin
             Bind_Record (Stmt, Saved);
-            Stmt.Set (Count + 1, Long_Long_Integer (Get_Id (Saved)));
+            Stmt.Set (Count + 1, NATDB.Backend.Integer_Type (Get_Id (Saved)));
             Finish_Write (Stmt, Inserting);
          end;
          DB.Commit;
@@ -115,7 +115,7 @@ package body IMO.Database.Storage is
       DB : NATDB.Backend.Connection_Type'Class renames Connection.all;
       Stmt : Statement_Type'Class := DB.Prepare (Select_SQL & " WHERE id = ?");
    begin
-      Stmt.Set (1, Long_Long_Integer (Id));
+      Stmt.Set (1, NATDB.Backend.Integer_Type (Id));
       Stmt.Execute;
       if not Stmt.Next then
          raise Not_Found with Entity_Name & " not found";
@@ -136,7 +136,7 @@ package body IMO.Database.Storage is
          declare
             Stmt : Statement_Type'Class := DB.Prepare (Delete_SQL);
          begin
-            Stmt.Set (1, Long_Long_Integer (Id));
+            Stmt.Set (1, NATDB.Backend.Integer_Type (Id));
             Finish_Write (Stmt, Inserting => False);
          end;
          DB.Commit;

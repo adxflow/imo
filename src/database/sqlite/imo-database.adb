@@ -6,14 +6,14 @@ package body IMO.Database is
    DB_Instance : aliased NATDB.Backend.Selected.Database_Type;
    Owner : Task_Id := Null_Task_Id;
    Temporary : Boolean := False;
-   Temporary_Last_Id : Long_Long_Integer := 0;
+   Temporary_Last_Id : NATDB.Backend.Integer_Type := 0;
 
-   Application_Id : constant Long_Long_Integer := 16#494D4F31#;
-   Schema_Version : constant Long_Long_Integer := 10;
+   Application_Id : constant NATDB.Backend.Integer_Type := 16#494D4F31#;
+   Schema_Version : constant NATDB.Backend.Integer_Type := 10;
 
-   function Read_Number (DB : in out NATDB.Backend.Connection_Type'Class; SQL : String) return Long_Long_Integer is
+   function Read_Number (DB : in out NATDB.Backend.Connection_Type'Class; SQL : String) return NATDB.Backend.Integer_Type is
       Stmt : Statement_Type'Class := DB.Prepare (SQL);
-      Value : Long_Long_Integer;
+      Value : NATDB.Backend.Integer_Type;
    begin
       Stmt.Execute;
       if not Stmt.Next then
@@ -127,13 +127,13 @@ package body IMO.Database is
    end Create_Schema;
 
    function Last_Id (DB : in out NATDB.Backend.Connection_Type'Class)
-      return Long_Long_Integer is
+      return NATDB.Backend.Integer_Type is
      (Read_Number (DB, "SELECT last_id FROM imo_identity WHERE singleton = 1"));
 
    procedure Initialize_Schema
      (DB : in out NATDB.Backend.Connection_Type'Class;
-      Initial_Last_Id : Long_Long_Integer) is
-      File_Id, Version : Long_Long_Integer;
+      Initial_Last_Id : NATDB.Backend.Integer_Type) is
+      File_Id, Version : NATDB.Backend.Integer_Type;
    begin
       if Read_Number (DB, "PRAGMA foreign_keys") /= 1 then
          raise Data_Error with "SQLite foreign keys are not enabled";

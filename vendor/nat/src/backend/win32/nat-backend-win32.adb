@@ -203,6 +203,10 @@ package body NAT.Backend.Win32 is
      with Import, Convention => C, External_Name => "GetWindowRect";
    function Is_Dialog_Message (Target : HWND; Item : access Native_Message) return C.int
      with Import, Convention => C, External_Name => "IsDialogMessageW";
+   function Get_Ancestor (Target : HWND; Flags : C.unsigned) return HWND
+     with Import, Convention => C, External_Name => "GetAncestor";
+   function Get_Focus return HWND
+     with Import, Convention => C, External_Name => "GetFocus";
    function Set_Active_Window (Target : HWND) return HWND
      with Import, Convention => C, External_Name => "SetActiveWindow";
    function Is_Window_Enabled (Target : HWND) return C.int
@@ -428,6 +432,23 @@ package body NAT.Backend.Win32 is
    RDW_Frame       : constant C.unsigned := 16#0400#;
    WM_Command : constant C.unsigned := 16#0111#;
    WM_Notify  : constant C.unsigned := 16#004E#;
+   WM_Keydown       : constant C.unsigned := 16#0100#;
+   WM_Syskeydown    : constant C.unsigned := 16#0104#;
+   WM_Changeuistate : constant C.unsigned := 16#0127#;
+   WM_Queryuistate  : constant C.unsigned := 16#0129#;
+   WM_Lbuttondown   : constant C.unsigned := 16#0201#;
+   WM_Lbuttondblclk : constant C.unsigned := 16#0203#;
+   WM_Rbuttondown   : constant C.unsigned := 16#0204#;
+   WM_Rbuttondblclk : constant C.unsigned := 16#0206#;
+   WM_Mbuttondown   : constant C.unsigned := 16#0207#;
+   WM_Mbuttondblclk : constant C.unsigned := 16#0209#;
+   WM_Xbuttondown   : constant C.unsigned := 16#020B#;
+   WM_Xbuttondblclk : constant C.unsigned := 16#020D#;
+   VK_Tab           : constant Word := 9;
+   GA_Root          : constant C.unsigned := 2;
+   UIS_Set          : constant Word := 1;
+   UIS_Clear        : constant Word := 2;
+   UISF_Hidefocus   : constant Word := 1;
    WS_Child         : constant C.unsigned := 16#4000_0000#;
    WS_Visible       : constant C.unsigned := 16#1000_0000#;
    WS_Disabled      : constant C.unsigned := 16#0800_0000#;
@@ -588,6 +609,63 @@ package body NAT.Backend.Win32 is
       end if;
       return 0;
    end Find_Native;
+
+   -- Update native focus cues before the input is dispatched. The window
+   -- owns its UI state and DefWindowProc propagates updates to its children.
+   -- The actual focus, WS_TABSTOP and native activation are unchanged.
+   procedure Dispatch_Queued_Message
+     (Item : access Native_Message;
+      Dialog_Window : HWND := System.Null_Address) is
+      Root : HWND := System.Null_Address;
+      Focus : HWND;
+      Index : Natural;
+      Action : Word := 0;
+      Ignored : C.int;
+      Ignored_Message : Word;
+      pragma Unreferenced (Ignored, Ignored_Message);
+   begin
+      case Item.Message is
+         when WM_Lbuttondown | WM_Lbuttondblclk |
+              WM_Rbuttondown | WM_Rbuttondblclk |
+              WM_Mbuttondown | WM_Mbuttondblclk |
+              WM_Xbuttondown | WM_Xbuttondblclk =>
+            Action := UIS_Set;
+         when WM_Keydown | WM_Syskeydown =>
+            Action := UIS_Clear;
+         when others => null;
+      end case;
+
+      if Action /= 0 and then Item.Target /= System.Null_Address then
+         Root := Get_Ancestor (Item.Target, GA_Root);
+         Index := Find_Native (Root);
+         if Index = 0 or else Nodes (Index).Kind not in Window | Dialog then
+            Root := System.Null_Address;
+         elsif ((Send_Message (Root, WM_Queryuistate, 0, 0) and UISF_Hidefocus) /= 0)
+           /= (Action = UIS_Set)
+         then
+            Ignored_Message := Send_Message
+              (Root, WM_Changeuistate, Action or (UISF_Hidefocus * 16#1_0000#), 0);
+            -- Repaint even when the mouse is pressed on an already focused
+            -- owner-draw button (no subsequent focus-change notification).
+            Focus := Get_Focus;
+            if Focus /= System.Null_Address and then Get_Ancestor (Focus, GA_Root) = Root then
+               Ignored := Invalidate (Focus, System.Null_Address, 0);
+            end if;
+         end if;
+      end if;
+
+      if Dialog_Window /= System.Null_Address then
+         if Is_Dialog_Message (Dialog_Window, Item) /= 0 then return; end if;
+      elsif Root /= System.Null_Address and then Item.Message = WM_Keydown
+        and then Item.W_Param = VK_Tab
+      then
+         -- Normal windows also contain tab-stop controls. Only route Tab
+         -- here; retain the ordinary dispatch for all other keys.
+         if Is_Dialog_Message (Root, Item) /= 0 then return; end if;
+      end if;
+      Ignored := Translate_Message (Item);
+      Ignored_Message := Dispatch_Message (Item);
+   end Dispatch_Queued_Message;
 
    function Get_Node (Handle : Handle_Type) return Node is
       I : constant Natural := Find (Handle);
@@ -1247,6 +1325,7 @@ package body NAT.Backend.Win32 is
       end if;
       Ignored := Draw_Text (DC, Buffer'Address, -1, Text_Area'Access, Format);
       if (Request.State and ODS_Focus) /= 0 and then (Request.State and ODS_Nofocusrect) = 0
+        and then (Send_Message (Item.Native, WM_Queryuistate, 0, 0) and UISF_Hidefocus) = 0
         and then Area.Right - Area.Left > 6 and then Area.Bottom - Area.Top > 6
       then
          Area.Left := Area.Left + 3;
@@ -1979,10 +2058,8 @@ package body NAT.Backend.Win32 is
       pragma Unreferenced (Driver);
       Item : constant Node := Get_Node (Handle);
       Message : aliased Native_Message;
-      Status, Ignored : C.int;
-      Result : Word;
+      Status : C.int;
       Event : Event_Id;
-      pragma Unreferenced (Ignored, Result);
    begin
       if Running or else Modal_Active or else Item.Kind /= Application then
          raise Backend_Error with "Nested or invalid application loop";
@@ -2004,8 +2081,7 @@ package body NAT.Backend.Win32 is
                raise Backend_Error with "GetMessageW failed:" & C.unsigned'Image (Last_Error);
             end if;
             exit when Status = 0;
-            Ignored := Translate_Message (Message'Access);
-            Result := Dispatch_Message (Message'Access);
+            Dispatch_Queued_Message (Message'Access);
             Check_Callback;
          end loop;
          Events.Clear;
@@ -2820,10 +2896,9 @@ package body NAT.Backend.Win32 is
       Message : aliased Native_Message;
       Owner_Area, Dialog_Area : aliased Rect;
       Status, Ignored : C.int;
-      Ignored_Message : Word;
       Previous_Active : HWND;
       Event : Event_Id;
-      pragma Unreferenced (Ignored, Ignored_Message, Previous_Active);
+      pragma Unreferenced (Ignored, Previous_Active);
 
       procedure Cleanup is
       begin
@@ -2877,10 +2952,7 @@ package body NAT.Backend.Win32 is
                if Running then Stop_Requested := True; end if;
                exit;
             end if;
-            if Is_Dialog_Message (Item.Native, Message'Access) = 0 then
-               Ignored := Translate_Message (Message'Access);
-               Ignored_Message := Dispatch_Message (Message'Access);
-            end if;
+            Dispatch_Queued_Message (Message'Access, Dialog_Window => Item.Native);
             Check_Callback;
          end loop;
       exception

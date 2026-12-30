@@ -7,7 +7,7 @@ project IMO is
    for Languages use ("Ada");
    for Source_Dirs use
      ("src/public", "src/model", "src/core", "src/database",
-      "src/database/driver", "src/database/driver/" & IMO_NATDB.Backend,
+      "src/database/" & IMO_NATDB.Backend,
       "examples", "tests");
    for Object_Dir use "obj";
    for Exec_Dir use "bin";

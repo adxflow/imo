@@ -8,12 +8,13 @@ DATABASE = ROOT / "src" / "database"
 
 
 def run():
-    source = (DATABASE / "driver" / "sqlite" / "imo-database-driver.adb").read_text()
-    common = (DATABASE / "imo-database.adb").read_text()
-    assert "IMO.Database.Driver" in common
-    assert "NATDB.Backend.Selected" not in common
-    assert "BEGIN IMMEDIATE" not in common
-    assert ":memory:" not in common
+    source = (DATABASE / "sqlite" / "imo-database.adb").read_text()
+    spec = (DATABASE / "imo-database.ads").read_text()
+    assert not (DATABASE / "imo-database.adb").exists()
+    assert not (DATABASE / "driver").exists()
+    assert "NATDB.Backend.Selected" not in spec
+    assert "BEGIN IMMEDIATE" not in spec
+    assert "IMO.Database.Driver" not in source
     assert "BEGIN IMMEDIATE" in source
     create = source.split("procedure Create_Schema", 1)[1].split("end Create_Schema;", 1)[0]
     commands = [

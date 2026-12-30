@@ -28,8 +28,7 @@ The architecture follows the same principles as NAT (Native Ada Application Tool
               Core
                |
          IMO.Database
-               |
-      IMO.Database.Driver
+       (selected body)
                |
          NATDB.Backend
                |
@@ -39,7 +38,7 @@ The architecture follows the same principles as NAT (Native Ada Application Tool
              Model
 ```
 
-Public bodies use Core services; Core uses typed Database child packages. Database uses the shared Model and NATDB, not Core or public business packages. Frontends use only Public. Model remains independent of storage and initialization. NATDB is the only technical database abstraction; IMO.Database.Driver encapsulates application-specific dialect and connection composition; the default application is independent of NAT and database servers but currently requires SQLite, including for temporary storage.
+Public bodies use Core services; Core uses typed Database child packages. Database uses the shared Model and NATDB, not Core or public business packages. Frontends use only Public. Model remains independent of storage and initialization. NATDB is the only technical database abstraction; the selected IMO.Database body encapsulates application-specific dialect and connection composition; the default application is independent of NAT and database servers but currently requires SQLite, including for temporary storage.
 
 ## 3. Source and package organization
 
@@ -65,15 +64,13 @@ imo/
 │   │   ├── imo-core-buildings.ads / adb
 │   │   └── imo-core-units.ads / adb
 │   ├── database/
-│   │   ├── imo-database.ads / adb
+│   │   ├── imo-database.ads
 │   │   ├── imo-database-<entity>.ads / adb (fifteen tables)
 │   │   ├── imo-database-storage.ads / adb
 │   │   ├── imo-database-values.ads / adb
-│   │   └── driver/
-│   │       ├── imo-database-driver.ads
-│   │       └── sqlite/
-│   │           ├── imo-database-driver.adb
-│   │           └── imo-application-sqlite.ads / adb
+│   │   └── sqlite/
+│   │       ├── imo-database.adb
+│   │       └── imo-application-sqlite.ads / adb
 │   └── frontend/
 │       ├── gui/
 │       ├── web/
@@ -233,7 +230,7 @@ Lists do not own business entities. Clear, Load, local vector edits and finaliza
 
 ## 5. Core — Correctness
 
-The root IMO.Core owns the application context, private Driver access and shared validation such as Validate_Name. Entity-specific business operations belong to matching private descendants of IMO.Core, including the five metering entities. Public bodies call these typed packages; public specifications and the backend contract remain unchanged. Child business rules validate their saved parents through the parent entity package. IMO.Core.Metering shares the common meter field, reading value and inclusive installation-period checks, while all owner-specific relationship and deletion rules stay in their typed Core packages. Parent deletion guards inspect the typed backend snapshot directly in Core, so the business package dependency direction stays acyclic (Units → Buildings → Properties). No additional service or repository abstraction is introduced.
+The root IMO.Core owns the application context, typed Database access and shared validation such as Validate_Name. Entity-specific business operations belong to matching private descendants of IMO.Core, including the five metering entities. Public bodies call these typed packages; public specifications and the backend contract remain unchanged. Child business rules validate their saved parents through the parent entity package. IMO.Core.Metering shares the common meter field, reading value and inclusive installation-period checks, while all owner-specific relationship and deletion rules stay in their typed Core packages. Parent deletion guards inspect the typed backend snapshot directly in Core, so the business package dependency direction stays acyclic (Units → Buildings → Properties). No additional service or repository abstraction is introduced.
 
 ### Application context
 
@@ -390,11 +387,11 @@ Prefer one application owner task initially. Concurrent mutation or multi-user a
 
 ## 6. Database — Persistence
 
-The agreed NATDB integration replaces the old IMO.Backend contract, Memory, SQL and SQL_Drivers. The internal IMO.Database package owns the task/application context and delegates connection lifecycle to its private Driver. The Driver owns the single selected NATDB connection; it opens and validates or creates the schema before publishing a ready connection. It encapsulates the default location, temporary ID high-water mark and dialect-specific write start. All other statement and transaction operations use NATDB directly, without a duplicated wrapper. Each table has one singular child package, for example IMO.Database.Invoice, with Save, Get, Delete and Get_List using the existing Model record and vector. Core owns all business validation and filters detached list snapshots. No new public storage abstractions or generic CRUD API are exposed.
+The agreed NATDB integration replaces the old IMO.Backend contract, Memory, SQL and SQL_Drivers. The internal IMO.Database specification has a compile-time selected body that owns the task/application context and the single selected NATDB connection directly. It validates or creates the schema before publishing a ready connection, and encapsulates the default location, temporary ID high-water mark and dialect-specific write start. There is no separate driver wrapper. All other statement and transaction operations use NATDB directly, without a duplicated wrapper. Each table has one singular child package, for example IMO.Database.Invoice, with Save, Get, Delete and Get_List using the existing Model record and vector. Core owns all business validation and filters detached list snapshots. No new public storage abstractions or generic CRUD API are exposed.
 
 The private Storage generic shares transactional CRUD and identity allocation; the private Values package preserves scaled integer amounts, area and readings, UTC time text (including fractional precision and leap flag), and byte-exact UTF-8. Each mapping uses scoped NATDB statements with 1-based parameters and columns. The statements finalize before transaction completion. The native connection and prepared-statement contract belongs entirely to NATDB.
 
-NATDB_BACKEND is selected at compile time by imo_natdb.gpr, a source-only dependency project (no duplicate standalone test/example units). The IMO project selects src/database/driver/<backend> using that same scenario; a single common Driver specification is paired with exactly one backend-specific body. The SQLite-specific public initializer lives in the same selected source directory. The generic Core and Database default initializers delegate to Driver.Open without a SQLite filename. This revision implements SQLite only; MySQL, Oracle, native Memory and Mock need their own schema/composition work. SQLite :memory: serves the default disposable context, while IMO.Application.SQLite.Initialize (Filename) opens a persistent file. Temporary IDs are not reused across sessions in a process, and persistent IDs remain in the database sequence. Both modes use the same table packages. One owning task and one active context are supported.
+NATDB_BACKEND is selected at compile time by imo_natdb.gpr, a source-only dependency project (no duplicate standalone test/example units). The IMO project selects src/database/<backend> using that same scenario; the common IMO.Database specification is paired with exactly one backend-specific body. The SQLite-specific public initializer lives in the same selected source directory. Core's default initializer delegates to IMO.Database.Initialize without a SQLite filename; only the selected Database body chooses the default location. This revision implements SQLite only; MySQL, Oracle, native Memory and Mock need their own schema/composition work. SQLite :memory: serves the default disposable context, while IMO.Application.SQLite.Initialize (Filename) opens a persistent file. Temporary IDs are not reused across sessions in a process, and persistent IDs remain in the database sequence. Both modes use the same table packages. One owning task and one active context are supported.
 
 The complete initial SQLite schema uses the existing version-9 format, with foreign keys and indexes. An empty database is initialized transactionally. Existing version-9 files can be opened; unrelated databases and other schema versions are rejected without automatic conversion. There is deliberately no migration logic. Historical SQL files are retained for reference; they are not used in builds or the current test runner. Save and Delete are standalone atomic writes; a failed write cannot assign a new ID to the caller. Public multi-entity transactions and concurrent writers remain out of scope.
 

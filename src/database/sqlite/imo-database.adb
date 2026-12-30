@@ -1,7 +1,10 @@
+with Ada.Exceptions;
+with Ada.Task_Identification; use Ada.Task_Identification;
 with NATDB.Backend.Selected;
 
-package body IMO.Database.Driver is
+package body IMO.Database is
    DB_Instance : aliased NATDB.Backend.Selected.Database_Type;
+   Owner : Task_Id := Null_Task_Id;
    Temporary : Boolean := False;
    Temporary_Last_Id : Long_Long_Integer := 0;
 
@@ -175,37 +178,12 @@ package body IMO.Database.Driver is
       end;
    end Initialize_Schema;
 
-   procedure Open (Location : String) is
-   begin
-      if DB_Instance.Is_Open then
-         raise State_Error with "IMO database is already open";
-      end if;
-      if Location = "" then
-         raise Data_Error with "Empty database filename";
-      end if;
-      DB_Instance.Open (Location);
-      begin
-         Initialize_Schema
-           (DB_Instance, (if Location = ":memory:" then Temporary_Last_Id else 0));
-      exception
-         when others =>
-            DB_Instance.Close;
-            raise;
-      end;
-      Temporary := Location = ":memory:";
-   end Open;
-
-   procedure Open is
-   begin
-      Open (":memory:");
-   end Open;
-
-   function Is_Open return Boolean is (DB_Instance.Is_Open);
+   function Is_Initialized return Boolean is (Owner /= Null_Task_Id);
 
    function Connection return not null NATDB.Backend.Connection_Access is
    begin
-      if not Is_Open then
-         raise State_Error with "IMO database is not open";
+      if not Is_Initialized or else Owner /= Current_Task or else not DB_Instance.Is_Open then
+         raise State_Error with "IMO database is not initialized on this task";
       end if;
       return DB_Instance'Access;
    end Connection;
@@ -217,14 +195,56 @@ package body IMO.Database.Driver is
       Active.Execute ("BEGIN IMMEDIATE");
    end Begin_Write;
 
-   procedure Close is
+   procedure Initialize (Location : String) is
    begin
-      if Is_Open then
-         if Temporary then
-            Temporary_Last_Id := Last_Id (DB_Instance);
-         end if;
-         DB_Instance.Close;
-         Temporary := False;
+      if Is_Initialized or else DB_Instance.Is_Open then
+         raise State_Error with "IMO is already initialized";
       end if;
-   end Close;
-end IMO.Database.Driver;
+      if Location = "" then
+         raise Data_Error with "Empty database filename";
+      end if;
+
+      DB_Instance.Open (Location);
+      begin
+         Initialize_Schema
+           (DB_Instance, (if Location = ":memory:" then Temporary_Last_Id else 0));
+      exception
+         when others =>
+            DB_Instance.Close;
+            raise;
+      end;
+      Temporary := Location = ":memory:";
+      Owner := Current_Task;
+   exception
+      when E : NATDB.Backend.Database_Error | NATDB.Backend.Statement_Error |
+               NATDB.Backend.Connection_Error =>
+         raise Data_Error with Ada.Exceptions.Exception_Message (E);
+   end Initialize;
+
+   procedure Initialize is
+   begin
+      Initialize (":memory:");
+   end Initialize;
+
+   procedure Shutdown is
+   begin
+      if Is_Initialized then
+         if Owner /= Current_Task then
+            raise State_Error with "IMO database belongs to another task";
+         end if;
+         if DB_Instance.Is_Open then
+            if Temporary then
+               Temporary_Last_Id := Last_Id (DB_Instance);
+            end if;
+            DB_Instance.Close;
+         end if;
+         Temporary := False;
+         Owner := Null_Task_Id;
+      end if;
+   exception
+      when E : NATDB.Backend.Database_Error | NATDB.Backend.Statement_Error =>
+         raise Data_Error with Ada.Exceptions.Exception_Message (E);
+      when E : NATDB.Backend.Connection_Error =>
+         raise State_Error with Ada.Exceptions.Exception_Message (E);
+   end Shutdown;
+end IMO.Database;

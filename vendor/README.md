@@ -101,11 +101,11 @@ These changes have not been built or executed.
 - Snapshot: `f8de9fc4c82079eed3bf0aa48824be5c0c514e1d` (upstream main)
 - Upstream source tree SHA: `81e076c5ec102bfd90a908e1485f164563173b83`
 - Source tree: `vendor/natdb/`
-- Local changes: none
+- Local changes: SQLite time binding rejects leap seconds explicitly rather than silently losing the leap flag.
 
 The complete tracked upstream tree is bundled as ordinary files, including
 source, project file, examples, tests, documentation and build scripts.
 The snapshot includes SQLite, MySQL/MariaDB, Oracle, Memory and Mock backends.
 IMO.Database imports the bundled NATDB sources via the source-only imo_natdb.gpr project and uses the SQLite backend.
-The NATDB snapshot remains unchanged; standalone NATDB examples/tests are excluded from IMO builds to avoid duplicate unit names. SQLite is needed for both temporary
+Apart from the documented leap-second guard, the NATDB snapshot remains unchanged; standalone NATDB examples/tests are excluded from IMO builds to avoid duplicate unit names. SQLite is needed for both temporary
 and persistent IMO storage; other NATDB backend compositions are deferred.

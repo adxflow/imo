@@ -294,17 +294,31 @@ IMO.Application.SQLite.Initialize ("demo.imo");
 IMO.Application.Shutdown;
 ```
 
-The complete initial schema is embedded, with version 9 and the existing
-application ID, constraints, indexes and exact scaled integer/time encodings.
-Empty databases are initialized in a transaction. Existing version-9 files
-can be opened; older/unknown schemas and unrelated databases are rejected.
-There is no automatic migration. Historical migration SQL is retained only
-for reference. Back up existing files before using a new executable.
+The complete initial schema is embedded, with version 10 and the existing
+application ID, constraints, indexes and exact scaled integer encodings.
+Time values are bound and fetched through NATDB's typed Time_Type operations.
+SQLite stores UTC timestamps with fractional seconds; No_Time remains the
+1901-01-01 midnight sentinel. The GNAT SQLite migration preserves up to nine
+fractional digits and refuses leap seconds or invalid values without changes.
+
+Empty databases are initialized in a transaction. Version-9 files require a
+one-time explicit migration before opening. Close IMO, then run (Python 3.8+):
+
+```sh
+python3 migration/sqlite/010_natdb_time.py demo.db
+```
+
+The migration creates `demo.db.v9.bak` first, never overwrites an existing
+backup, and changes only the timestamp fields and schema version in one
+transaction. Re-running on version 10 is a no-op. Other schema versions and
+unrelated databases are rejected. Keep the v9 backup until the new executable
+and your data have been verified. See [migration/README.md](migration/README.md).
+There is no automatic migration at application startup.
 Writes commit before returning, rollback on failure and use a persisted
 global ID sequence. One active context and owning Ada task are supported.
 No public multi-entity transaction API or concurrent writers are claimed.
 
-The optional SQL-only schema check requires Python 3: `python3 tests/sqlite/test_initial_schema.py`.
+The SQLite test runner requires Python 3.8+ for the SQL schema and migration tests. These can also be run separately: `python3 tests/sqlite/test_initial_schema.py` and `python3 tests/sqlite/test_time_migration.py`.
 
 The refactor requires fresh compiler and runtime verification. Historical
 test results from the removed backends do not establish NATDB integration

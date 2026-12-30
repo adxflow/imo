@@ -9,7 +9,7 @@ package body IMO.Database is
    Temporary_Last_Id : Long_Long_Integer := 0;
 
    Application_Id : constant Long_Long_Integer := 16#494D4F31#;
-   Schema_Version : constant Long_Long_Integer := 9;
+   Schema_Version : constant Long_Long_Integer := 10;
 
    function Read_Number (DB : in out NATDB.Backend.Connection_Type'Class; SQL : String) return Long_Long_Integer is
       Stmt : Statement_Type'Class := DB.Prepare (SQL);
@@ -123,7 +123,7 @@ package body IMO.Database is
          "AND prepayments_centi >= 0), info TEXT NOT NULL)");
       DB.Execute ("CREATE INDEX billing_lease ON billing(lease_id)");
       DB.Execute ("PRAGMA application_id = 1229803313");
-      DB.Execute ("PRAGMA user_version = 9");
+      DB.Execute ("PRAGMA user_version = 10");
    end Create_Schema;
 
    function Last_Id (DB : in out NATDB.Backend.Connection_Type'Class)
@@ -156,6 +156,9 @@ package body IMO.Database is
                   Stmt.Execute;
                end;
             end if;
+         elsif File_Id = Application_Id and then Version = 9 then
+            raise Data_Error with
+              "IMO schema 9 requires migration/sqlite/010_natdb_time.py";
          elsif File_Id /= Application_Id or else Version /= Schema_Version then
             raise Data_Error with "Unsupported IMO database schema (no automatic migration)";
          end if;

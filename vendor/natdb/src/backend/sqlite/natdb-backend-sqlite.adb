@@ -447,8 +447,12 @@ package body NATDB.Backend.SQLite is
       Min : F.Minute_Number;
       Sec : F.Second_Number;
       Fraction : F.Second_Duration;
+      Leap : Boolean;
    begin
-      F.Split (Value, Y, M, D, H, Min, Sec, Fraction, Time_Zone => 0);
+      F.Split (Value, Y, M, D, H, Min, Sec, Fraction, Leap, Time_Zone => 0);
+      if Leap then
+         raise Statement_Error with "SQLite NATDB timestamps cannot represent leap seconds";
+      end if;
       declare
          S : constant String :=
            Ada.Strings.Fixed.Trim (Duration'Image (Duration (Fraction)), Ada.Strings.Both);

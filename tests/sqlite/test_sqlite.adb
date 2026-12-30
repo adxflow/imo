@@ -113,6 +113,23 @@ begin
       Path : constant String := Ada.Command_Line.Argument (1);
    begin
       if Ada.Command_Line.Argument_Count = 2 then
+         if Ada.Command_Line.Argument (2) = "migrated" then
+            IMO.Application.SQLite.Initialize (Path);
+            Check_Lists (1);
+            BM2.Open (5); BR2.Open (6); UM2.Open (7); UR2.Open (8);
+            Invoice_2.Open (9);
+            Check (BM2.Get_Installed_At = Installed and BM2.Get_Removed_At = Reading_Date
+                   and BR2.Get_Date = Reading_Date
+                   and UM2.Get_Installed_At = Installed and UM2.Get_Removed_At = No_Time
+                   and UR2.Get_Date = Reading_Date
+                   and Invoice_2.Get_Date = Installed and Invoice_2.Get_Due_Date = Reading_Date,
+                   "Migrated NATDB timestamps did not round-trip");
+            BR2.Save;
+            Invoice_2.Save;
+            IMO.Application.Shutdown;
+            Put_Line ("PASS: migrated schema and exact NATDB timestamps");
+            return;
+         end if;
          Check (Ada.Command_Line.Argument (2) = "verify", "Unknown test mode");
          IMO.Application.SQLite.Initialize (Path);
          Properties.Load;
@@ -145,6 +162,15 @@ begin
          end;
          Check (not IMO.Application.Is_Initialized, "Failed schema check left context active");
       end loop;
+
+      Raw_Execute (Path & ".foreign", "PRAGMA user_version=9");
+      begin
+         IMO.Application.SQLite.Initialize (Path & ".foreign");
+         raise Program_Error with "Schema 9 was accepted without migration";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      Check (not IMO.Application.Is_Initialized, "Failed migration check left context active");
 
       IMO.Application.SQLite.Initialize (Path);
       Check_Lists (0);
@@ -282,6 +308,15 @@ begin
       IMO.Application.Initialize;
       Check_Lists (0);
       IMO.Application.Shutdown;
+      Raw_Execute (Path & ".foreign", "PRAGMA user_version=9");
+      begin
+         IMO.Application.SQLite.Initialize (Path & ".foreign");
+         raise Program_Error with "Schema 9 was accepted without migration";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      Check (not IMO.Application.Is_Initialized, "Failed migration check left context active");
+
       IMO.Application.SQLite.Initialize (Path);
       Check_Lists (0);
       Final_Property.Create;

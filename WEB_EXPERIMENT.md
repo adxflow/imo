@@ -21,10 +21,72 @@ previous vendored EWS source has been removed. From the IMO repository root:
 Open **http://127.0.0.1:8088/** in your browser. The process runs in the
 terminal until exiting through the application or the NAT Web stop button.
 A separate `gui_web.gpr` imports `vendor/nat/nat_web.gpr`.
-The existing native build projects are unchanged.
+The standard NAT project includes the new Web source directory; the native GUI adapters are unchanged.
 
 Try with synthetic data only. Existing native GTK/wxWidgets/Win32/mock builds
 and database migrations are deliberately unchanged.
+
+## Standalone NAT.Web API
+
+The same HTTP implementation is available as a public optional component,
+independent of any GUI backend or database. Build and run the example from
+the IMO repository root:
+
+```sh
+gprbuild -p -P vendor/nat/nat_http.gpr
+./vendor/nat/bin/web_server
+```
+
+Open http://127.0.0.1:8088/ (stop with Ctrl-C). The example is
+`vendor/nat/examples/web_server.adb`:
+
+```ada
+with NAT.Web.Server;
+with NAT.Web.Requests;  use NAT.Web.Requests;
+with NAT.Web.Responses; use NAT.Web.Responses;
+
+procedure Web_Server is
+   procedure Handle_Request
+     (Request : Request_Type; Response : in out Response_Type) is
+      pragma Unreferenced (Request);
+   begin
+      Set_Content (Response, "<h1>Hello World!</h1>");
+   end Handle_Request;
+begin
+   NAT.Web.Server.Run
+     (Handler => Handle_Request'Access, Port => 8088);
+end Web_Server;
+```
+
+`NAT.Web.Requests` provides the method, path (without query), original
+target, case-insensitive headers, normalized content type, URL-decoded
+parameters and the raw body. URL-encoded name=value form fields take
+precedence over query fields. `NAT.Web.Responses` defaults to 200 OK
+and HTML UTF-8; handlers may set the status, content type, content and
+custom headers. Content is a byte string; JSON can be passed directly,
+but no JSON serializer is included. Framing headers remain internal.
+`NAT.Web.Server.Run` accepts a port (default 8088) and an optional Continue
+callback. If absent, the synchronous loop runs until process exit.
+The same API is available from the standard NAT project, without a
+dependency on any desktop GUI library when using the standalone build.
+
+The server deliberately binds only IPv4 loopback, uses one request per
+connection and supports GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS.
+Routes are defined by the handler. Host must match the loopback authority;
+when supplied, Origin must match that authority as well. A standalone
+non-browser client can omit Origin; the IMO GUI still requires Origin
+on POST. No authentication, TLS, compression, chunked transfer, keep-alive
+or general multi-user/network service is claimed. Use only locally.
+The request header/body limits are 16 KiB / 256 KiB and POST requires
+Content-Length. Header names and URL-encoded parameter names cannot be
+duplicated within a request header/parameter map; header setters reject
+control-character injection. Only final response statuses are supported.
+
+Standalone tests (ports 8088 and 8089 must be free):
+
+```sh
+./vendor/nat/tests/run-http.sh
+```
 
 ## Implementation
 
@@ -38,14 +100,13 @@ and database migrations are deliberately unchanged.
 - `NAT.Backend.Web.HTML`: read-only rendering of widget state to the original
   HTML/CSS/JavaScript controls, escaping browser text and encoding PNG icons.
   It does not depend on IMO or HTTP.
-- `NAT.Backend.Web.HTTP`: HTTP/1.0 and HTTP/1.1 request parsing, form
-  decoding and response framing on an accepted socket. One request per
-  connection. Only GET / and POST /event with URL-encoded form data
-  are supported.
-- `NAT.Backend.Web.Server`: synchronous loopback socket listener
-  (**127.0.0.1:8088**), connection lifetime and socket timeouts. Its
-  `Run (Handler, Continue)` is controlled by NAT's application lifecycle;
-  it invokes HTTP.Serve on the same owner task.
+- `NAT.Web.Requests` and `NAT.Web.Responses`: the reusable typed public
+  API, with state defined in the namespace's private part.
+- `NAT.Web.Server` and its private `NAT.Web.Protocol`: synchronous
+  loopback listener/connection lifetime and HTTP parser/response framing
+  on the original caller task. The driver invokes this same public server,
+  routes GET / and POST /event itself and gates browser POSTs on Origin
+  and URL-encoded form content. There is only one HTTP implementation.
 
 The transport rejects ambiguous Content-Length, transfer/content encoding,
 duplicate form names, malformed percent escapes and invalid headers. It
@@ -88,8 +149,8 @@ actual navigation, saving a synthetic property with escaped UTF-8 characters,
 stale-form rejection, selecting the correct record, fail-closed deletion and
 clean exit. Port 8088 must be free.
 
-**Verification status:** the EWS-free Ada HTTP backend compiled and ran
-successfully in the user's browser before the server/listener extraction.
-The new package split requires fresh compilation and runtime verification.
-GNAT/GPRbuild are not available in the editing environment; do not merge
-until the tests and a real browser check pass.
+**Verification status:** the earlier EWS-free Ada HTTP GUI compiled and
+ran successfully in the user's browser. The public NAT.Web extraction
+and standalone examples require fresh Ada compilation and runtime
+verification. GNAT/GPRbuild are not available in the editing environment;
+do not merge until both HTTP/GUI test suites and a real browser check pass.

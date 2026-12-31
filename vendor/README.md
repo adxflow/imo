@@ -114,9 +114,13 @@ and persistent IMO storage; other NATDB backend compositions are deferred.
 
 The experiment adds an independent NAT Web adapter under
 `vendor/nat/src/backend/web/`, plus the isolated `nat_web.gpr` build.
-Its private child packages separate the widget model, HTML renderer,
-HTTP protocol and loopback server using `GNAT.Sockets`. Existing desktop adapters
-and upstream NAT are unchanged. The earlier bundled EWS dependency and
+The private backend child packages separate the widget model and HTML
+renderer; the transport is now the reusable public `NAT.Web` API under
+`vendor/nat/src/web/`, including Requests, Responses and Server, with
+private Protocol implementation using `GNAT.Sockets`. The standalone
+`nat_http.gpr` and example `examples/web_server.adb` need no GUI libraries.
+The standard NAT project includes the public Web sources as well. Existing
+desktop adapter code and upstream NAT are unchanged. The earlier bundled EWS dependency and
 its XML/Ada requirement have been removed from the current branch tree.
 See [WEB_EXPERIMENT.md](../WEB_EXPERIMENT.md) for limitations and
 verification status.

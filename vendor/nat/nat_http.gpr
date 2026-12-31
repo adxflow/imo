@@ -1,0 +1,19 @@
+-- Standalone public NAT.Web API, without a GUI backend or native GUI libraries.
+project NAT_HTTP is
+   for Languages use ("Ada");
+   for Source_Dirs use ("src/public", "src/web", "examples", "tests");
+   for Source_Files use
+     ("nat.ads", "nat-web.ads", "nat-web.adb",
+      "nat-web-requests.ads", "nat-web-requests.adb",
+      "nat-web-responses.ads", "nat-web-responses.adb",
+      "nat-web-server.ads", "nat-web-server.adb",
+      "nat-web-protocol.ads", "nat-web-protocol.adb",
+      "web_server.adb", "test_web_server.adb");
+   for Main use ("web_server.adb", "test_web_server.adb");
+   for Object_Dir use "obj/http";
+   for Exec_Dir use "bin";
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2012", "-gnata", "-g", "-gnatwa");
+   end Compiler;
+end NAT_HTTP;

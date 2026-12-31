@@ -1,15 +1,17 @@
 with Ada.Exceptions;
 with Ada.Strings.Fixed;
 with Ada.Text_IO;
+with NAT.Web.Protocol;
 with GNAT.Sockets; use GNAT.Sockets;
 
-package body NAT.Backend.Web.Server is
-   Port : constant Port_Type := 8088;
+package body NAT.Web.Server is
 
    procedure Run
-     (Handler : not null access function
-        (Request : HTTP.Request_Type) return String;
-      Continue : not null access function return Boolean) is
+     (Handler : not null access procedure
+        (Request : Requests.Request_Type;
+         Response : in out Responses.Response_Type);
+      Continue : access function return Boolean := null;
+      Port : NAT.Web.Port_Type := 8088) is
       Listener, Client : Socket_Type := No_Socket;
       Address : Sock_Addr_Type;
 
@@ -27,17 +29,17 @@ package body NAT.Backend.Web.Server is
       begin
          Create_Socket (Listener);
          Set_Socket_Option (Listener, Socket_Level, (Reuse_Address, True));
-         Address := (Family => Family_Inet, Addr => Inet_Addr ("127.0.0.1"), Port => Port);
+         Address := (Family => Family_Inet, Addr => Inet_Addr ("127.0.0.1"), Port => GNAT.Sockets.Port_Type (Port));
          Bind_Socket (Listener, Address);
          Listen_Socket (Listener);
       exception
          when E : Socket_Error =>
-            raise Backend_Error with "Cannot start NAT Web: " & Ada.Exceptions.Exception_Message (E);
+            raise Server_Error with "Cannot start NAT Web: " & Ada.Exceptions.Exception_Message (E);
       end;
       Ada.Text_IO.Put_Line
         ("NAT Web: http://127.0.0.1:" &
-         Ada.Strings.Fixed.Trim (Port_Type'Image (Port), Ada.Strings.Both) & "/");
-      while Continue.all loop
+         Ada.Strings.Fixed.Trim (NAT.Web.Port_Type'Image (Port), Ada.Strings.Both) & "/");
+      while Continue = null or else Continue.all loop
          begin
             Accept_Socket (Listener, Client, Address);
             Set_Socket_Option (Client, Socket_Level, (Receive_Timeout, 3.0));
@@ -46,7 +48,7 @@ package body NAT.Backend.Web.Server is
             when Socket_Error => Close_Client;
          end;
          if Client /= No_Socket then
-            HTTP.Serve (Client, Port, Handler);
+            Protocol.Serve (Client, Port, Handler);
             Close_Client;
          end if;
       end loop;
@@ -63,4 +65,4 @@ package body NAT.Backend.Web.Server is
          end if;
          raise;
    end Run;
-end NAT.Backend.Web.Server;
+end NAT.Web.Server;

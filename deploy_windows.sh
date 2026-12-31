@@ -2,7 +2,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-output=../../bin
+output=bin
 executable=${1:-imo_gui.exe}
 objdump_tool=/ucrt64/bin/objdump.exe
 if [[ ! -x "$objdump_tool" ]]; then

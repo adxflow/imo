@@ -23,7 +23,7 @@ case "$backend" in
         export NAT_GTK_LIBS
         ;;
     wxwidgets)
-        . ../../vendor/nat/wx-env.sh
+        . vendor/nat/wx-env.sh
         ;;
     mock) ;;
 esac

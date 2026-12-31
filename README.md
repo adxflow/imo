@@ -406,14 +406,14 @@ still required for the corresponding real GUI backend.
 Build using GTK 3 (requires GNAT, GPRbuild, pkg-config and GTK 3 development libraries):
 
 ```sh
-./src/gui/build.sh
+./build-gui.sh
 ./bin/imo_gui
 ```
 
 For wxWidgets (requires wx-config and wxWidgets development libraries):
 
 ```sh
-./src/gui/build.sh wxwidgets
+./build-gui.sh wxwidgets
 ./bin/imo_gui
 ```
 
@@ -421,10 +421,10 @@ For persistent SQLite storage, install the SQLite development library
 (e.g. `libsqlite3-dev` on Debian-based Linux), then choose either GTK or wxWidgets:
 
 ```sh
-./src/gui/build.sh gtk sqlite
+./build-gui.sh gtk sqlite
 ./bin/imo_gui_sqlite
 # Alternatively:
-./src/gui/build.sh wxwidgets sqlite
+./build-gui.sh wxwidgets sqlite
 ./bin/imo_gui_sqlite
 ```
 
@@ -439,14 +439,14 @@ to continue editing.
 Do not start concurrent writers; back up the database while the application
 is closed. Local database and SQLite sidecar files are ignored by Git.
 The temporary and persistent SQLite binaries and object directories remain separate.
-For GNAT Studio, open `src/gui/gui.gpr` and choose the
+For GNAT Studio, open `gui.gpr` and choose the
 `IMO_STORAGE` and `NAT_BACKEND` scenarios.
 
 On Windows, the GUI uses wxWidgets (wxMSW) with MSYS2 UCRT64. From
 PowerShell in the repository root:
 
 ```powershell
-.\src\gui\build_windows.bat
+.\build_windows.bat
 .\bin\imo_gui.exe
 ```
 
@@ -468,7 +468,7 @@ adding wxWidgets DLLs to PATH. No GTK installation is required for wxMSW.
 For the persistent SQLite wxMSW build, run from PowerShell:
 
 ```powershell
-.\src\gui\build_windows.bat -XIMO_STORAGE=sqlite
+.\build_windows.bat -XIMO_STORAGE=sqlite
 .\bin\imo_gui_sqlite.exe
 ```
 
@@ -483,7 +483,7 @@ The application and every entity page use the same public NAT API as GTK
 and wxWidgets. This build keeps a separate executable and console diagnostics. From the repository root in PowerShell:
 
 ```powershell
-.\src\gui\build_win32.bat -largs "-LC:\msys64\ucrt64\lib"
+.\build_win32.bat -largs "-LC:\msys64\ucrt64\lib"
 $env:Path = "C:\msys64\ucrt64\bin;$env:Path"
 .\bin\imo_gui_win32.exe
 ```
@@ -494,7 +494,7 @@ using the default MSYS2 path can be started as follows (adjust the library
 and DLL paths if MSYS2 is installed elsewhere):
 
 ```powershell
-.\src\gui\build_win32.bat -XIMO_STORAGE=sqlite -largs "-LC:\msys64\ucrt64\lib"
+.\build_win32.bat -XIMO_STORAGE=sqlite -largs "-LC:\msys64\ucrt64\lib"
 $env:Path = "C:\msys64\ucrt64\bin;$env:Path"
 .\bin\imo_gui_win32_sqlite.exe
 ```
@@ -525,7 +525,7 @@ See [vendor/README.md](vendor/README.md) for the snapshot provenance and native 
 The mock backend can be used to compile without native GUI libraries:
 
 ```sh
-./src/gui/build.sh mock
+./build-gui.sh mock
 ```
 
 A separate mock-backend smoke test exercises the field/selector components,
@@ -533,7 +533,7 @@ identity mapping, and rebuilding and refreshing the overview and all fifteen pop
 It does not run the native desktop event loop.
 
 ```sh
-./src/gui/build.sh mock test_gui_components.adb
+./build-gui.sh mock test_gui_components.adb
 ./bin/test_gui_components
 ```
 

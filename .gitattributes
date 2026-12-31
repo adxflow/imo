@@ -1,5 +1,5 @@
-src/gui/build_windows.sh text eol=lf
-src/gui/deploy_windows.sh text eol=lf
+build_windows.sh text eol=lf
+deploy_windows.sh text eol=lf
 vendor/nat/build-win32.bat text eol=crlf
 vendor/nat/tests/run-win32.bat text eol=crlf
-src/gui/build_win32.bat text eol=crlf
+build_win32.bat text eol=crlf

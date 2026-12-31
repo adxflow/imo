@@ -9,21 +9,33 @@ with IMO.GUI.Components.Selector; use IMO.GUI.Components.Selector;
 with IMO.GUI.Components.Lease_Selector;
 with IMO.GUI.Components.Field; use IMO.GUI.Components.Field;
 with IMO.GUI.Components.Editor; use IMO.GUI.Components.Editor;
-with IMO.GUI.Components.Table;
+with NAT.Labels;
+with NAT.Layout;
 with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
 with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
 package body IMO.GUI.Rents is
    Items : IMO.Rents.Rent_List_Type;
    Table_Card : NAT.Panels.Panel_Type;
-   Table : IMO.GUI.Components.Table.Table_Type;
+   Filter_Row : NAT.Panels.Panel_Type;
+   Filter_Label : NAT.Labels.Label_Type;
+   Filter_Leases : IMO.Leases.Lease_List_Type;
    Editor : Editor_Type;
    Lease_Field : Selector_Field_Type;
    Month_Field : Entry_Field_Type;
    Base_Rent_Field : Entry_Field_Type;
    Service_Charges_Field : Entry_Field_Type;
    Info_Field : Entry_Field_Type;
-   Editor_Id : Id_Type := No_Id;
+
+   -- Row 1 means "Alle"; the following rows map to saved lease records.
+   function Selected_Lease_Id return Id_Type is
+      Row : constant Natural := Lease_Filter.Get_Selected;
+   begin
+      if Row <= 1 or else Row - 1 > Filter_Leases.Count then
+         return No_Id;
+      end if;
+      return Filter_Leases.Element (Positive (Row - 1)).Id;
+   end Selected_Lease_Id;
 
    procedure Clear_Errors is
    begin
@@ -45,7 +57,11 @@ package body IMO.GUI.Rents is
       Base_Rent_Field.Set_Text ("");
       Service_Charges_Field.Set_Text ("");
       Info_Field.Set_Text ("");
-      Lease_Field.Select_Only_Item;
+      if Selected_Lease_Id = No_Id then
+         Lease_Field.Select_Only_Item;
+      else
+         Lease_Field.Set_Id (Selected_Lease_Id);
+      end if;
       Editor.Set_Status ("");
    end Reset_Form;
 
@@ -94,12 +110,17 @@ package body IMO.GUI.Rents is
       end;
    end Copy_Form;
 
-   procedure Refresh is
+   procedure Refresh_Table is
+      Row : constant Natural := Lease_Filter.Get_Selected;
       New_Items : IMO.Rents.Rent_List_Type;
    begin
-      New_Items.Load;
+      if Row <= 1 or else Row - 1 > Filter_Leases.Count then
+         New_Items.Load;
+      else
+         New_Items.Load (Filter_Leases.Element (Positive (Row - 1)));
+      end if;
+      -- Items and table rows must always describe the same filtered snapshot.
       Items := New_Items;
-      IMO.GUI.Components.Lease_Selector.Load (Lease_Field);
       Table.Clear;
       for Item of Items loop
          Table.Add_Row ((Text (Image (Item.Id)),
@@ -111,6 +132,34 @@ package body IMO.GUI.Rents is
                          Text (Money_Image (IMO.Rents.Get_Total (Item)))));
       end loop;
       Reset_Form;
+   end Refresh_Table;
+
+   overriding procedure On_Change (Item : in out Lease_Filter_Type) is
+      pragma Unreferenced (Item);
+   begin
+      Refresh_Table;
+   end On_Change;
+
+   procedure Refresh is
+      Previous_Id : constant Id_Type := Selected_Lease_Id;
+      Selected_Row : Positive := 1;
+   begin
+      IMO.GUI.Components.Lease_Selector.Load (Lease_Field);
+      Filter_Leases.Load;
+      Lease_Filter.Clear;
+      Lease_Filter.Add_Item ("Alle");
+      for I in Filter_Leases.First_Index .. Filter_Leases.Last_Index loop
+         declare
+            Id : constant Id_Type := Filter_Leases.Element (I).Id;
+         begin
+            Lease_Filter.Add_Item (Lease_Field.Get_Caption (Id));
+            if Id = Previous_Id then
+               Selected_Row := I + 1;
+            end if;
+         end;
+      end loop;
+      Lease_Filter.Set_Selected (Selected_Row);
+      Refresh_Table;
    end Refresh;
 
    function Save_Entity return Boolean is
@@ -212,7 +261,21 @@ package body IMO.GUI.Rents is
    procedure Build (Parent : in out NAT.Panels.Panel_Type) is
    begin
       Table.Set_Handler (Load_Form'Access);
-      Create_Table (Table_Card, Parent, Table, "Mietvertrag");
+      Table_Card.Create (Parent);
+      Table_Card.Set_Layout (NAT.Layout.Vertical, Padding => 16, Spacing => 8);
+      Style_Card (Table_Card);
+      Filter_Row.Create (Table_Card, Expand => False);
+      Filter_Row.Set_Layout (NAT.Layout.Horizontal, Padding => 0, Spacing => 8);
+      Filter_Label.Create (Filter_Row, "Mietvertrag");
+      Style_Label (Filter_Label, Muted);
+      Filter_Label.Set_Expansion (Horizontal => False, Vertical => False);
+      Lease_Filter.Create (Filter_Row);
+      Lease_Filter.Set_Expansion (Horizontal => False, Vertical => False);
+      Lease_Filter.Set_Minimum_Size (240);
+      Table.Create (Table_Card);
+      Style_Table (Table);
+      Table.Add_Column ("ID", 55);
+      Table.Add_Column ("Mietvertrag", 140);
       Table.Add_Column ("Monat (JJJJ-MM-01)", 120);
       Table.Add_Column ("Kaltmiete (€)", 120);
       Table.Add_Column ("Nebenkosten (€)", 120);

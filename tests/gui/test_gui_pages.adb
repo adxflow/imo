@@ -16,6 +16,7 @@ with IMO.Leases;
 with IMO.GUI.Leases;
 with IMO.Rents;
 with IMO.GUI.Rents;
+with IMO.GUI.Rents.Test;
 with IMO.Payments;
 with IMO.GUI.Payments;
 with IMO.Deposits;
@@ -234,6 +235,10 @@ begin
    Check_Page (IMO.GUI.Tenants.Build'Access, IMO.GUI.Tenants.Refresh'Access);
    Check_Page (IMO.GUI.Leases.Build'Access, IMO.GUI.Leases.Refresh'Access);
    Check_Page (IMO.GUI.Rents.Build'Access, IMO.GUI.Rents.Refresh'Access);
+   Panel.Create (Window);
+   Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 0);
+   IMO.GUI.Rents.Test.Exercise (Panel);
+   Panel.Destroy;
    Check_Page (IMO.GUI.Payments.Build'Access, IMO.GUI.Payments.Refresh'Access);
    Check_Page (IMO.GUI.Deposits.Build'Access, IMO.GUI.Deposits.Refresh'Access);
    Check_Page (IMO.GUI.Billing.Build'Access, IMO.GUI.Billing.Refresh'Access);

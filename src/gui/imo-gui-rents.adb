@@ -338,7 +338,7 @@ package body IMO.GUI.Rents is
       Style_Table (Table);
       Table.Add_Column ("ID", 55);
       Table.Add_Column ("Mietvertrag", 140);
-      Table.Add_Column ("Monat (JJJJ-MM-01)", 120);
+      Table.Add_Column ("Monat", 120);
       Table.Add_Column ("Kaltmiete (€)", 120);
       Table.Add_Column ("Nebenkosten (€)", 120);
       Table.Add_Column ("Info", 140);

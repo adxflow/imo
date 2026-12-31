@@ -88,6 +88,33 @@ Standalone tests (ports 8088 and 8089 must be free):
 ./vendor/nat/tests/run-http.sh
 ```
 
+The standalone suite starts actual Ada server processes and exercises them
+over TCP on loopback, without mocking the transport. It checks response
+status, headers, byte-exact UTF-8 and binary bodies, HEAD/204/304 framing,
+redirects, request parsing, size boundaries, malformed requests, fragmented
+data, stalled and aborted connections, callback failure and server restart.
+
+By default, the load test sends 10,000 requests: half sequential, half from
+eight concurrent clients. Every request has a unique ID and the response
+must reproduce the ID and payload exactly; the handler's count must match
+the number sent. No request is retried. The suite reports throughput and
+p50/p95/p99/maximum latency, checks idle socket/descriptor counts on Linux,
+and reports RSS before and after the load (not a proof of leak freedom).
+
+For a longer workload:
+
+```sh
+NAT_HTTP_REQUESTS=100000 NAT_HTTP_WORKERS=16 ./vendor/nat/tests/run-http.sh
+```
+
+The request count must be between 2 and 1,000,000, and the worker count
+between 1 and 16. Stop any running example before testing. Larger workloads
+depend on the host's available sockets, ephemeral ports and other resources.
+There is no imposed performance target: measurements are for the local
+machine. Concurrent clients exercise a synchronous single-handler server,
+not parallel handler execution. This is a regression and local stress suite,
+not an exhaustive HTTP conformance or production security certification.
+
 ## Implementation
 
 - `NAT.Backend.Web`: typed driver/wrappers, application lifecycle and event
@@ -149,8 +176,8 @@ actual navigation, saving a synthetic property with escaped UTF-8 characters,
 stale-form rejection, selecting the correct record, fail-closed deletion and
 clean exit. Port 8088 must be free.
 
-**Verification status:** the earlier EWS-free Ada HTTP GUI compiled and
-ran successfully in the user's browser. The public NAT.Web extraction
-and standalone examples require fresh Ada compilation and runtime
-verification. GNAT/GPRbuild are not available in the editing environment;
-do not merge until both HTTP/GUI test suites and a real browser check pass.
+**Verification status:** the user successfully compiled and ran the public
+NAT.Web extraction, original standalone tests and GUI integration tests.
+The expanded standalone response and stress tests require a new Ada build
+and runtime verification. GNAT/GPRbuild are not available in the editing
+environment; run both test suites before merging.

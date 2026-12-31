@@ -40,6 +40,7 @@ with IMO.GUI.Metertypes;
 with IMO.GUI.Building_Meters;
 with IMO.GUI.Unit_Meters;
 with IMO.GUI.Building_Meter_Readings;
+with IMO.GUI.Building_Meter_Readings.Test;
 with IMO.GUI.Unit_Meter_Readings;
 
 procedure Test_GUI_Pages is
@@ -230,6 +231,10 @@ begin
    Check_Page (IMO.GUI.Building_Meters.Build'Access, IMO.GUI.Building_Meters.Refresh'Access);
    Check_Page (IMO.GUI.Unit_Meters.Build'Access, IMO.GUI.Unit_Meters.Refresh'Access);
    Check_Page (IMO.GUI.Building_Meter_Readings.Build'Access, IMO.GUI.Building_Meter_Readings.Refresh'Access);
+   Panel.Create (Window);
+   Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 0);
+   IMO.GUI.Building_Meter_Readings.Test.Exercise (Panel);
+   Panel.Destroy;
    Check_Page (IMO.GUI.Unit_Meter_Readings.Build'Access, IMO.GUI.Unit_Meter_Readings.Refresh'Access);
    Check_Page (IMO.GUI.Invoices.Build'Access, IMO.GUI.Invoices.Refresh'Access);
    Check_Page (IMO.GUI.Tenants.Build'Access, IMO.GUI.Tenants.Refresh'Access);

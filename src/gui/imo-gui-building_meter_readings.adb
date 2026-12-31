@@ -3,23 +3,72 @@ with IMO.Types; use IMO.Types;
 with IMO.Building_Meter_Readings;
 with IMO.Building_Meters;
 with Ada.Calendar;
-with IMO.GUI.Components.Field; use IMO.GUI.Components.Field;
-with IMO.GUI.Components.Selector; use IMO.GUI.Components.Selector;
+with Ada.Calendar.Formatting;
+with Ada.Containers.Vectors;
 with IMO.GUI.Components.Editor; use IMO.GUI.Components.Editor;
-with IMO.GUI.Components.Table;
+with NAT.Labels;
+with NAT.Layout;
 with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
 with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
 package body IMO.GUI.Building_Meter_Readings is
-   Items : IMO.Building_Meter_Readings.Building_Meter_Reading_List_Type;
+   -- Keep all readings for validation, and a separate snapshot for visible rows.
+   All_Items, Items : IMO.Building_Meter_Readings.Building_Meter_Reading_List_Type;
    Table_Card : NAT.Panels.Panel_Type;
-   Table : IMO.GUI.Components.Table.Table_Type;
+   Filter_Row, Meter_Filter_Panel, Year_Filter_Panel : NAT.Panels.Panel_Type;
+   Filter_Label, Year_Label : NAT.Labels.Label_Type;
    Editor : Editor_Type;
-   Meter_Field : Selector_Field_Type;
-   Date_Field : Entry_Field_Type;
-   Value_Field : Entry_Field_Type;
    Meters : IMO.Building_Meters.Building_Meter_List_Type;
-   Editor_Id : Id_Type := No_Id;
+
+   package Year_Vectors is new Ada.Containers.Vectors
+     (Index_Type => Positive, Element_Type => Ada.Calendar.Year_Number);
+   Filter_Years : Year_Vectors.Vector;
+
+   -- Row 1 means "Alle"; the following rows map to saved meters.
+   function Selected_Meter_Id return Id_Type is
+      Row : constant Natural := Meter_Filter.Get_Selected;
+   begin
+      if Row <= 1 or else Row - 1 > Meters.Count then
+         return No_Id;
+      end if;
+      return Meters.Element (Positive (Row - 1)).Id;
+   end Selected_Meter_Id;
+
+   function Reading_Year (Date : Time_Type) return Ada.Calendar.Year_Number is
+     (Ada.Calendar.Formatting.Year (Ada.Calendar.Time (Date), Time_Zone => 0));
+
+   function Selected_Year return Natural is
+      Row : constant Natural := Year_Filter.Get_Selected;
+   begin
+      if Row <= 1 or else Row - 1 > Filter_Years.Last_Index then
+         return 0;
+      end if;
+      return Filter_Years.Element (Positive (Row - 1));
+   end Selected_Year;
+
+   procedure Refresh_Years is
+      Previous_Year : constant Natural := Selected_Year;
+      Present : array (Ada.Calendar.Year_Number) of Boolean := (others => False);
+      Selected_Row : Positive := 1;
+   begin
+      -- Available years are independent of the selected meter.
+      for Item of All_Items loop
+         Present (Reading_Year (Item.Date)) := True;
+      end loop;
+      Year_Filter.Clear;
+      Filter_Years.Clear;
+      Year_Filter.Add_Item ("Alle");
+      for Year in reverse Ada.Calendar.Year_Number loop
+         if Present (Year) then
+            Filter_Years.Append (Year);
+            Year_Filter.Add_Item (Image (Year));
+            if Year = Previous_Year then
+               Selected_Row := Filter_Years.Last_Index + 1;
+            end if;
+         end if;
+      end loop;
+      Year_Filter.Set_Selected (Selected_Row);
+   end Refresh_Years;
 
    procedure Clear_Errors is
    begin
@@ -36,7 +85,11 @@ package body IMO.GUI.Building_Meter_Readings is
       Table.Select_Row (0);
       Date_Field.Set_Text ("");
       Value_Field.Set_Text ("");
-      Meter_Field.Select_Only_Item;
+      if Selected_Meter_Id = No_Id then
+         Meter_Field.Select_Only_Item;
+      else
+         Meter_Field.Set_Id (Selected_Meter_Id);
+      end if;
       Editor.Set_Status ("");
    end Reset_Form;
 
@@ -61,26 +114,56 @@ package body IMO.GUI.Building_Meter_Readings is
       end;
    end Load_Form;
 
-   procedure Refresh is
-      New_Items : IMO.Building_Meter_Readings.Building_Meter_Reading_List_Type;
-      Meter_List : IMO.Building_Meters.Building_Meter_List_Type;
+   procedure Refresh_Table is
+      Meter_Id : constant Id_Type := Selected_Meter_Id;
+      Year : constant Natural := Selected_Year;
    begin
-      New_Items.Load;
-      Meter_List.Load;
-      Items := New_Items;
-      Meters := Meter_List;
-      Meter_Field.Clear;
-      for Item of Meter_List loop
-         Meter_Field.Add_Item (Item.Id, To_String (Item.Number) & " (#" & Image (Item.Id) & ")");
-      end loop;
+      Items.Clear;
       Table.Clear;
-      for Item of Items loop
-         Table.Add_Row ((Text (Image (Item.Id)),
-                         Text (Meter_Field.Get_Caption (Item.Building_Meter_Id)),
-                         Text (Date_Image (Item.Date)),
-                         Text (Reading_Image (Item.Value))));
+      for Item of All_Items loop
+         if (Meter_Id = No_Id or else Item.Building_Meter_Id = Meter_Id)
+           and then (Year = 0 or else Reading_Year (Item.Date) = Year)
+         then
+            Items.Append (Item);
+            Table.Add_Row ((Text (Image (Item.Id)),
+                            Text (Meter_Field.Get_Caption (Item.Building_Meter_Id)),
+                            Text (Date_Image (Item.Date)),
+                            Text (Reading_Image (Item.Value))));
+         end if;
       end loop;
       Reset_Form;
+   end Refresh_Table;
+
+   overriding procedure On_Change (Item : in out Filter_Type) is
+      pragma Unreferenced (Item);
+   begin
+      Refresh_Table;
+   end On_Change;
+
+   procedure Refresh is
+      Previous_Id : constant Id_Type := Selected_Meter_Id;
+      Selected_Row : Positive := 1;
+   begin
+      All_Items.Load;
+      Meters.Load;
+      Meter_Field.Clear;
+      Meter_Filter.Clear;
+      Meter_Filter.Add_Item ("Alle");
+      for I in Meters.First_Index .. Meters.Last_Index loop
+         declare
+            Item : constant IMO.Building_Meters.Building_Meter_Record_Type := Meters.Element (I);
+            Caption : constant String := To_String (Item.Number) & " (#" & Image (Item.Id) & ")";
+         begin
+            Meter_Field.Add_Item (Item.Id, Caption);
+            Meter_Filter.Add_Item (Caption);
+            if Item.Id = Previous_Id then
+               Selected_Row := I + 1;
+            end if;
+         end;
+      end loop;
+      Meter_Filter.Set_Selected (Selected_Row);
+      Refresh_Years;
+      Refresh_Table;
    end Refresh;
 
    function Save_Entity return Boolean is
@@ -128,7 +211,7 @@ package body IMO.GUI.Building_Meter_Readings is
                then
                   Date_Field.Set_Error ("Außerhalb des Einbauzeitraums");
                else
-                  for Reading of Items loop
+                  for Reading of All_Items loop
                      if Reading.Id /= Editor_Id and then Reading.Building_Meter_Id = Meter.Id
                        and then Reading.Date = Date
                      then
@@ -178,7 +261,36 @@ package body IMO.GUI.Building_Meter_Readings is
    procedure Build (Parent : in out NAT.Panels.Panel_Type) is
    begin
       Table.Set_Handler (Load_Form'Access);
-      Create_Table (Table_Card, Parent, Table, "Zähler");
+      Table_Card.Create (Parent);
+      Table_Card.Set_Layout (NAT.Layout.Vertical, Padding => 16, Spacing => 8);
+      Style_Card (Table_Card);
+      Filter_Row.Create (Table_Card, Expand => False);
+      Filter_Row.Set_Layout (NAT.Layout.Horizontal, Padding => 0, Spacing => 8);
+
+      Meter_Filter_Panel.Create (Filter_Row, Expand => False);
+      Meter_Filter_Panel.Set_Expansion (Horizontal => False, Vertical => False);
+      Meter_Filter_Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 3);
+      Filter_Label.Create (Meter_Filter_Panel, "Zähler");
+      Style_Label (Filter_Label, Muted);
+      Filter_Label.Set_Expansion (Horizontal => True, Vertical => False);
+      Meter_Filter.Create (Meter_Filter_Panel);
+      Meter_Filter.Set_Expansion (Horizontal => True, Vertical => False);
+      Meter_Filter.Set_Minimum_Size (240);
+
+      Year_Filter_Panel.Create (Filter_Row, Expand => False);
+      Year_Filter_Panel.Set_Expansion (Horizontal => False, Vertical => False);
+      Year_Filter_Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 3);
+      Year_Label.Create (Year_Filter_Panel, "Jahr");
+      Style_Label (Year_Label, Muted);
+      Year_Label.Set_Expansion (Horizontal => True, Vertical => False);
+      Year_Filter.Create (Year_Filter_Panel);
+      Year_Filter.Set_Expansion (Horizontal => True, Vertical => False);
+      Year_Filter.Set_Minimum_Size (100);
+
+      Table.Create (Table_Card);
+      Style_Table (Table);
+      Table.Add_Column ("ID", 55);
+      Table.Add_Column ("Zähler", 140);
       Table.Add_Column ("Datum", 150);
       Table.Add_Column ("Zählerstand", 160);
       Editor.Create (Parent, "Neuer Gebäudezählerstand", Perform'Access);

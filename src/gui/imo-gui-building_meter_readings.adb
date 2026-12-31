@@ -58,7 +58,7 @@ package body IMO.GUI.Building_Meter_Readings is
       Year_Filter.Clear;
       Filter_Years.Clear;
       Year_Filter.Add_Item ("Alle");
-      for Year in reverse Ada.Calendar.Year_Number loop
+      for Year in Ada.Calendar.Year_Number loop
          if Present (Year) then
             Filter_Years.Append (Year);
             Year_Filter.Add_Item (Image (Year));

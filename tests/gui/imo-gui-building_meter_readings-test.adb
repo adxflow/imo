@@ -68,13 +68,13 @@ package body IMO.GUI.Building_Meter_Readings.Test is
              Year_Filter.Get_Selected = 1 and then Table.Row_Count = 3,
              "All building meter readings displayed by default");
 
-      Select_Year (2);
+      Select_Year (3);
       Check (Table.Row_Count = 1 and then
              Table.Get_Cell (1, 1) = Image (Later_Reading.Get_Id),
              "Newest year across all meters");
-      Select_Year (3);
-      Check (Table.Row_Count = 2, "Older year across all meters");
       Select_Year (2);
+      Check (Table.Row_Count = 2, "Older year across all meters");
+      Select_Year (3);
       Select_Meter (2);
       Check (Table.Row_Count = 0, "First meter has no readings in selected year");
       Select_Meter (3);
@@ -91,7 +91,7 @@ package body IMO.GUI.Building_Meter_Readings.Test is
 
       Select_Year (1);
       Check (Table.Row_Count = 2, "All years for selected meter");
-      Select_Year (3);
+      Select_Year (2);
       Check (Table.Row_Count = 1 and then
              Table.Get_Cell (1, 1) = Image (Second_Reading.Get_Id),
              "Selected meter and older year");
@@ -100,10 +100,10 @@ package body IMO.GUI.Building_Meter_Readings.Test is
       Check (Editor_Id = Second_Reading.Get_Id, "Filtered reading editor identity");
       Refresh;
       Check (Meter_Filter.Get_Selected = 3 and then
-             Year_Filter.Get_Selected = 3 and then Table.Row_Count = 1
+             Year_Filter.Get_Selected = 2 and then Table.Row_Count = 1
              and then Editor_Id = No_Id, "Both filters retained on refresh");
 
-      Select_Year (2);
+      Select_Year (3);
       Later_Reading.Delete;
       Refresh;
       Check (Meter_Filter.Get_Selected = 3 and then

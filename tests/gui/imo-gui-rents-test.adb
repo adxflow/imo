@@ -76,14 +76,14 @@ package body IMO.GUI.Rents.Test is
              Year_Filter.Get_Selected = 1 and then Table.Row_Count = 3,
              "All rents displayed by default");
 
-      -- Years are distinct, newest first, and combine with the lease filter.
-      Select_Year (2);
+      -- Years are distinct, oldest first, and combine with the lease filter.
+      Select_Year (3);
       Check (Table.Row_Count = 1 and then
              Table.Get_Cell (1, 1) = Image (Later_Rent.Get_Id),
              "Newest year across all leases");
-      Select_Year (3);
-      Check (Table.Row_Count = 2, "Older year across all leases");
       Select_Year (2);
+      Check (Table.Row_Count = 2, "Older year across all leases");
+      Select_Year (3);
       Select_Filter (2);
       Check (Table.Row_Count = 0, "Lease without rents in selected year");
       Select_Filter (3);
@@ -92,7 +92,7 @@ package body IMO.GUI.Rents.Test is
              "Selected lease and newest year");
       Select_Year (1);
       Check (Table.Row_Count = 2, "All years for selected lease");
-      Select_Year (3);
+      Select_Year (2);
       Check (Table.Row_Count = 1 and then
              Table.Get_Cell (1, 1) = Image (Second_Rent.Get_Id),
              "Selected lease and older year");
@@ -101,9 +101,9 @@ package body IMO.GUI.Rents.Test is
       Check (Editor_Id = Second_Rent.Get_Id, "Combined filter row identity");
       Refresh;
       Check (Lease_Filter.Get_Selected = 3 and then
-             Year_Filter.Get_Selected = 3 and then Table.Row_Count = 1,
+             Year_Filter.Get_Selected = 2 and then Table.Row_Count = 1,
              "Both filters retained on refresh");
-      Select_Year (2);
+      Select_Year (3);
       Later_Rent.Delete;
       Refresh;
       Check (Lease_Filter.Get_Selected = 3 and then

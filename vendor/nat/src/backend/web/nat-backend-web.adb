@@ -167,7 +167,13 @@ package body NAT.Backend.Web is
                               if Ch = Character'Val (0) then raise Constraint_Error; end if;
                            end loop;
                         when Selector =>
-                           U.Index := Natural'Value (Value);
+                           if Value = "" and then
+                             Instance.Selectors.Element (H).Items.Is_Empty
+                           then
+                              U.Index := 0;
+                           else
+                              U.Index := Natural'Value (Value);
+                           end if;
                            if U.Index > Natural (Instance.Selectors.Element (H).Items.Length) then
                               raise Constraint_Error;
                            end if;

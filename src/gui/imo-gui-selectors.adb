@@ -1,3 +1,4 @@
+with IMO.Types; use IMO.Types;
 with IMO.GUI.Style;
 with IMO.GUI.Utils;
 

@@ -1,6 +1,5 @@
 with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded;
-with IMO.Types; use IMO.Types;
 with NAT.Labels;
 with NAT.Panels;
 with NAT.Selectors;

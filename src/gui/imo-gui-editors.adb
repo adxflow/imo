@@ -1,3 +1,4 @@
+with IMO.Types; use IMO.Types;
 with Ada.Exceptions;
 with NAT.Layout;
 with NAT.Styles;

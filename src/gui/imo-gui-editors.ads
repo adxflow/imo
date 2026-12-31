@@ -1,4 +1,3 @@
-with IMO.Types; use IMO.Types;
 with NAT.Buttons;
 with NAT.Checkboxes;
 with NAT.Labels;

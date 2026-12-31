@@ -36,6 +36,14 @@ package body NAT.Net.Connections is
       Backend.Connection_Type'Class (Object.all).Connection_Receive (Data, Last, Timeout);
    end Receive;
 
+   procedure Shutdown
+     (Item : in out Connection_Type;
+      Mode : Shutdown_Type) is
+      Object : constant Objects.Object_Access := Objects.Native (Item);
+   begin
+      Backend.Connection_Type'Class (Object.all).Connection_Shutdown (Mode);
+   end Shutdown;
+
    procedure Close (Item : in out Connection_Type) is
    begin
       Objects.Close (Item);

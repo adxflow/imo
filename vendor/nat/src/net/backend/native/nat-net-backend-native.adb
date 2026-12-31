@@ -37,7 +37,10 @@ package body NAT.Net.Backend.Native is
    overriding function Object_Is_Open (Item : Socket_Object) return Boolean;
    overriding procedure Finalize (Item : in out Socket_Object);
 
-   type Native_Connection is new Socket_Object and Connection_Type with null record;
+   type Native_Connection is new Socket_Object and Connection_Type with record
+      Send_Shutdown    : Boolean := False;
+      Receive_Shutdown : Boolean := False;
+   end record;
 
    overriding procedure Connection_Send
      (Item    : in out Native_Connection;
@@ -49,6 +52,10 @@ package body NAT.Net.Backend.Native is
       Data    : out Data_Type;
       Last    : out Stream_Element_Offset;
       Timeout : Timeout_Type := Default_Timeout);
+
+   overriding procedure Connection_Shutdown
+     (Item : in out Native_Connection;
+      Mode : Shutdown_Type);
 
    type Native_Listener is new Socket_Object and Listener_Type with null record;
 
@@ -181,6 +188,9 @@ package body NAT.Net.Backend.Native is
    begin
       Require_Open (Item);
       if Data'Length = 0 then return; end if;
+      if Item.Send_Shutdown then
+         raise Network_Error with "Send direction is shut down";
+      end if;
       if Data'First = Stream_Element_Offset'First then
          raise Network_Error with "Buffer cannot represent end of stream";
       end if;
@@ -221,11 +231,43 @@ package body NAT.Net.Backend.Native is
       if Data'First = Stream_Element_Offset'First then
          raise Network_Error with "Buffer cannot represent end of stream";
       end if;
+      if Item.Receive_Shutdown then
+         -- Define EOF consistently, even on systems that retain unread
+         -- buffered data after SHUT_RD.
+         Last := Data'First - 1;
+         return;
+      end if;
       Set_Socket_Option (Item.Handle, Socket_Level, (Receive_Timeout, Timeout));
       Receive_Socket (Item.Handle, Data, Last);
    exception
       when E : Socket_Error => Raise_Network (E);
    end Connection_Receive;
+
+   overriding procedure Connection_Shutdown
+     (Item : in out Native_Connection;
+      Mode : Shutdown_Type) is
+      Stop_Send : constant Boolean :=
+        (Mode in NAT.Net.Send | NAT.Net.Both) and then not Item.Send_Shutdown;
+      Stop_Receive : constant Boolean :=
+        (Mode in NAT.Net.Receive | NAT.Net.Both) and then not Item.Receive_Shutdown;
+   begin
+      Require_Open (Item);
+      if Stop_Send and Stop_Receive then
+         Shutdown_Socket (Item.Handle, Shut_Read_Write);
+      elsif Stop_Send then
+         Shutdown_Socket (Item.Handle, Shut_Write);
+      elsif Stop_Receive then
+         Shutdown_Socket (Item.Handle, Shut_Read);
+      else
+         return;
+      end if;
+
+      -- Publish only a successful native shutdown; no resources are freed.
+      Item.Send_Shutdown := Item.Send_Shutdown or Stop_Send;
+      Item.Receive_Shutdown := Item.Receive_Shutdown or Stop_Receive;
+   exception
+      when E : Socket_Error => Raise_Network (E);
+   end Connection_Shutdown;
 
    overriding function Listener_Create
      (Driver : in out Native_Driver;

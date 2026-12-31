@@ -8,6 +8,8 @@ package NAT.Net is
    subtype Timeout_Type is Duration range 0.001 .. 3_600.0;
    Default_Timeout : constant Timeout_Type := 5.0;
 
+   type Shutdown_Type is (Send, Receive, Both);
+
    Network_Error : exception;
    Timeout_Error : exception;
 

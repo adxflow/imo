@@ -115,10 +115,11 @@ def ada_client_against_python():
                 sock.settimeout(5)
                 message = b"Hello NAT.Net!"
                 assert read_exact(sock, len(message)) == message
+                # Ada must half-close its write direction before reading our reply.
+                assert sock.recv(1) == b"", "Ada client did not send EOF"
                 for part in (message[:1], message[1:4], message[4:]):
                     sock.sendall(part)
                     time.sleep(0.01)
-                assert sock.recv(1) == b""
             out, err = proc.communicate(timeout=5)
             assert proc.returncode == 0, err.decode(errors="replace")
             assert out.strip() == message
@@ -126,7 +127,7 @@ def ada_client_against_python():
             if proc.poll() is None:
                 proc.kill()
                 proc.communicate(timeout=5)
-    print("PASS: Ada client against independent Python TCP listener", flush=True)
+    print("PASS: Ada client half-close and reply against independent Python TCP listener", flush=True)
 
 
 def large_ada_send():
@@ -146,9 +147,9 @@ def large_ada_send():
                 # The peer drains the entire send before responding, so it
                 # cannot deadlock with an echo server's outstanding writes.
                 assert read_exact(sock, len(pattern)) == pattern
+                assert sock.recv(1) == b"", "Ada client did not half-close"
                 for i in range(0, len(pattern), 4093):
                     sock.sendall(pattern[i:i + 4093])
-                assert sock.recv(1) == b""
             out, err = proc.communicate(timeout=10)
             assert proc.returncode == 0, err.decode(errors="replace")
             assert out.strip() == b"Binary echo OK"

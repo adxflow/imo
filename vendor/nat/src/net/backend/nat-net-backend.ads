@@ -34,6 +34,14 @@ private package NAT.Net.Backend is
       Last    : out Ada.Streams.Stream_Element_Offset;
       Timeout : Timeout_Type := Default_Timeout) is abstract;
 
+   -- Disable the selected direction(s) without releasing the resource.
+   -- Repeating a disabled direction is a no-op. A nonempty Send after
+   -- shutdown of Send raises Network_Error; Receive after shutdown of
+   -- Receive returns EOF. Object_Close is still required.
+   procedure Connection_Shutdown
+     (Item : in out Connection_Type;
+      Mode : Shutdown_Type) is abstract;
+
    type Listener_Type is limited interface and Object_Type;
 
    -- Port 0 asks the operating system to choose a free local port.

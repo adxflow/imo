@@ -33,6 +33,8 @@ begin
    end if;
    Connect (Client, "localhost", Server_Port);
    Send (Client, Data);
+   -- The server can detect the end of our request while its reply remains readable.
+   Shutdown (Client, NAT.Net.Send);
    loop
       Receive (Client, Reply (First .. Reply'Last), Last);
       if Last < First then

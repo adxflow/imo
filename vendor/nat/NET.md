@@ -84,6 +84,12 @@ Close (Server);
   complete application message. Empty buffers are no-ops (empty receive
   returns Data'Last). Nonempty buffers whose first index is
   Stream_Element_Offset'First are rejected because EOF cannot be represented.
+- Shutdown (Send) sends TCP EOF to the peer after queued outgoing bytes while
+  allowing the local side to receive. Shutdown (Receive) disables local
+  reads, with subsequent nonempty Receive reporting EOF. Both disables both
+  directions; repeating an already disabled direction is a no-op on an
+  open connection. A nonempty Send after send shutdown raises Network_Error.
+  Shutdown does not release the socket; Is_Open remains true until Close.
 - Send writes every byte or raises; a failed write may have transmitted a
   prefix. The caller should close a failed stream instead of blindly
   retrying the original message. Network_Error reports other native network
@@ -111,6 +117,8 @@ unbound/closed states, duplicate binding, rejected port zero, bind failure,
 dynamic ports, accept/read timeout and recovery, binary round trip with
 non-1-based bounds, empty buffers, accepted connection lifetime, EOF,
 idempotent close, refused connection, and automatic cleanup/rebind.
+It also checks all three Shutdown modes, half-close replies, EOF, repeated
+shutdowns, explicit Close and reopening without stale shutdown state.
 Python launches actual Ada processes against both Ada and independent
 Python TCP peers, including a single Ada send larger than 1 MiB, fragmented
 binary echoes, half-close, idle and disconnected peers, and a load test

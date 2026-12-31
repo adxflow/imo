@@ -22,6 +22,11 @@ package NAT.Net.Connections is
       Last    : out Ada.Streams.Stream_Element_Offset;
       Timeout : Timeout_Type := Default_Timeout);
 
+   -- Shutdown does not release the connection; Close still owns that task.
+   procedure Shutdown
+     (Item : in out Connection_Type;
+      Mode : Shutdown_Type);
+
    procedure Close (Item : in out Connection_Type);
    function Is_Open (Item : Connection_Type) return Boolean;
 

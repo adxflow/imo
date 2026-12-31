@@ -551,3 +551,19 @@ changes, builds or test runs.
 ### Object Core refactor (current)
 
 Replaces the historical Core.Lifetime unit with Core.Objects and Core.Events; Core.Session is retained. The public package bodies dispatch widget-specific operations directly through typed backend interfaces. Visible public declarations, the backend contract, and all concrete backends stay unchanged. No compilation or tests were requested; perform only static review until the user explicitly requests a build or test run.
+
+## Experimental NAT.Net and NAT.Web integration (2026-12-31)
+
+On IMO's `experiment/nat-web` branch, NAT.Net owns TCP connections and
+listeners through its standalone limited-controlled public API and native
+backend contract. NAT.Web uses only this API for transport. Its Server
+owns the accept loop and dispatches callbacks; private Protocol parses
+and frames HTTP; the namespace has no body. Keep GUI, network transport
+and application protocol dependencies one-way. No change to desktop
+adapters or upstream NAT is part of this experiment.
+
+The user reported successful standalone Net and Web stress tests before
+integration. Python/shell syntax and dependency checks pass; a fresh Ada
+build and runtime verification are pending (GNAT/GPRbuild unavailable).
+Use `tests/run-net.sh` (separate executables per assertion mode),
+`tests/run-http.sh` and IMO's `tests/run-web.sh`.

@@ -2,8 +2,8 @@
 
 NAT.Net is an independent Ada 2012 networking module in the IMO
 `experiment/nat-web` branch. It does not import the NAT GUI, HTTP,
-NATDB, or application code. The previous NAT.Web implementation is
-deliberately unchanged until the standalone network tests pass.
+NATDB, or application code. NAT.Web uses its public Connections and Listeners
+API for all TCP operations; NAT.Net has no dependency on HTTP.
 
 ## Object contract
 
@@ -112,7 +112,8 @@ From IMO's root:
 ./vendor/nat/tests/run-net.sh
 ```
 
-The test script runs both assertion configurations. The Ada test checks
+The test script runs both assertion configurations with separate object and
+executable directories (`obj/net/<mode>` and `bin/net/<mode>`). The Ada test checks
 unbound/closed states, duplicate binding, rejected port zero, bind failure,
 dynamic ports, accept/read timeout and recovery, binary round trip with
 non-1-based bounds, empty buffers, accepted connection lifetime, EOF,
@@ -138,15 +139,16 @@ POSIX pipe readiness and Python 3; Windows execution has not been verified.
 To run the example after building:
 
 ```sh
-./vendor/nat/bin/net_echo_server 8090
+./vendor/nat/bin/net/enabled/net_echo_server 8090
 # In another terminal:
-./vendor/nat/bin/net_echo_client 8090
+./vendor/nat/bin/net/enabled/net_echo_client 8090
 ```
 
 The echo server accepts an optional second argument limiting connection
 count (zero or omitted means unlimited); a port of 0 requests an ephemeral
 port. Both examples use loopback.
 
-**Verification status:** Python syntax, shell syntax and source dependency
-checks pass. Ada compilation and runtime tests still need to be executed
-with GNAT/GPRbuild, which are missing from the editing environment.
+**Verification status:** the user compiled both assertion configurations and
+reported successful interoperability, shutdown and 100,000-connection load
+runs. The separate executable directories and HTTP integration still require
+a fresh build and runtime verification with GNAT/GPRbuild.

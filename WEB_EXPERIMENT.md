@@ -9,8 +9,8 @@ data or expose it to a network.
 ## Build and start
 
 Requirements: GNAT, GPRbuild, SQLite development library, Python 3 for the
-optional HTTP smoke test. The web backend uses the Ada runtime and
-`GNAT.Sockets` directly. EWS and XML/Ada are no longer required and the
+optional HTTP smoke test. The web backend uses the standalone `NAT.Net` TCP layer.
+Only its native adapter imports `GNAT.Sockets`. EWS and XML/Ada are no longer required and the
 previous vendored EWS source has been removed. From the IMO repository root:
 
 ```sh
@@ -21,7 +21,8 @@ previous vendored EWS source has been removed. From the IMO repository root:
 Open **http://127.0.0.1:8088/** in your browser. The process runs in the
 terminal until exiting through the application or the NAT Web stop button.
 A separate `gui_web.gpr` imports `vendor/nat/nat_web.gpr`.
-The standard NAT project includes the new Web source directory; the native GUI adapters are unchanged.
+The standalone HTTP and standard NAT projects also include the Net sources;
+the native GUI adapters are unchanged.
 
 Try with synthetic data only. Existing native GTK/wxWidgets/Win32/mock builds
 and database migrations are deliberately unchanged.
@@ -67,6 +68,8 @@ custom headers. Content is a byte string; JSON can be passed directly,
 but no JSON serializer is included. Framing headers remain internal.
 `NAT.Web.Server.Run` accepts a port (default 8088) and an optional Continue
 callback. If absent, the synchronous loop runs until process exit.
+When supplied, it is checked between requests and at regular idle accept
+timeouts (250 ms); it does not interrupt an active request.
 The same API is available from the standard NAT project, without a
 dependency on any desktop GUI library when using the standalone build.
 
@@ -92,7 +95,8 @@ The standalone suite starts actual Ada server processes and exercises them
 over TCP on loopback, without mocking the transport. It checks response
 status, headers, byte-exact UTF-8 and binary bodies, HEAD/204/304 framing,
 redirects, request parsing, size boundaries, malformed requests, fragmented
-data, stalled and aborted connections, callback failure and server restart.
+data, stalled and aborted connections, total read deadline, duplicate
+listener failure, idle shutdown, callback failure and server restart.
 
 By default, the load test sends 10,000 requests: half sequential, half from
 eight concurrent clients. Every request has a unique ID and the response
@@ -129,17 +133,22 @@ not an exhaustive HTTP conformance or production security certification.
   It does not depend on IMO or HTTP.
 - `NAT.Web.Requests` and `NAT.Web.Responses`: the reusable typed public
   API, with state defined in the namespace's private part.
-- `NAT.Web.Server` and its private `NAT.Web.Protocol`: synchronous
-  loopback listener/connection lifetime and HTTP parser/response framing
-  on the original caller task. The driver invokes this same public server,
+- `NAT.Web.Server`: synchronous accept loop and handler dispatch on the
+  original caller task. The driver invokes this same public server,
   routes GET / and POST /event itself and gates browser POSTs on Origin
-  and URL-encoded form content. There is only one HTTP implementation.
+  and URL-encoded form content.
+- Private `NAT.Web.Protocol`: HTTP request parsing, field validation and
+  response framing. It has no application callback or raw socket access.
+- `NAT.Net.Listeners` and `NAT.Net.Connections`: transport and controlled
+  resource ownership. The native Net backend alone manages GNAT sockets.
+  There is only one TCP implementation and one HTTP implementation.
 
 The transport rejects ambiguous Content-Length, transfer/content encoding,
 duplicate form names, malformed percent escapes and invalid headers. It
 bounds headers to 16 KiB, POST bodies to 256 KiB and request reading with
-socket timeouts and a total read deadline. It handles fragmented reads and
-partial writes; Content-Length counts the UTF-8 bytes, not characters.
+three-second receive timeouts and a five-second total read deadline. It
+handles fragmented reads; NAT.Net handles partial writes. Content-Length
+counts the UTF-8 bytes, not characters.
 Host must be the exact loopback authority and POST Origin must match.
 Replies are not cacheable or frameable, and load no external resources.
 POSTs carry a view revision to prevent stale row actions. Callback exceptions
@@ -176,8 +185,9 @@ actual navigation, saving a synthetic property with escaped UTF-8 characters,
 stale-form rejection, selecting the correct record, fail-closed deletion and
 clean exit. Port 8088 must be free.
 
-**Verification status:** the user successfully compiled and ran the public
-NAT.Web extraction, original standalone tests and GUI integration tests.
-The expanded standalone response and stress tests require a new Ada build
-and runtime verification. GNAT/GPRbuild are not available in the editing
-environment; run both test suites before merging.
+**Verification status:** before this transport migration the user compiled
+and passed the standalone HTTP suite including 100,000 requests, the GUI
+integration suite and the independent NAT.Net interoperability and
+100,000-connection load suite. The combined implementation and new
+regressions require a fresh Ada build and runtime verification.
+GNAT/GPRbuild are not available in the editing environment.

@@ -16,16 +16,16 @@ project NAT is
    case Backend is
       when "mock" =>
          for Languages use ("Ada");
-         for Source_Dirs use ("src/public", "src/web", "src/core", "src/backend", "src/backend/mock", "examples", "tests");
+         for Source_Dirs use ("src/public", "src/web", "src/net", "src/net/backend", "src/net/backend/native", "src/core", "src/backend", "src/backend/mock", "examples", "tests");
       when "gtk" =>
          for Languages use ("Ada");
-         for Source_Dirs use ("src/public", "src/web", "src/core", "src/backend", "src/backend/gtk", "examples", "tests");
+         for Source_Dirs use ("src/public", "src/web", "src/net", "src/net/backend", "src/net/backend/native", "src/core", "src/backend", "src/backend/gtk", "examples", "tests");
       when "wxwidgets" =>
          for Languages use ("Ada", "C++");
-         for Source_Dirs use ("src/public", "src/web", "src/core", "src/backend", "src/backend/wxwidgets", "examples", "tests");
+         for Source_Dirs use ("src/public", "src/web", "src/net", "src/net/backend", "src/net/backend/native", "src/core", "src/backend", "src/backend/wxwidgets", "examples", "tests");
       when "win32" =>
          for Languages use ("Ada");
-         for Source_Dirs use ("src/public", "src/web", "src/core", "src/backend", "src/backend/win32", "examples", "examples/win32", "tests", "tests/win32");
+         for Source_Dirs use ("src/public", "src/web", "src/net", "src/net/backend", "src/net/backend/native", "src/core", "src/backend", "src/backend/win32", "examples", "examples/win32", "tests", "tests/win32");
    end case;
    case Backend is
       when "mock" =>

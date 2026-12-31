@@ -10,6 +10,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+BIN = Path(os.environ.get("NAT_NET_BIN_DIR", ROOT / "bin/net/enabled"))
 HOST = "127.0.0.1"
 TIMEOUT = 15
 BINARY = bytes(range(256))
@@ -52,7 +53,7 @@ def echo_one(port, data, fragment=False):
 def ada_server(connections):
     with tempfile.TemporaryFile() as log:
         proc = subprocess.Popen(
-            [str(ROOT / "bin/net_echo_server"), "0", str(connections)],
+            [str(BIN / "net_echo_server"), "0", str(connections)],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=log,
         )
         failed = False
@@ -107,7 +108,7 @@ def ada_client_against_python():
         listener.listen(1)
         listener.settimeout(5)
         proc = subprocess.Popen(
-            [str(ROOT / "bin/net_echo_client"), str(listener.getsockname()[1])],
+            [str(BIN / "net_echo_client"), str(listener.getsockname()[1])],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
         try:
@@ -138,7 +139,7 @@ def large_ada_send():
         listener.listen(1)
         listener.settimeout(5)
         proc = subprocess.Popen(
-            [str(ROOT / "bin/net_echo_client"), str(listener.getsockname()[1]), str(len(pattern))],
+            [str(BIN / "net_echo_client"), str(listener.getsockname()[1]), str(len(pattern))],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
         try:
@@ -166,7 +167,7 @@ def stress():
     # Five initial connections + the exact load count + a final recovery check.
     with ada_server(count + 6) as (proc, port):
         before = fd_count(proc.pid)
-        ada = subprocess.run([str(ROOT / "bin/net_echo_client"), str(port)],
+        ada = subprocess.run([str(BIN / "net_echo_client"), str(port)],
                              capture_output=True, timeout=10)
         assert ada.returncode == 0, ada.stderr.decode(errors="replace")
         assert ada.stdout.strip() == b"Hello NAT.Net!"

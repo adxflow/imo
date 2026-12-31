@@ -31,8 +31,4 @@ private
       Content : Text_Value;
       Headers : String_Maps.Map;
    end record;
-
-   function Valid_Header_Name (Name : String) return Boolean;
-   function Valid_Header_Value (Value : String) return Boolean;
-   function Value_Of (Data : String_Maps.Map; Name : String) return String;
 end NAT.Web;

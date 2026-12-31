@@ -117,7 +117,7 @@ The experiment adds an independent NAT Web adapter under
 The private backend child packages separate the widget model and HTML
 renderer; the transport is now the reusable public `NAT.Web` API under
 `vendor/nat/src/web/`, including Requests, Responses and Server, with
-private Protocol implementation using `GNAT.Sockets`. The standalone
+private Protocol implementation over the public `NAT.Net` TCP layer. The standalone
 `nat_http.gpr` and example `examples/web_server.adb` need no GUI libraries.
 The standard NAT project includes the public Web sources as well. Existing
 desktop adapter code and upstream NAT are unchanged. The earlier bundled EWS dependency and
@@ -131,8 +131,9 @@ The standalone TCP layer under `vendor/nat/src/net/` adds the object
 contract `NAT.Net.Backend`, compile-time native adapter selection,
 controlled Connections and Listeners, and a private lifetime bridge.
 Only the concrete native adapter imports GNAT.Sockets. It is built and
-tested separately through `vendor/nat/nat_net.gpr`; NAT.Web, its backend
-and the desktop/default projects have not been migrated or modified.
+tested separately through `vendor/nat/nat_net.gpr`. NAT.Web and the web
+GUI now share this transport through the public Net API. The Web, HTTP and
+standard NAT projects include the Net sources; desktop adapters remain unchanged.
 See [NAT.Net design, usage and tests](nat/NET.md).
 This is a local patch on the experimental IMO branch, not an upstream
 NAT snapshot change.

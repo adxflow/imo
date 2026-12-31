@@ -9,11 +9,13 @@ import http.client
 import math
 import os
 from pathlib import Path
+import select
 import socket
+import subprocess
 import time
 from urllib.parse import urlencode
 
-from test_web_server import request, server
+from test_web_server import ROOT, request, server
 
 PORT = 8089
 HOST = b"Host: 127.0.0.1:8089\r\n"
@@ -196,6 +198,23 @@ def connection_tests():
         # An orderly early disconnect must also be handled without dispatch.
         with socket.create_connection(("127.0.0.1", PORT), timeout=8) as sock:
             sock.sendall(data)
+    # Even regular fragments cannot extend the total request deadline.
+    with socket.create_connection(("127.0.0.1", PORT), timeout=8) as sock:
+        start = time.monotonic()
+        sock.sendall(b"GET /hello HTTP/1.1\r\n" + HOST + b"X-Pad: ")
+        reply = b""
+        try:
+            while time.monotonic() - start < 8:
+                if select.select([sock], [], [], 0.5)[0]:
+                    reply = read_until_close(sock)
+                    break
+                sock.sendall(b"x")
+            else:
+                raise AssertionError("Fragmented request exceeded its total deadline")
+        except (ConnectionResetError, BrokenPipeError):
+            pass
+        assert 4 <= time.monotonic() - start < 8, "Unexpected total request deadline"
+        assert not reply or reply.startswith(b"HTTP/1.1 408 "), reply[:100]
     assert request_count() == before + 1, "Incomplete request reached the application"
 
     # A client may go away while a large response is being written.
@@ -203,7 +222,7 @@ def connection_tests():
         sock.sendall(get_wire(b"/large"))
         assert sock.recv(128), "Expected response to start"
     assert request(PORT, "/hello?name=recovered")[0] == b"Hello recovered"
-    print("PASS: stalled headers/body, early disconnects, abandoned response and server recovery", flush=True)
+    print("PASS: stalled headers/body, total read deadline, early disconnects, abandoned response and recovery", flush=True)
 
 
 def env_int(name, default, minimum, maximum):
@@ -303,6 +322,27 @@ def load_tests(proc):
 
 
 def lifecycle_tests():
+    binary = ROOT / "bin/test_web_server"
+    # An occupied port must fail cleanly without affecting the first server.
+    with server("test_web_server", PORT) as proc:
+        duplicate = subprocess.run([str(binary)], cwd=ROOT, capture_output=True, timeout=5)
+        assert duplicate.returncode != 0, "Duplicate listener unexpectedly started"
+        assert b"Cannot start NAT Web" in duplicate.stderr, duplicate.stderr
+        assert request(PORT, "/hello?name=still-running")[0] == b"Hello still-running"
+        assert request(PORT, "/stop", "POST", body=b"")[0] == b"stopped"
+        assert proc.wait(timeout=5) == 0
+
+    # A time-based Continue callback must also stop a server with no clients.
+    # No readiness connection is made: this specifically tests idle Accept.
+    with socket.socket() as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(("127.0.0.1", PORT))
+    idle = subprocess.run([str(binary), "--idle-stop"], cwd=ROOT,
+                          capture_output=True, timeout=5)
+    assert idle.returncode == 0, idle.stderr
+    assert b"NAT Web:" in idle.stdout, idle.stdout
+    print("PASS: duplicate listener failure and idle Continue shutdown", flush=True)
+
     # Callback exceptions must propagate, release the listener and close the client.
     with server("test_web_server", PORT) as proc:
         try:

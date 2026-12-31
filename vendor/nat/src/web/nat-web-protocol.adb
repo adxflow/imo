@@ -8,7 +8,33 @@ with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 
 package body NAT.Web.Protocol is
-   use GNAT.Sockets;
+   function Valid_Header_Name (Name : String) return Boolean is
+   begin
+      if Name'Length = 0 then return False; end if;
+      for C of Name loop
+         if C not in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' |
+           '!' | '#' | '$' | '%' | '&' | ''' | '*' | '+' | '-' | '.' |
+           '^' | '_' | '`' | '|' | '~'
+         then return False; end if;
+      end loop;
+      return True;
+   end Valid_Header_Name;
+
+   function Valid_Header_Value (Value : String) return Boolean is
+   begin
+      for C of Value loop
+         if (Character'Pos (C) < 32 and then C /= Ada.Characters.Latin_1.HT)
+           or else Character'Pos (C) = 127
+         then return False; end if;
+      end loop;
+      return True;
+   end Valid_Header_Value;
+
+   function Value_Of (Data : String_Maps.Map; Name : String) return String is
+   begin
+      if Data.Contains (Name) then return Data.Element (Name); end if;
+      return "";
+   end Value_Of;
 
    CRLF : constant String :=
      Ada.Characters.Latin_1.CR & Ada.Characters.Latin_1.LF;
@@ -106,8 +132,9 @@ package body NAT.Web.Protocol is
       return Value (First .. Last);
    end Trim_Header;
 
-   procedure Read_Request
-     (Client : Socket_Type; Port : NAT.Web.Port_Type; Request : out Request_Type) is
+   procedure Parse_Request
+     (Client : in out NAT.Net.Connections.Connection_Type;
+      Port : NAT.Web.Port_Type; Request : out Request_Type) is
       Host_IP : constant String := "127.0.0.1:" & Decimal_Image (Natural (Port));
       Host_Name : constant String := "localhost:" & Decimal_Image (Natural (Port));
       Origin_IP : constant String := "http://" &
@@ -123,9 +150,12 @@ package body NAT.Web.Protocol is
       procedure Read_More is
          Data : Stream_Element_Array (1 .. 4096);
          Last : Stream_Element_Offset;
+         Now : constant Time := Clock;
       begin
-         if Clock >= Deadline then raise HTTP_Error with "408 Request Timeout"; end if;
-         Receive_Socket (Client, Data, Last);
+         if Now >= Deadline then raise HTTP_Error with "408 Request Timeout"; end if;
+         Client.Receive (Data, Last, Timeout =>
+           Duration'Max (NAT.Net.Timeout_Type'First,
+             Duration'Min (3.0, To_Duration (Deadline - Now))));
          if Last < Data'First then raise Peer_Closed; end if;
          declare
             Chunk : String (1 .. Natural (Last - Data'First + 1));
@@ -273,26 +303,21 @@ package body NAT.Web.Protocol is
       if Request.Media_Type = "application/x-www-form-urlencoded" then
          Parse_Parameters (Request.Form, To_String (Buffer));
       end if;
-   end Read_Request;
+   end Parse_Request;
 
-   -- Send all bytes, including when a socket write returns only part of a chunk.
-   procedure Send_All (Client : Socket_Type; Text : String) is
+   -- Convert byte strings in bounded chunks; NAT.Net handles partial writes.
+   procedure Send_All
+     (Client : in out NAT.Net.Connections.Connection_Type; Text : String) is
       Data : Stream_Element_Array (1 .. 4096);
       First : Integer := Text'First;
       N : Natural;
-      Sent, Last : Stream_Element_Offset;
    begin
       while First <= Text'Last loop
          N := Natural'Min (Data'Length, Text'Last - First + 1);
          for I in 1 .. N loop
             Data (Stream_Element_Offset (I)) := Stream_Element (Character'Pos (Text (First + I - 1)));
          end loop;
-         Sent := Data'First;
-         while Sent <= Stream_Element_Offset (N) loop
-            Send_Socket (Client, Data (Sent .. Stream_Element_Offset (N)), Last);
-            if Last < Sent then raise Peer_Closed; end if;
-            Sent := Last + 1;
-         end loop;
+         Client.Send (Data (1 .. Stream_Element_Offset (N)), Timeout => 3.0);
          First := First + N;
       end loop;
    end Send_All;
@@ -329,8 +354,10 @@ package body NAT.Web.Protocol is
       end case;
    end Reason;
 
-   procedure Respond
-     (Client : Socket_Type; Request : Request_Type; Response : Response_Type) is
+   procedure Write_Response
+     (Client   : in out NAT.Net.Connections.Connection_Type;
+      Request  : Request_Type;
+      Response : Response_Type) is
       Headers : String_Maps.Map := Response.Headers;
       Response_Head : Unbounded_String;
       No_Content : constant Boolean := Response.Status in 204 | 304;
@@ -362,35 +389,31 @@ package body NAT.Web.Protocol is
          Send_All (Client, To_String (Response.Content));
       end if;
    exception
-      when Socket_Error | Peer_Closed => null; -- client went away
-   end Respond;
+      when NAT.Net.Network_Error | NAT.Net.Timeout_Error => null; -- client went away
+   end Write_Response;
 
-   procedure Serve
-     (Client : Socket_Type; Port : NAT.Web.Port_Type;
-      Handler : not null access procedure
-        (Request : Request_Type; Response : in out Response_Type)) is
-      Request : Request_Type;
-      Response : Response_Type;
+   procedure Read_Request
+     (Client  : in out NAT.Net.Connections.Connection_Type;
+      Port    : NAT.Web.Port_Type;
+      Request : out Request_Type;
+      Valid   : out Boolean) is
    begin
-      begin
-         Read_Request (Client, Port, Request);
-      exception
-         when E : HTTP_Error =>
-            declare
-               Status : constant String := Ada.Exceptions.Exception_Message (E);
-            begin
-               Response.Status := Status_Type'Value (Status (Status'First .. Status'First + 2));
-               Response.Content := To_Unbounded_String (Status);
-               if Response.Status = 405 then
-                  Response.Headers.Insert ("allow", "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS");
-               end if;
-               Respond (Client, Request, Response);
-            end;
-            return;
-         when Socket_Error | Peer_Closed => return;
-      end;
-      -- Handler exceptions propagate to the original owner task.
-      Handler (Request, Response);
-      Respond (Client, Request, Response);
-   end Serve;
+      Valid := False;
+      Parse_Request (Client, Port, Request);
+      Valid := True;
+   exception
+      when E : HTTP_Error =>
+         declare
+            Status : constant String := Ada.Exceptions.Exception_Message (E);
+            Response : Response_Type;
+         begin
+            Response.Status := Status_Type'Value (Status (Status'First .. Status'First + 2));
+            Response.Content := To_Unbounded_String (Status);
+            if Response.Status = 405 then
+               Response.Headers.Insert ("allow", "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS");
+            end if;
+            Write_Response (Client, Request, Response);
+         end;
+      when NAT.Net.Network_Error | NAT.Net.Timeout_Error | Peer_Closed => null;
+   end Read_Request;
 end NAT.Web.Protocol;

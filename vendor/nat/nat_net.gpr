@@ -16,7 +16,7 @@ project NAT_Net is
       "net_echo_server.adb", "net_echo_client.adb", "test_net.adb");
    for Main use ("net_echo_server.adb", "net_echo_client.adb", "test_net.adb");
    for Object_Dir use "obj/net/" & Assertions;
-   for Exec_Dir use "bin";
+   for Exec_Dir use "bin/net/" & Assertions;
 
    package Compiler is
       case Assertions is

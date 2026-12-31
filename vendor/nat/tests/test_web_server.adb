@@ -1,3 +1,5 @@
+with Ada.Command_Line;
+with Ada.Real_Time; use Ada.Real_Time;
 with Ada.Strings;
 with Ada.Strings.Fixed;
 with NAT.Web;
@@ -10,7 +12,11 @@ procedure Test_Web_Server is
    Running : Boolean := True;
    Load_Count : Natural := 0;
    Total_Count : Natural := 0;
-   function Continue return Boolean is (Running);
+   Idle_Stop : constant Boolean := Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "--idle-stop";
+   Deadline : constant Time := Clock + Seconds (1);
+   function Continue return Boolean is
+     (Running and then (not Idle_Stop or else Clock < Deadline));
 
    function Image (Value : Natural) return String is
      (Ada.Strings.Fixed.Trim (Natural'Image (Value), Ada.Strings.Both));

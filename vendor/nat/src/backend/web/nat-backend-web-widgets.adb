@@ -2,7 +2,7 @@ with Ada.Strings.Fixed;
 
 package body NAT.Backend.Web.Widgets is
    function Create_Widget (Driver : in out Native_State; Kind : Kind_Type;
-      Parent : Handle_Type; Text : String; Width, Height : Natural; Event, Activate_Event : Event_Id; Checked : Boolean; Expand : Boolean) return Object_Handle is
+      Parent : Handle_Type; Text : String; Width, Height : Natural; Event, Activate_Event : Event_Id; Checked : Boolean := False; Expand : Boolean := True) return Object_Handle is
       Added_Parent : Boolean := False;
    begin
       if Kind = Application then

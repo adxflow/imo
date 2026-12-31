@@ -1,3 +1,4 @@
+with Ada.Calendar.Formatting;
 with IMO.Types; use IMO.Types;
 with IMO.Buildings;
 with IMO.Units;
@@ -22,7 +23,10 @@ package body IMO.GUI.Rents.Test is
       Tenant : IMO.Tenants.Tenant_Type;
       Second_Unit, Empty_Unit : IMO.Units.Unit_Type;
       Second_Lease, Empty_Lease : IMO.Leases.Lease_Type;
-      Second_Rent : IMO.Rents.Rent_Type;
+      Second_Rent, Later_Rent : IMO.Rents.Rent_Type;
+      Later_Month : constant Time_Type :=
+        Time_Type (Ada.Calendar.Formatting.Value
+          ("2027-01-01 00:00:00", Time_Zone => 0));
 
       procedure Select_Filter (Row : Positive) is
       begin
@@ -30,6 +34,12 @@ package body IMO.GUI.Rents.Test is
          -- Programmatic setters are silent; simulate the user event.
          Lease_Filter.On_Change;
       end Select_Filter;
+
+      procedure Select_Year (Row : Positive) is
+      begin
+         Year_Filter.Set_Selected (Row);
+         Year_Filter.On_Change;
+      end Select_Year;
    begin
       Buildings.Load;
       Tenants.Load;
@@ -49,6 +59,9 @@ package body IMO.GUI.Rents.Test is
       Second_Rent.Create (Second_Lease);
       Second_Rent.Set_Month (Existing_Rents.First_Element.Month);
       Second_Rent.Save;
+      Later_Rent.Create (Second_Lease);
+      Later_Rent.Set_Month (Later_Month);
+      Later_Rent.Save;
 
       Empty_Unit.Create (Building);
       Empty_Unit.Set_Name ("Empty rental unit");
@@ -59,8 +72,44 @@ package body IMO.GUI.Rents.Test is
       Empty_Lease.Save;
 
       Build (Parent);
-      Check (Lease_Filter.Get_Selected = 1 and then Table.Row_Count = 2,
+      Check (Lease_Filter.Get_Selected = 1 and then
+             Year_Filter.Get_Selected = 1 and then Table.Row_Count = 3,
              "All rents displayed by default");
+
+      -- Years are distinct, newest first, and combine with the lease filter.
+      Select_Year (2);
+      Check (Table.Row_Count = 1 and then
+             Table.Get_Cell (1, 1) = Image (Later_Rent.Get_Id),
+             "Newest year across all leases");
+      Select_Year (3);
+      Check (Table.Row_Count = 2, "Older year across all leases");
+      Select_Year (2);
+      Select_Filter (2);
+      Check (Table.Row_Count = 0, "Lease without rents in selected year");
+      Select_Filter (3);
+      Check (Table.Row_Count = 1 and then
+             Table.Get_Cell (1, 1) = Image (Later_Rent.Get_Id),
+             "Selected lease and newest year");
+      Select_Year (1);
+      Check (Table.Row_Count = 2, "All years for selected lease");
+      Select_Year (3);
+      Check (Table.Row_Count = 1 and then
+             Table.Get_Cell (1, 1) = Image (Second_Rent.Get_Id),
+             "Selected lease and older year");
+      Table.Select_Row (1);
+      Table.On_Select;
+      Check (Editor_Id = Second_Rent.Get_Id, "Combined filter row identity");
+      Refresh;
+      Check (Lease_Filter.Get_Selected = 3 and then
+             Year_Filter.Get_Selected = 3 and then Table.Row_Count = 1,
+             "Both filters retained on refresh");
+      Select_Year (2);
+      Later_Rent.Delete;
+      Refresh;
+      Check (Lease_Filter.Get_Selected = 3 and then
+             Year_Filter.Get_Selected = 1 and then Table.Row_Count = 1,
+             "Removed year falls back to all years for selected lease");
+
       Select_Filter (2);
       Check (Table.Row_Count = 1 and then
              Table.Get_Cell (1, 1) = Image (Existing_Rents.First_Element.Id),

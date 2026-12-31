@@ -3,6 +3,8 @@ with Ada.Strings; use Ada.Strings;
 with Ada.Strings.Fixed;
 with IMO.Types; use IMO.Types;
 with Ada.Calendar;
+with Ada.Calendar.Formatting;
+with Ada.Containers.Vectors;
 with IMO.Rents;
 with IMO.Leases;
 with IMO.GUI.Components.Selector; use IMO.GUI.Components.Selector;
@@ -18,8 +20,11 @@ package body IMO.GUI.Rents is
    Items : IMO.Rents.Rent_List_Type;
    Table_Card : NAT.Panels.Panel_Type;
    Filter_Row : NAT.Panels.Panel_Type;
-   Filter_Label : NAT.Labels.Label_Type;
+   Filter_Label, Year_Label : NAT.Labels.Label_Type;
    Filter_Leases : IMO.Leases.Lease_List_Type;
+   package Year_Vectors is new Ada.Containers.Vectors
+     (Index_Type => Positive, Element_Type => Ada.Calendar.Year_Number);
+   Filter_Years : Year_Vectors.Vector;
    Editor : Editor_Type;
    Lease_Field : Selector_Field_Type;
    Month_Field : Entry_Field_Type;
@@ -36,6 +41,45 @@ package body IMO.GUI.Rents is
       end if;
       return Filter_Leases.Element (Positive (Row - 1)).Id;
    end Selected_Lease_Id;
+
+   function Rent_Year (Month : Time_Type) return Ada.Calendar.Year_Number is
+     (Ada.Calendar.Formatting.Year (Ada.Calendar.Time (Month), Time_Zone => 0));
+
+   -- As with the lease filter, row 1 represents all values.
+   function Selected_Year return Natural is
+      Row : constant Natural := Year_Filter.Get_Selected;
+   begin
+      if Row <= 1 or else Row - 1 > Filter_Years.Last_Index then
+         return 0;
+      end if;
+      return Filter_Years.Element (Positive (Row - 1));
+   end Selected_Year;
+
+   procedure Refresh_Years is
+      Previous_Year : constant Natural := Selected_Year;
+      All_Rents : IMO.Rents.Rent_List_Type;
+      Present : array (Ada.Calendar.Year_Number) of Boolean := (others => False);
+      Selected_Row : Positive := 1;
+   begin
+      -- The available years are independent of the selected lease.
+      All_Rents.Load;
+      for Item of All_Rents loop
+         Present (Rent_Year (Item.Month)) := True;
+      end loop;
+      Year_Filter.Clear;
+      Filter_Years.Clear;
+      Year_Filter.Add_Item ("Alle");
+      for Year in reverse Ada.Calendar.Year_Number loop
+         if Present (Year) then
+            Filter_Years.Append (Year);
+            Year_Filter.Add_Item (Image (Year));
+            if Year = Previous_Year then
+               Selected_Row := Filter_Years.Last_Index + 1;
+            end if;
+         end if;
+      end loop;
+      Year_Filter.Set_Selected (Selected_Row);
+   end Refresh_Years;
 
    procedure Clear_Errors is
    begin
@@ -112,6 +156,7 @@ package body IMO.GUI.Rents is
 
    procedure Refresh_Table is
       Row : constant Natural := Lease_Filter.Get_Selected;
+      Year : constant Natural := Selected_Year;
       New_Items : IMO.Rents.Rent_List_Type;
    begin
       if Row <= 1 or else Row - 1 > Filter_Leases.Count then
@@ -120,21 +165,24 @@ package body IMO.GUI.Rents is
          New_Items.Load (Filter_Leases.Element (Positive (Row - 1)));
       end if;
       -- Items and table rows must always describe the same filtered snapshot.
-      Items := New_Items;
+      Items.Clear;
       Table.Clear;
-      for Item of Items loop
-         Table.Add_Row ((Text (Image (Item.Id)),
-                         Text (Lease_Field.Get_Caption (Item.Lease_Id)),
-                         Text (Date_Image (Item.Month)),
-                         Text (Money_Image (Item.Base_Rent)),
-                         Text (Money_Image (Item.Service_Charges)),
-                         Item.Info,
-                         Text (Money_Image (IMO.Rents.Get_Total (Item)))));
+      for Item of New_Items loop
+         if Year = 0 or else Rent_Year (Item.Month) = Year then
+            Items.Append (Item);
+            Table.Add_Row ((Text (Image (Item.Id)),
+                            Text (Lease_Field.Get_Caption (Item.Lease_Id)),
+                            Text (Date_Image (Item.Month)),
+                            Text (Money_Image (Item.Base_Rent)),
+                            Text (Money_Image (Item.Service_Charges)),
+                            Item.Info,
+                            Text (Money_Image (IMO.Rents.Get_Total (Item)))));
+         end if;
       end loop;
       Reset_Form;
    end Refresh_Table;
 
-   overriding procedure On_Change (Item : in out Lease_Filter_Type) is
+   overriding procedure On_Change (Item : in out Filter_Type) is
       pragma Unreferenced (Item);
    begin
       Refresh_Table;
@@ -159,6 +207,7 @@ package body IMO.GUI.Rents is
          end;
       end loop;
       Lease_Filter.Set_Selected (Selected_Row);
+      Refresh_Years;
       Refresh_Table;
    end Refresh;
 
@@ -272,6 +321,12 @@ package body IMO.GUI.Rents is
       Lease_Filter.Create (Filter_Row);
       Lease_Filter.Set_Expansion (Horizontal => False, Vertical => False);
       Lease_Filter.Set_Minimum_Size (240);
+      Year_Label.Create (Filter_Row, "Jahr");
+      Style_Label (Year_Label, Muted);
+      Year_Label.Set_Expansion (Horizontal => False, Vertical => False);
+      Year_Filter.Create (Filter_Row);
+      Year_Filter.Set_Expansion (Horizontal => False, Vertical => False);
+      Year_Filter.Set_Minimum_Size (100);
       Table.Create (Table_Card);
       Style_Table (Table);
       Table.Add_Column ("ID", 55);

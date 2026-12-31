@@ -1,0 +1,47 @@
+with "../../vendor/nat/nat.gpr";
+with "../../imo_natdb.gpr";
+
+project GUI extends "../../imo.gpr" is
+   type Backend_Mode is ("mock", "gtk", "wxwidgets", "win32");
+   Backend : Backend_Mode := external ("NAT_BACKEND", "mock");
+   type Storage_Mode is ("memory", "sqlite");
+   Storage : Storage_Mode := external ("IMO_STORAGE", "memory");
+
+   for Exec_Dir use "../../bin";
+   case Storage is
+      when "memory" =>
+         for Source_Dirs use (".", "icons");
+         for Object_Dir use "../../obj/gui-" & Backend;
+         for Main use ("gui_main.adb");
+      when "sqlite" =>
+         for Source_Dirs use
+           (".", "icons", "sqlite");
+         for Object_Dir use "../../obj/gui-" & Backend & "-sqlite";
+         for Main use ("gui_sqlite_main.adb");
+   end case;
+
+   package Builder is
+      for Switches ("Ada") use ("-j0");
+      case Storage is
+         when "memory" =>
+            case Backend is
+               when "win32" =>
+                  for Executable ("gui_main.adb") use "imo_gui_win32";
+               when others =>
+                  for Executable ("gui_main.adb") use "imo_gui";
+            end case;
+         when "sqlite" =>
+            case Backend is
+               when "win32" =>
+                  for Executable ("gui_sqlite_main.adb") use "imo_gui_win32_sqlite";
+               when others =>
+                  for Executable ("gui_sqlite_main.adb") use "imo_gui_sqlite";
+            end case;
+      end case;
+   end Builder;
+
+   package Linker is
+      for Default_Switches ("Ada") use NAT.Linker'Default_Switches ("Ada")
+        & IMO_NATDB.Linker'Default_Switches ("Ada");
+   end Linker;
+end GUI;

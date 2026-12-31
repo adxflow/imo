@@ -86,6 +86,8 @@ package body IMO.GUI.Components.Editor is
       if Selected then
          if not Item.Copy_Button.Is_Alive then
             Item.Copy_Button.Create (Item.Copy_Slot, "Kopieren");
+            -- Dynamically added GTK widgets are not shown by Create.
+            Item.Copy_Button.Show;
          end if;
       elsif Item.Copy_Button.Is_Alive then
          Item.Copy_Button.Destroy;

@@ -29,6 +29,7 @@ with NAT.Windows;
 with NAT.Panels;
 with IMO.GUI.Overview;
 with IMO.GUI.Components.Field;
+with IMO.GUI.Components.Editor.Test;
 with IMO.GUI.Components.Utils;
 with IMO.GUI.Components.Selector;
 with IMO.GUI.Properties;
@@ -208,6 +209,7 @@ begin
    Choice.Add_Item (73, "Rebuild");
    Choice.Select_Only_Item;
    Check (Choice.Get_Id = 73, "new mapping after clearing");
+   IMO.GUI.Components.Editor.Test.Exercise (Panel);
    Panel.Destroy;
    Panel.Create (Window);
    Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 0);

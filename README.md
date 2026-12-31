@@ -372,8 +372,9 @@ conformance. Run the default, SQLite and GUI suites in both assertion modes.
 
 ### Experimental NAT Web frontend
 
-See [WEB_EXPERIMENT.md](WEB_EXPERIMENT.md) for the opt-in EWS loopback
-prototype. It runs with temporary SQLite only and is not yet verified.
+See [WEB_EXPERIMENT.md](WEB_EXPERIMENT.md) for the opt-in native Ada HTTP loopback
+prototype. It runs with temporary SQLite only; the refactored transport
+requires fresh build and runtime verification.
 
 ### Optional NAT desktop frontend
 

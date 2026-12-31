@@ -1,6 +1,4 @@
-with "../ews/ews.gpr";
-
--- Separate opt-in build: the normal NAT project never imports EWS/XMLAda.
+-- Independent, opt-in Ada HTTP backend. No external GUI/HTTP library.
 project NAT_Web is
    type Assertion_Mode is ("enabled", "disabled");
    Assertions : Assertion_Mode := external ("NAT_ASSERTIONS", "enabled");

@@ -393,8 +393,8 @@ and deletion requires confirmation. All business validation remains in IMO.
 The Mietforderungen page can display all rents or filter by a saved lease and/or year.
 Both filters are retained on refresh while their values exist; the lease filter
 preselects the lease for new rents. Years are derived from recorded rent months.
-The Zählerstände Gebäude page similarly filters by meter and recorded year;
-validation still considers readings outside the current filter.
+Both Zählerstände Gebäude and Zählerstände Einheiten similarly filter by meter and
+recorded year; validation still considers readings outside the current filter.
 
 The default GUI uses temporary SQLite (no persistence between restarts).
 The `IMO_STORAGE` GPR scenario (`memory` or `sqlite`) selects temporary or

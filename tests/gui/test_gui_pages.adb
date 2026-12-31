@@ -42,6 +42,7 @@ with IMO.GUI.Unit_Meters;
 with IMO.GUI.Building_Meter_Readings;
 with IMO.GUI.Building_Meter_Readings.Test;
 with IMO.GUI.Unit_Meter_Readings;
+with IMO.GUI.Unit_Meter_Readings.Test;
 
 procedure Test_GUI_Pages is
    App : NAT.Application.Application_Type;
@@ -236,6 +237,10 @@ begin
    IMO.GUI.Building_Meter_Readings.Test.Exercise (Panel);
    Panel.Destroy;
    Check_Page (IMO.GUI.Unit_Meter_Readings.Build'Access, IMO.GUI.Unit_Meter_Readings.Refresh'Access);
+   Panel.Create (Window);
+   Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 0);
+   IMO.GUI.Unit_Meter_Readings.Test.Exercise (Panel);
+   Panel.Destroy;
    Check_Page (IMO.GUI.Invoices.Build'Access, IMO.GUI.Invoices.Refresh'Access);
    Check_Page (IMO.GUI.Tenants.Build'Access, IMO.GUI.Tenants.Refresh'Access);
    Check_Page (IMO.GUI.Leases.Build'Access, IMO.GUI.Leases.Refresh'Access);

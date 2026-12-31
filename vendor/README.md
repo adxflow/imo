@@ -124,3 +124,15 @@ desktop adapter code and upstream NAT are unchanged. The earlier bundled EWS dep
 its XML/Ada requirement have been removed from the current branch tree.
 See [WEB_EXPERIMENT.md](../WEB_EXPERIMENT.md) for limitations and
 verification status.
+
+### Branch-only NAT.Net experiment
+
+The standalone TCP layer under `vendor/nat/src/net/` adds the object
+contract `NAT.Net.Backend`, compile-time native adapter selection,
+controlled Connections and Listeners, and a private lifetime bridge.
+Only the concrete native adapter imports GNAT.Sockets. It is built and
+tested separately through `vendor/nat/nat_net.gpr`; NAT.Web, its backend
+and the desktop/default projects have not been migrated or modified.
+See [NAT.Net design, usage and tests](nat/NET.md).
+This is a local patch on the experimental IMO branch, not an upstream
+NAT snapshot change.

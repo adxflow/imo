@@ -124,7 +124,9 @@ package body NAT.Backend.Web.HTML is
                declare
                   S : constant Selector_Data := State.Selectors.Element (H);
                begin
-                  Add ("<select name='v" & Id & "'" & Style & " onchange='natSend(" & Id & ",0)'>");
+                  Add ("<select name='v" & Id & "'" & Style &
+                    (if S.Items.Is_Empty then " disabled" else "") &
+                    " onchange='natSend(" & Id & ",0)'>");
                   if S.Selected = 0 then
                      Add ("<option value='0' selected disabled hidden></option>");
                   end if;

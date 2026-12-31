@@ -116,4 +116,21 @@ The experiment adds an independent NAT Web adapter and EWS HTTP transport
 under `vendor/nat/src/backend/web/`, plus the isolated `nat_web.gpr` build.
 Upstream NAT and existing desktop adapters are unchanged. See
 [WEB_EXPERIMENT.md](../WEB_EXPERIMENT.md) for the EWS revision, limitations
-and verification status. EWS is an external, opt-in dependency.
+and verification status. EWS is a bundled, opt-in dependency.
+
+## EWS — Embedded Web Server (Web experiment only)
+
+- Upstream: https://github.com/simonjwright/ews
+- Version: 1.11.0
+- Snapshot: `17517ec52b96488d433ec1d49946d74441d57a1e`
+- Source tree: `vendor/ews/src/`; build project: `vendor/ews/ews.gpr`
+- Local source changes: none (all imported files are byte-identical to upstream).
+
+The library sources and GPR project, upstream README, Alire package metadata
+and license notices are preserved. The Alire metadata is retained for
+provenance; the standalone generator, demos and other build tooling are not
+included. Use the IMO GPR build instead. The metadata declares GPL-3.0-or-later
+with the GCC Runtime Library Exception 3.1; see the bundled license files and
+individual source notices. `vendor/nat/nat_web.gpr` imports the bundled
+project directly. XML/Ada is still an external build dependency. Native GUI
+and business-only projects do not depend on EWS or XML/Ada.

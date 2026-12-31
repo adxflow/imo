@@ -1,4 +1,4 @@
-with "ews";
+with "../ews/ews.gpr";
 
 -- Separate opt-in build: the normal NAT project never imports EWS/XMLAda.
 project NAT_Web is

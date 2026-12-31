@@ -11,22 +11,21 @@ data or expose it to a network.
 Requirements: GNAT, GPRbuild, SQLite development library, XML/Ada development
 library (EWS's dependency), Python 3 for the optional HTTP smoke test.
 
-Use the EWS checkout tested against by source review (no changes to its
-upstream sources):
+EWS 1.11.0 is bundled as library source under `vendor/ews/` at upstream
+commit `17517ec52b96488d433ec1d49946d74441d57a1e`. No separate checkout,
+EWS_DIR setting or EWS installation is needed. XML/Ada remains a system
+build dependency. From the IMO repository root:
 
 ```sh
-git clone https://github.com/simonjwright/ews.git ~/ews
-git -C ~/ews checkout 17517ec52b96488d433ec1d49946d74441d57a1e
-export EWS_DIR="$HOME/ews"
 ./build-web.sh
 ./bin/imo_gui_web
 ```
 
 Open **http://127.0.0.1:8088/** in your browser. The process runs in the
 terminal until exiting through the application or the NAT Web stop button.
-If EWS is installed and its `ews.gpr` is on `GPR_PROJECT_PATH`, `EWS_DIR` is
-not required. A separate `gui_web.gpr` imports `vendor/nat/nat_web.gpr`;
-the existing native build projects do not import EWS or XML/Ada.
+A separate `gui_web.gpr` imports `vendor/nat/nat_web.gpr`, which imports
+`../ews/ews.gpr` directly. The existing native build projects do not import
+EWS or XML/Ada.
 
 Try with synthetic data only. Existing native GTK/wxWidgets/Win32/mock builds
 and database migrations are deliberately unchanged.
@@ -81,7 +80,9 @@ environment. The build and HTTP smoke test are provided but not yet verified
 with GNAT or a real browser. Do not merge this branch into main until the
 experiment has been compiled, tested and reviewed.
 
-EWS is a separate upstream dependency:
+EWS is a vendored upstream dependency:
 <https://github.com/simonjwright/ews>. Its package metadata declares
-GPL-3.0-or-later with the GCC Runtime Library Exception 3.1; use its
-upstream license notices. EWS sources are not copied into IMO.
+GPL-3.0-or-later with the GCC Runtime Library Exception 3.1. The original
+library source, GPR project, license texts and metadata are preserved in
+`vendor/ews/`; generator, demo and standalone build tooling are not bundled.
+See [vendor/README.md](vendor/README.md) for provenance.

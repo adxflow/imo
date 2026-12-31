@@ -368,8 +368,12 @@ package body NAT.Backend.Web is
       Driver.Tables_Data (Handle).Cells (Row).Replace_Element (Column, To_Unbounded_String (Text));
    end Local_Table_Set_Cell;
    function Local_Table_Get_Cell (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index; Column : Column_Index) return String is
+      T : constant Table_Values.Constant_Reference_Type :=
+        Driver.Tables_Data.Constant_Reference (Handle);
+      R : constant Rows.Constant_Reference_Type :=
+        Rows.Constant_Reference (T.Element.all.Cells, Row);
    begin
-      return To_String (Driver.Tables_Data (Handle).Cells (Row).Element (Column));
+      return To_String (Item_Lists.Element (R.Element.all, Column));
    end Local_Table_Get_Cell;
    procedure Local_Table_Clear_Rows (Driver : in out Native_State; Handle : Object_Handle) is
    begin

@@ -2,11 +2,11 @@ with NAT.Buttons;
 with NAT.Checkboxes;
 with NAT.Labels;
 with NAT.Panels;
-with IMO.GUI.Fields;
-with IMO.GUI.Selectors;
-with IMO.GUI.Utils; use IMO.GUI.Utils;
+with IMO.GUI.Components.Field;
+with IMO.GUI.Components.Selector;
+with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
-package IMO.GUI.Editors is
+package IMO.GUI.Components.Editor is
    type Action_Handler is access procedure (Action : Action_Kind);
    type Copy_Handler is access procedure;
    type Editor_Type is tagged limited private;
@@ -14,10 +14,10 @@ package IMO.GUI.Editors is
    procedure Create (Item : in out Editor_Type; Parent : in out NAT.Panels.Panel_Type;
                      Title : String; Handler : not null Action_Handler;
                      On_Copy : Copy_Handler := null);
-   procedure Add_Field (Item : in out Editor_Type; Field : in out IMO.GUI.Fields.Entry_Field_Type;
+   procedure Add_Field (Item : in out Editor_Type; Field : in out IMO.GUI.Components.Field.Entry_Field_Type;
                         Caption : String);
    procedure Add_Selector (Item : in out Editor_Type;
-                           Field : in out IMO.GUI.Selectors.Selector_Field_Type; Caption : String);
+                           Field : in out IMO.GUI.Components.Selector.Selector_Field_Type; Caption : String);
    procedure Add_Checkbox (Item : in out Editor_Type;
                            Field : in out NAT.Checkboxes.Checkbox_Type; Caption : String);
    procedure Set_Selected (Item : in out Editor_Type; Selected : Boolean);
@@ -53,4 +53,4 @@ private
       Copy_Slot : NAT.Panels.Panel_Type;
       Copy_Button : Copy_Button_Type;
    end record;
-end IMO.GUI.Editors;
+end IMO.GUI.Components.Editor;

@@ -3,7 +3,7 @@ with NAT.Entries;
 with NAT.Labels;
 with NAT.Panels;
 
-package IMO.GUI.Fields is
+package IMO.GUI.Components.Field is
    type Entry_Field_Type is tagged limited private;
 
    procedure Create (Item : in out Entry_Field_Type;
@@ -22,4 +22,4 @@ private
       Caption : Ada.Strings.Unbounded.Unbounded_String;
       Invalid : Boolean := False;
    end record;
-end IMO.GUI.Fields;
+end IMO.GUI.Components.Field;

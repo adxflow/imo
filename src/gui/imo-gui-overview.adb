@@ -9,8 +9,8 @@ with NAT.Layout;
 with NAT.Styles;
 with NAT.Labels;
 with NAT.Tables;
-with IMO.GUI.Style; use IMO.GUI.Style;
-with IMO.GUI.Utils; use IMO.GUI.Utils;
+with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
+with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
 package body IMO.GUI.Overview is
    type Metric_Kind is (Property_Count, Building_Count, Unit_Count, Total_Area);

@@ -8,9 +8,9 @@ with NAT.Labels;
 with NAT.Buttons;
 with NAT.Menus;
 with NAT.Styles;
-with IMO.GUI.Dialogs;
+with IMO.GUI.Components.Dialog;
 with IMO.GUI.Icon;
-with IMO.GUI.Style; use IMO.GUI.Style;
+with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
 with IMO.GUI.Overview;
 with IMO.GUI.Properties;
 with IMO.GUI.Buildings;
@@ -242,7 +242,7 @@ package body IMO.GUI.Main is
    begin
       App.Create;
       Window.Create (App, "ADX – Immobilienverwaltung", 1200, 850);
-      IMO.GUI.Dialogs.Set_Parent (Window'Access);
+      IMO.GUI.Components.Dialog.Set_Parent (Window'Access);
       Window.Set_Background (Canvas);
 
       Header.Create (Window, Expand => False);
@@ -290,11 +290,11 @@ package body IMO.GUI.Main is
       Navigate (Overview_Page);
       Window.Show;
       App.Run;
-      IMO.GUI.Dialogs.Set_Parent (null);
+      IMO.GUI.Components.Dialog.Set_Parent (null);
       if Window.Is_Alive then Window.Destroy; end if;
    exception
       when others =>
-         IMO.GUI.Dialogs.Set_Parent (null);
+         IMO.GUI.Components.Dialog.Set_Parent (null);
          if Window.Is_Alive then Window.Destroy; end if;
          raise;
    end Run;

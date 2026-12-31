@@ -1,6 +1,6 @@
 with NAT.Tables;
 
-package IMO.GUI.Tables is
+package IMO.GUI.Components.Table is
    type Selection_Handler is access procedure;
    type Table_Type is new NAT.Tables.Table_Type with private;
 
@@ -12,4 +12,4 @@ private
    type Table_Type is new NAT.Tables.Table_Type with record
       On_Row : Selection_Handler := null;
    end record;
-end IMO.GUI.Tables;
+end IMO.GUI.Components.Table;

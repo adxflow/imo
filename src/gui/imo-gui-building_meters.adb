@@ -6,17 +6,17 @@ with IMO.Building_Meters;
 with IMO.Buildings;
 with IMO.Metertypes;
 with Ada.Calendar;
-with IMO.GUI.Fields; use IMO.GUI.Fields;
-with IMO.GUI.Selectors; use IMO.GUI.Selectors;
-with IMO.GUI.Editors; use IMO.GUI.Editors;
-with IMO.GUI.Tables;
-with IMO.GUI.Style; use IMO.GUI.Style;
-with IMO.GUI.Utils; use IMO.GUI.Utils;
+with IMO.GUI.Components.Field; use IMO.GUI.Components.Field;
+with IMO.GUI.Components.Selector; use IMO.GUI.Components.Selector;
+with IMO.GUI.Components.Editor; use IMO.GUI.Components.Editor;
+with IMO.GUI.Components.Table;
+with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
+with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
 package body IMO.GUI.Building_Meters is
    Items : IMO.Building_Meters.Building_Meter_List_Type;
    Table_Card : NAT.Panels.Panel_Type;
-   Table : IMO.GUI.Tables.Table_Type;
+   Table : IMO.GUI.Components.Table.Table_Type;
    Editor : Editor_Type;
    Building_Field : Selector_Field_Type;
    Metertype_Field : Selector_Field_Type;

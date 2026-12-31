@@ -1,6 +1,6 @@
 with NAT.Layout;
 
-package body IMO.GUI.Style is
+package body IMO.GUI.Components.Style is
    procedure Style_Card (Item : in out NAT.Panels.Panel_Type) is
    begin
       Item.Set_Background (White);
@@ -68,4 +68,4 @@ package body IMO.GUI.Style is
       Input.Create (Panel);
       Input.Set_Expansion (Horizontal => True, Vertical => False);
    end Add_Selector;
-end IMO.GUI.Style;
+end IMO.GUI.Components.Style;

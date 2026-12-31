@@ -1,14 +1,14 @@
 with IMO.Types; use IMO.Types;
-with IMO.GUI.Style;
-with IMO.GUI.Utils;
+with IMO.GUI.Components.Style;
+with IMO.GUI.Components.Utils;
 
-package body IMO.GUI.Selectors is
+package body IMO.GUI.Components.Selector is
    use Ada.Strings.Unbounded;
 
    procedure Create (Item : in out Selector_Field_Type;
                      Parent : in out NAT.Panels.Panel_Type; Caption : String) is
    begin
-      IMO.GUI.Style.Add_Selector (Parent, Item.Panel, Item.Label, Item.Input, Caption);
+      IMO.GUI.Components.Style.Add_Selector (Parent, Item.Panel, Item.Label, Item.Input, Caption);
       Item.Caption := To_Unbounded_String (Caption);
       Item.Items.Clear;
       Item.Invalid := False;
@@ -76,20 +76,20 @@ package body IMO.GUI.Selectors is
             return To_String (Choice.Caption);
          end if;
       end loop;
-      return "#" & IMO.GUI.Utils.Image (Id);
+      return "#" & IMO.GUI.Components.Utils.Image (Id);
    end Get_Caption;
 
    procedure Set_Error (Item : in out Selector_Field_Type; Message : String) is
    begin
-      IMO.GUI.Style.Set_Field_Message (Item.Label, To_String (Item.Caption), Message);
+      IMO.GUI.Components.Style.Set_Field_Message (Item.Label, To_String (Item.Caption), Message);
       Item.Invalid := True;
    end Set_Error;
 
    procedure Clear_Error (Item : in out Selector_Field_Type) is
    begin
-      IMO.GUI.Style.Set_Field_Message (Item.Label, To_String (Item.Caption));
+      IMO.GUI.Components.Style.Set_Field_Message (Item.Label, To_String (Item.Caption));
       Item.Invalid := False;
    end Clear_Error;
 
    function Has_Error (Item : Selector_Field_Type) return Boolean is (Item.Invalid);
-end IMO.GUI.Selectors;
+end IMO.GUI.Components.Selector;

@@ -5,7 +5,7 @@ with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Types; use IMO.Types;
 
-package body IMO.GUI.Utils is
+package body IMO.GUI.Components.Utils is
    function Text (Value : String) return Unbounded_String is (To_Unbounded_String (Value));
 
    function Image (Id : Id_Type) return String is
@@ -110,4 +110,4 @@ package body IMO.GUI.Utils is
       if S'Length /= 10 then raise Constraint_Error with "Invalid calendar date"; end if;
       return Parse_Date (S);
    end Parse_Calendar_Date;
-end IMO.GUI.Utils;
+end IMO.GUI.Components.Utils;

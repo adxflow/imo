@@ -1,7 +1,7 @@
 with NAT;
 with NAT.Dialogs;
 
-package body IMO.GUI.Dialogs is
+package body IMO.GUI.Components.Dialog is
    Current_Parent : Window_Access := null;
 
    procedure Set_Parent (Parent : Window_Access) is
@@ -16,4 +16,4 @@ package body IMO.GUI.Dialogs is
       end if;
       return NAT.Dialogs.Confirm (Current_Parent.all, "Datensatz löschen", Message);
    end Confirm_Delete;
-end IMO.GUI.Dialogs;
+end IMO.GUI.Components.Dialog;

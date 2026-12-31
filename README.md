@@ -373,15 +373,15 @@ conformance. Run the default, SQLite and GUI suites in both assertion modes.
 ### Optional NAT desktop frontend
 
 The desktop frontend in `src/gui` uses only the public NAT and IMO APIs.
-The `IMO.GUI` package is a namespace. `IMO.GUI.Main` exposes only `Run` and owns the window and navigation; child packages `Style`,
-`Overview`, `Properties`, `Buildings`, `Units` and the five metering pages, `Invoices`, `Tenants`, `Leases`, `Rents`, `Payments`, `Deposits` and `Billing` implement the common style
-and individual pages. `GUI_Main` (temporary SQLite) and `GUI_SQLite_Main` (SQLite) initialize and shut down IMO around the same `IMO.GUI.Main.Run (Storage_Status)` call. The shell receives only the status text and has no storage selection or lifecycle logic. Each page owns its own list snapshots and editor state.
-`IMO.GUI.Utils` contains shared presentation types and general string conversions,
-and `IMO.GUI.Dialogs` confirmation dialogs bound to the shell's window. The
-reusable GUI controls are `IMO.GUI.Fields` (labelled text input and field errors),
-`IMO.GUI.Selectors` (labelled selection mapped to business IDs, never row
-indices), `IMO.GUI.Tables` (shared selection/activation handler) and
-`IMO.GUI.Editors` (standard layout and action workflow). Pages retain their own
+The `IMO.GUI` package is a namespace. `IMO.GUI.Main` exposes only `Run` and owns the window and navigation; child page packages `Overview`, `Properties`, `Buildings`, `Units` and the five metering pages, `Invoices`, `Tenants`, `Leases`, `Rents`, `Payments`, `Deposits` and `Billing` implement the individual pages.
+Shared presentation and controls live under `src/gui/components` in the
+`IMO.GUI.Components` namespace. `GUI_Main` (temporary SQLite) and `GUI_SQLite_Main` (SQLite) initialize and shut down IMO around the same `IMO.GUI.Main.Run (Storage_Status)` call. The shell receives only the status text and has no storage selection or lifecycle logic. Each page owns its own list snapshots and editor state.
+`IMO.GUI.Components.Utils` contains shared presentation types and general string conversions,
+and `IMO.GUI.Components.Dialog` confirmation dialogs bound to the shell's window. The
+reusable GUI controls are `IMO.GUI.Components.Field` (labelled text input and field errors),
+`IMO.GUI.Components.Selector` (labelled selection mapped to business IDs, never row
+indices), `IMO.GUI.Components.Table` (shared selection/activation handler) and
+`IMO.GUI.Components.Editor` (standard layout and action workflow). Pages retain their own
 typed list snapshots, Save/Delete routines, and entity-specific validation,
 formatting and parsing. All business operations still use IMO's Public API.
 It provides an ADX-style desktop shell with a navy header, grouped sidebar

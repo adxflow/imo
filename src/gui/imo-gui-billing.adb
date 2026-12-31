@@ -3,18 +3,18 @@ with IMO.Types; use IMO.Types;
 with Ada.Calendar;
 with IMO.Billing;
 with IMO.Leases;
-with IMO.GUI.Selectors; use IMO.GUI.Selectors;
-with IMO.GUI.Lease_Selectors;
-with IMO.GUI.Fields; use IMO.GUI.Fields;
-with IMO.GUI.Editors; use IMO.GUI.Editors;
-with IMO.GUI.Tables;
-with IMO.GUI.Style; use IMO.GUI.Style;
-with IMO.GUI.Utils; use IMO.GUI.Utils;
+with IMO.GUI.Components.Selector; use IMO.GUI.Components.Selector;
+with IMO.GUI.Components.Lease_Selector;
+with IMO.GUI.Components.Field; use IMO.GUI.Components.Field;
+with IMO.GUI.Components.Editor; use IMO.GUI.Components.Editor;
+with IMO.GUI.Components.Table;
+with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
+with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
 package body IMO.GUI.Billing is
    Items : IMO.Billing.Billing_List_Type;
    Table_Card : NAT.Panels.Panel_Type;
-   Table : IMO.GUI.Tables.Table_Type;
+   Table : IMO.GUI.Components.Table.Table_Type;
    Editor : Editor_Type;
    Lease_Field : Selector_Field_Type;
    Start_Date_Field : Entry_Field_Type;
@@ -78,7 +78,7 @@ package body IMO.GUI.Billing is
    begin
       New_Items.Load;
       Items := New_Items;
-      IMO.GUI.Lease_Selectors.Load (Lease_Field);
+      IMO.GUI.Components.Lease_Selector.Load (Lease_Field);
       Table.Clear;
       for Item of Items loop
          Table.Add_Row ((Text (Image (Item.Id)),

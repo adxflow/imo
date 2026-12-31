@@ -1,4 +1,4 @@
-package body IMO.GUI.Tables is
+package body IMO.GUI.Components.Table is
    overriding procedure On_Select (Item : in out Table_Type) is
    begin
       if Item.On_Row /= null then
@@ -15,4 +15,4 @@ package body IMO.GUI.Tables is
    begin
       Item.On_Row := Handler;
    end Set_Handler;
-end IMO.GUI.Tables;
+end IMO.GUI.Components.Table;

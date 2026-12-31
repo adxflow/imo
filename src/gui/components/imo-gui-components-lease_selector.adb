@@ -3,10 +3,10 @@ with IMO.Types; use IMO.Types;
 with IMO.Units;
 with IMO.Tenants;
 with IMO.Leases;
-with IMO.GUI.Utils; use IMO.GUI.Utils;
+with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
-package body IMO.GUI.Lease_Selectors is
-   procedure Load (Field : in out IMO.GUI.Selectors.Selector_Field_Type) is
+package body IMO.GUI.Components.Lease_Selector is
+   procedure Load (Field : in out IMO.GUI.Components.Selector.Selector_Field_Type) is
       Units : IMO.Units.Unit_List_Type;
       Tenants : IMO.Tenants.Tenant_List_Type;
       Leases : IMO.Leases.Lease_List_Type;
@@ -39,4 +39,4 @@ package body IMO.GUI.Lease_Selectors is
                          Date_Image (Item.Start_Date) & " (#" & Image (Item.Id) & ")");
       end loop;
    end Load;
-end IMO.GUI.Lease_Selectors;
+end IMO.GUI.Components.Lease_Selector;

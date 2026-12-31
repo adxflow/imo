@@ -2,10 +2,10 @@ with IMO.Types; use IMO.Types;
 with Ada.Exceptions;
 with NAT.Layout;
 with NAT.Styles;
-with IMO.GUI.Dialogs;
-with IMO.GUI.Style; use IMO.GUI.Style;
+with IMO.GUI.Components.Dialog;
+with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
 
-package body IMO.GUI.Editors is
+package body IMO.GUI.Components.Editor is
    overriding procedure On_Click (Item : in out Action_Button) is
    begin
       if Item.Handler /= null then
@@ -60,14 +60,14 @@ package body IMO.GUI.Editors is
       Style_Label (Item.Status, Muted);
    end Create;
 
-   procedure Add_Field (Item : in out Editor_Type; Field : in out IMO.GUI.Fields.Entry_Field_Type;
+   procedure Add_Field (Item : in out Editor_Type; Field : in out IMO.GUI.Components.Field.Entry_Field_Type;
                         Caption : String) is
    begin
       Field.Create (Item.Fields, Caption);
    end Add_Field;
 
    procedure Add_Selector (Item : in out Editor_Type;
-                           Field : in out IMO.GUI.Selectors.Selector_Field_Type; Caption : String) is
+                           Field : in out IMO.GUI.Components.Selector.Selector_Field_Type; Caption : String) is
    begin
       Field.Create (Item.Fields, Caption);
    end Add_Selector;
@@ -123,7 +123,7 @@ package body IMO.GUI.Editors is
                Item.Set_Status ("Bitte einen Datensatz auswählen.");
                return;
             end if;
-            if IMO.GUI.Dialogs.Confirm_Delete
+            if IMO.GUI.Components.Dialog.Confirm_Delete
               (Entity_Name & " #" & Image (Id) & " wirklich löschen?")
             then
                Delete_Entity.all;
@@ -137,4 +137,4 @@ package body IMO.GUI.Editors is
       when Constraint_Error =>
          Item.Set_Status ("Bitte gültige Eingabewerte verwenden.");
    end Execute;
-end IMO.GUI.Editors;
+end IMO.GUI.Components.Editor;

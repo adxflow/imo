@@ -4,17 +4,17 @@ with Ada.Calendar;
 with IMO.Leases;
 with IMO.Units;
 with IMO.Tenants;
-with IMO.GUI.Selectors; use IMO.GUI.Selectors;
-with IMO.GUI.Fields; use IMO.GUI.Fields;
-with IMO.GUI.Editors; use IMO.GUI.Editors;
-with IMO.GUI.Tables;
-with IMO.GUI.Style; use IMO.GUI.Style;
-with IMO.GUI.Utils; use IMO.GUI.Utils;
+with IMO.GUI.Components.Selector; use IMO.GUI.Components.Selector;
+with IMO.GUI.Components.Field; use IMO.GUI.Components.Field;
+with IMO.GUI.Components.Editor; use IMO.GUI.Components.Editor;
+with IMO.GUI.Components.Table;
+with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
+with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
 package body IMO.GUI.Leases is
    Items : IMO.Leases.Lease_List_Type;
    Table_Card : NAT.Panels.Panel_Type;
-   Table : IMO.GUI.Tables.Table_Type;
+   Table : IMO.GUI.Components.Table.Table_Type;
    Editor : Editor_Type;
    Unit_Field : Selector_Field_Type;
    Tenant_Field : Selector_Field_Type;

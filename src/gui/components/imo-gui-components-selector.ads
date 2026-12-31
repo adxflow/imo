@@ -4,7 +4,7 @@ with NAT.Labels;
 with NAT.Panels;
 with NAT.Selectors;
 
-package IMO.GUI.Selectors is
+package IMO.GUI.Components.Selector is
    type Selector_Field_Type is tagged limited private;
 
    procedure Create (Item : in out Selector_Field_Type;
@@ -37,4 +37,4 @@ private
       Items   : Selection_Vectors.Vector;
       Invalid : Boolean := False;
    end record;
-end IMO.GUI.Selectors;
+end IMO.GUI.Components.Selector;

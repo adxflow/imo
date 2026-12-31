@@ -28,9 +28,9 @@ with NAT.Layout;
 with NAT.Windows;
 with NAT.Panels;
 with IMO.GUI.Overview;
-with IMO.GUI.Fields;
-with IMO.GUI.Utils;
-with IMO.GUI.Selectors;
+with IMO.GUI.Components.Field;
+with IMO.GUI.Components.Utils;
+with IMO.GUI.Components.Selector;
 with IMO.GUI.Properties;
 with IMO.GUI.Buildings;
 with IMO.GUI.Units;
@@ -44,8 +44,8 @@ procedure Test_GUI_Pages is
    App : NAT.Application.Application_Type;
    Window : NAT.Windows.Window_Type;
    Panel : NAT.Panels.Panel_Type;
-   Field : IMO.GUI.Fields.Entry_Field_Type;
-   Choice : IMO.GUI.Selectors.Selector_Field_Type;
+   Field : IMO.GUI.Components.Field.Entry_Field_Type;
+   Choice : IMO.GUI.Components.Selector.Selector_Field_Type;
    Allocatable : NAT.Checkboxes.Checkbox_Type;
 
    procedure Check (Condition : Boolean; Message : String) is
@@ -138,14 +138,14 @@ procedure Test_GUI_Pages is
    end Check_Page;
 
 begin
-   Check (IMO.GUI.Utils.Parse_Money ("123,45") = 123.45, "Comma amount");
-   Check (IMO.GUI.Utils.Parse_Money ("-50,25", Allow_Negative => True) = -50.25,
+   Check (IMO.GUI.Components.Utils.Parse_Money ("123,45") = 123.45, "Comma amount");
+   Check (IMO.GUI.Components.Utils.Parse_Money ("-50,25", Allow_Negative => True) = -50.25,
           "Signed deposit refund");
-   Check (IMO.GUI.Utils.Parse_Money ("+850", Allow_Negative => True) = 850.00,
+   Check (IMO.GUI.Components.Utils.Parse_Money ("+850", Allow_Negative => True) = 850.00,
           "Signed deposit receipt");
    begin
       declare
-         Invalid : constant Amount_Type := IMO.GUI.Utils.Parse_Money ("12,345");
+         Invalid : constant Amount_Type := IMO.GUI.Components.Utils.Parse_Money ("12,345");
          pragma Unreferenced (Invalid);
       begin
          raise Program_Error with "Sub-cent amount accepted";

@@ -1,7 +1,7 @@
 with Ada.Strings.Unbounded;
 with IMO.Types;
 
-package IMO.GUI.Utils is
+package IMO.GUI.Components.Utils is
    type Action_Kind is (New_Item, Save_Item, Delete_Item);
 
    function Text (Value : String) return Ada.Strings.Unbounded.Unbounded_String;
@@ -17,4 +17,4 @@ package IMO.GUI.Utils is
    function Parse_Money (Value : String; Allow_Negative : Boolean := False)
       return IMO.Types.Amount_Type;
    function Parse_Calendar_Date (Value : String) return IMO.Types.Time_Type;
-end IMO.GUI.Utils;
+end IMO.GUI.Components.Utils;

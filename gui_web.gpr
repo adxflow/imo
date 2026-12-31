@@ -1,0 +1,17 @@
+with "vendor/nat/nat_web.gpr";
+with "imo_natdb.gpr";
+
+-- Experimental browser composition. Only the temporary database entry point
+-- is included: the persistent GUI remains on the existing native projects.
+project GUI_Web extends "imo.gpr" is
+   for Source_Dirs use (".", "src/gui", "src/gui/components", "src/gui/icons");
+   for Excluded_Source_Files use ("gui_sqlite_main.adb");
+   for Object_Dir use "obj/gui-web";
+   for Exec_Dir use "bin";
+   for Main use ("gui_main.adb");
+
+   package Builder is
+      for Switches ("Ada") use ("-j0");
+      for Executable ("gui_main.adb") use "imo_gui_web";
+   end Builder;
+end GUI_Web;

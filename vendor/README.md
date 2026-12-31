@@ -109,3 +109,11 @@ The snapshot includes SQLite, MySQL/MariaDB, Oracle, Memory and Mock backends.
 IMO.Database imports the bundled NATDB sources via the source-only imo_natdb.gpr project and uses the SQLite backend.
 Apart from the documented leap-second guard, the NATDB snapshot remains unchanged; standalone NATDB examples/tests are excluded from IMO builds to avoid duplicate unit names. SQLite is needed for both temporary
 and persistent IMO storage; other NATDB backend compositions are deferred.
+
+### Branch-only Web experiment
+
+The experiment adds an independent NAT Web adapter and EWS HTTP transport
+under `vendor/nat/src/backend/web/`, plus the isolated `nat_web.gpr` build.
+Upstream NAT and existing desktop adapters are unchanged. See
+[WEB_EXPERIMENT.md](../WEB_EXPERIMENT.md) for the EWS revision, limitations
+and verification status. EWS is an external, opt-in dependency.

@@ -370,6 +370,11 @@ The refactor requires fresh compiler and runtime verification. Historical
 test results from the removed backends do not establish NATDB integration
 conformance. Run the default, SQLite and GUI suites in both assertion modes.
 
+### Experimental NAT Web frontend
+
+See [WEB_EXPERIMENT.md](WEB_EXPERIMENT.md) for the opt-in EWS loopback
+prototype. It runs with temporary SQLite only and is not yet verified.
+
 ### Optional NAT desktop frontend
 
 The desktop frontend in `src/gui` uses only the public NAT and IMO APIs.

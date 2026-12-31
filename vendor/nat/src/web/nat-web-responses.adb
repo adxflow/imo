@@ -1,6 +1,6 @@
 with Ada.Characters.Handling;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
-with NAT.Web.Protocol;
+with NAT.Web.HTTP;
 
 package body NAT.Web.Responses is
    procedure Set_Status (Item : in out Response_Type; Status : Status_Type) is
@@ -13,7 +13,7 @@ package body NAT.Web.Responses is
      (Item : in out Response_Type; Name, Value : String) is
       Key : constant String := Ada.Characters.Handling.To_Lower (Name);
    begin
-      if not Protocol.Valid_Header_Name (Name) or else not Protocol.Valid_Header_Value (Value) then
+      if not HTTP.Valid_Header_Name (Name) or else not HTTP.Valid_Header_Value (Value) then
          raise Constraint_Error with "Invalid HTTP response header";
       end if;
       if Key in "content-length" | "transfer-encoding" | "connection" | "content-type" then
@@ -26,7 +26,7 @@ package body NAT.Web.Responses is
      (Item : in out Response_Type; Content : String;
       Content_Type : String := "text/html; charset=utf-8") is
    begin
-      if Content_Type'Length = 0 or else not Protocol.Valid_Header_Value (Content_Type) then
+      if Content_Type'Length = 0 or else not HTTP.Valid_Header_Value (Content_Type) then
          raise Constraint_Error with "Invalid HTTP content type";
       end if;
       Item.Media_Type := To_Unbounded_String (Content_Type);

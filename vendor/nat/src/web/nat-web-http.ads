@@ -1,6 +1,6 @@
 with NAT.Net.Connections;
 
-private package NAT.Web.Protocol is
+private package NAT.Web.HTTP is
 
    function Valid_Header_Name (Name : String) return Boolean;
    function Valid_Header_Value (Value : String) return Boolean;
@@ -19,4 +19,4 @@ private package NAT.Web.Protocol is
       Request  : Request_Type;
       Response : Response_Type);
 
-end NAT.Web.Protocol;
+end NAT.Web.HTTP;

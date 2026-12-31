@@ -557,7 +557,7 @@ Replaces the historical Core.Lifetime unit with Core.Objects and Core.Events; Co
 On IMO's `experiment/nat-web` branch, NAT.Net owns TCP connections and
 listeners through its standalone limited-controlled public API and native
 backend contract. NAT.Web uses only this API for transport. Its Server
-owns the accept loop and dispatches callbacks; private Protocol parses
+owns the accept loop and dispatches callbacks; private HTTP parses
 and frames HTTP; the namespace has no body. Keep GUI, network transport
 and application protocol dependencies one-way. No change to desktop
 adapters or upstream NAT is part of this experiment.

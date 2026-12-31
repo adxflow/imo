@@ -117,7 +117,7 @@ The experiment adds an independent NAT Web adapter under
 The private backend child packages separate the widget model and HTML
 renderer; the transport is now the reusable public `NAT.Web` API under
 `vendor/nat/src/web/`, including Requests, Responses and Server, with
-private Protocol implementation over the public `NAT.Net` TCP layer. The standalone
+private HTTP implementation over the public `NAT.Net` TCP layer. The standalone
 `nat_http.gpr` and example `examples/web_server.adb` need no GUI libraries.
 The standard NAT project includes the public Web sources as well. Existing
 desktop adapter code and upstream NAT are unchanged. The earlier bundled EWS dependency and

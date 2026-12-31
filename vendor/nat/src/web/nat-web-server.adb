@@ -3,7 +3,7 @@ with Ada.Strings.Fixed;
 with Ada.Text_IO;
 with NAT.Net.Connections;
 with NAT.Net.Listeners;
-with NAT.Web.Protocol;
+with NAT.Web.HTTP;
 
 package body NAT.Web.Server is
 
@@ -45,10 +45,10 @@ package body NAT.Web.Server is
             end;
 
             if Client.Is_Open then
-               Protocol.Read_Request (Client, Port, Request, Valid);
+               HTTP.Read_Request (Client, Port, Request, Valid);
                if Valid then
                   Handler (Request, Response);
-                  Protocol.Write_Response (Client, Request, Response);
+                  HTTP.Write_Response (Client, Request, Response);
                end if;
             end if;
             -- Controlled objects release the connection, including on failure.

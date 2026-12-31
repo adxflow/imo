@@ -137,7 +137,7 @@ not an exhaustive HTTP conformance or production security certification.
   original caller task. The driver invokes this same public server,
   routes GET / and POST /event itself and gates browser POSTs on Origin
   and URL-encoded form content.
-- Private `NAT.Web.Protocol`: HTTP request parsing, field validation and
+- Private `NAT.Web.HTTP`: HTTP request parsing, field validation and
   response framing. It has no application callback or raw socket access.
 - `NAT.Net.Listeners` and `NAT.Net.Connections`: transport and controlled
   resource ownership. The native Net backend alone manages GNAT sockets.

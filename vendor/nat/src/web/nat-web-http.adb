@@ -7,7 +7,7 @@ with Ada.Strings; use Ada.Strings;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 
-package body NAT.Web.Protocol is
+package body NAT.Web.HTTP is
    function Valid_Header_Name (Name : String) return Boolean is
    begin
       if Name'Length = 0 then return False; end if;
@@ -416,4 +416,4 @@ package body NAT.Web.Protocol is
          end;
       when NAT.Net.Network_Error | NAT.Net.Timeout_Error | Peer_Closed => null;
    end Read_Request;
-end NAT.Web.Protocol;
+end NAT.Web.HTTP;

@@ -13,7 +13,7 @@ project NAT_HTTP is
       "nat-web-requests.ads", "nat-web-requests.adb",
       "nat-web-responses.ads", "nat-web-responses.adb",
       "nat-web-server.ads", "nat-web-server.adb",
-      "nat-web-protocol.ads", "nat-web-protocol.adb",
+      "nat-web-http.ads", "nat-web-http.adb",
       "web_server.adb", "test_web_server.adb");
    for Main use ("web_server.adb", "test_web_server.adb");
    for Object_Dir use "obj/http";

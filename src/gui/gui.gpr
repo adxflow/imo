@@ -8,14 +8,12 @@ project GUI extends "../../imo.gpr" is
    Storage : Storage_Mode := external ("IMO_STORAGE", "memory");
 
    for Exec_Dir use "../../bin";
+   for Source_Dirs use (".", "icons", "../../tests/gui");
    case Storage is
       when "memory" =>
-         for Source_Dirs use (".", "icons", "../../tests/gui");
          for Object_Dir use "../../obj/gui-" & Backend;
          for Main use ("gui_main.adb");
       when "sqlite" =>
-         for Source_Dirs use
-           (".", "icons", "sqlite", "../../tests/gui", "../../tests/gui/sqlite");
          for Object_Dir use "../../obj/gui-" & Backend & "-sqlite";
          for Main use ("gui_sqlite_main.adb");
    end case;

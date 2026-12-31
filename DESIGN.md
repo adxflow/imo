@@ -76,7 +76,6 @@ imo/
 │       ├── imo-gui-main.ads / adb
 │       ├── imo-gui-<page>.ads / adb
 │       ├── icons/
-│       ├── sqlite/
 │       ├── gui.gpr
 │       └── build.sh
 ├── vendor/

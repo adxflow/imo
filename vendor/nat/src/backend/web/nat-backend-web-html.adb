@@ -125,7 +125,9 @@ package body NAT.Backend.Web.HTML is
                   S : constant Selector_Data := State.Selectors.Element (H);
                begin
                   Add ("<select name='v" & Id & "'" & Style & " onchange='natSend(" & Id & ",0)'>");
-                  Add ("<option value='0'" & (if S.Selected = 0 then " selected" else "") & "></option>");
+                  if S.Selected = 0 then
+                     Add ("<option value='0' selected disabled hidden></option>");
+                  end if;
                   for I in S.Items.First_Index .. S.Items.Last_Index loop
                      Add ("<option value='" & Img (I) & "'" &
                        (if I = S.Selected then " selected" else "") & ">" &

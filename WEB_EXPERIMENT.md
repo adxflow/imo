@@ -38,10 +38,14 @@ and database migrations are deliberately unchanged.
 - `NAT.Backend.Web.HTML`: read-only rendering of widget state to the original
   HTML/CSS/JavaScript controls, escaping browser text and encoding PNG icons.
   It does not depend on IMO or HTTP.
-- `NAT.Backend.Web.HTTP`: synchronous loopback socket listener
-  (**127.0.0.1:8088**), HTTP/1.0 and HTTP/1.1 request parsing, form decoding
-  and response framing. One request per connection. Only GET / and
-  POST /event with URL-encoded form data are supported.
+- `NAT.Backend.Web.HTTP`: HTTP/1.0 and HTTP/1.1 request parsing, form
+  decoding and response framing on an accepted socket. One request per
+  connection. Only GET / and POST /event with URL-encoded form data
+  are supported.
+- `NAT.Backend.Web.Server`: synchronous loopback socket listener
+  (**127.0.0.1:8088**), connection lifetime and socket timeouts. Its
+  `Run (Handler, Continue)` is controlled by NAT's application lifecycle;
+  it invokes HTTP.Serve on the same owner task.
 
 The transport rejects ambiguous Content-Length, transfer/content encoding,
 duplicate form names, malformed percent escapes and invalid headers. It
@@ -84,8 +88,8 @@ actual navigation, saving a synthetic property with escaped UTF-8 characters,
 stale-form rejection, selecting the correct record, fail-closed deletion and
 clean exit. Port 8088 must be free.
 
-**Verification status:** the earlier EWS-backed prototype compiled and was
-visually confirmed by the user. The refactored native Ada HTTP transport
-requires fresh compilation and runtime verification. GNAT/GPRbuild are not
-available in the editing environment; do not merge until the new tests
-and a real browser check pass.
+**Verification status:** the EWS-free Ada HTTP backend compiled and ran
+successfully in the user's browser before the server/listener extraction.
+The new package split requires fresh compilation and runtime verification.
+GNAT/GPRbuild are not available in the editing environment; do not merge
+until the tests and a real browser check pass.

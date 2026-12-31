@@ -4,6 +4,7 @@ with Ada.Streams;
 with NAT.Backend.Web.Widgets; use NAT.Backend.Web.Widgets;
 with NAT.Backend.Web.HTML;
 with NAT.Backend.Web.HTTP;
+with NAT.Backend.Web.Server;
 
 package body NAT.Backend.Web is
    use type HTTP.Method_Type;
@@ -231,7 +232,7 @@ package body NAT.Backend.Web is
       Running := True;
       Stop_Requested := False;
       Notice := Null_Unbounded_String;
-      if Continue then HTTP.Run (Handle_Request'Access, Continue'Access); end if;
+      if Continue then Server.Run (Handler => Handle_Request'Access, Continue => Continue'Access); end if;
       Running := False;
       Stop_Requested := False;
    exception

@@ -1,7 +1,8 @@
 with Ada.Containers.Indefinite_Ordered_Maps;
 with Ada.Strings.Unbounded;
+with GNAT.Sockets;
 
--- Single-user, loopback-only transport for NAT's HTML forms.
+-- HTTP parsing and response framing for a single accepted connection.
 -- No dependency on widgets, business objects or a foreign HTTP library.
 private package NAT.Backend.Web.HTTP is
    type Method_Type is (GET, POST);
@@ -11,9 +12,11 @@ private package NAT.Backend.Web.HTTP is
    function Get_Path (Request : Request_Type) return String;
    function Form_Value (Request : Request_Type; Name : String) return String;
 
-   procedure Run
-     (Page : not null access function (Request : Request_Type) return String;
-      Continue : not null access function return Boolean);
+   -- The server owns the socket and its lifetime. Serve reads and responds
+   -- to one request, dispatching valid events synchronously.
+   procedure Serve
+     (Client : GNAT.Sockets.Socket_Type; Port : GNAT.Sockets.Port_Type;
+      Handler : not null access function (Request : Request_Type) return String);
 
 private
    package Form_Maps is new Ada.Containers.Indefinite_Ordered_Maps

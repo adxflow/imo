@@ -6,13 +6,9 @@ with Ada.Streams; use Ada.Streams;
 with Ada.Strings; use Ada.Strings;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
-with Ada.Text_IO;
-with GNAT.Sockets; use GNAT.Sockets;
-
 package body NAT.Backend.Web.HTTP is
-   Port : constant Port_Type := 8088;
-   Origin_IP : constant String := "http://127.0.0.1:8088";
-   Origin_Name : constant String := "http://localhost:8088";
+   use GNAT.Sockets;
+
    CRLF : constant String :=
      Ada.Characters.Latin_1.CR & Ada.Characters.Latin_1.LF;
    Max_Header : constant := 16 * 1024;
@@ -127,7 +123,12 @@ package body NAT.Backend.Web.HTTP is
       return Value (First .. Last);
    end Trim_Header;
 
-   procedure Read_Request (Client : Socket_Type; Request : out Request_Type) is
+   procedure Read_Request
+     (Client : Socket_Type; Port : Port_Type; Request : out Request_Type) is
+      Host_IP : constant String := "127.0.0.1:" & Decimal_Image (Natural (Port));
+      Host_Name : constant String := "localhost:" & Decimal_Image (Natural (Port));
+      Origin_IP : constant String := "http://" & Host_IP;
+      Origin_Name : constant String := "http://" & Host_Name;
       Buffer : Unbounded_String;
       Deadline : constant Time := Clock + Seconds (5);
       Boundary : Natural := 0;
@@ -252,13 +253,13 @@ package body NAT.Backend.Web.HTTP is
          end loop;
       end;
 
-      if not Has_Host or else (Host /= "127.0.0.1:8088" and then Host /= "localhost:8088") then
+      if not Has_Host or else (Host /= Host_IP and then Host /= Host_Name) then
          raise HTTP_Error with "403 Forbidden";
       end if;
       if Request.Method = POST then
          if not Has_Origin or else
-           (Host = "127.0.0.1:8088" and then Origin /= Origin_IP) or else
-           (Host = "localhost:8088" and then Origin /= Origin_Name)
+           (Host = Host_IP and then Origin /= Origin_IP) or else
+           (Host = Host_Name and then Origin /= Origin_Name)
          then raise HTTP_Error with "403 Forbidden"; end if;
          if not Has_Length then raise HTTP_Error with "411 Length Required"; end if;
          declare
@@ -324,76 +325,24 @@ package body NAT.Backend.Web.HTTP is
       when Socket_Error | Peer_Closed => null; -- client went away
    end Respond;
 
-   procedure Run
-     (Page : not null access function (Request : Request_Type) return String;
-      Continue : not null access function return Boolean) is
-      Listener, Client : Socket_Type := No_Socket;
-      Address : Sock_Addr_Type;
-
-      procedure Close_Client is
-      begin
-         if Client /= No_Socket then
-            Close_Socket (Client);
-            Client := No_Socket;
-         end if;
-      exception
-         when Socket_Error => Client := No_Socket;
-      end Close_Client;
-
-      procedure Serve_Client is
-         Request : Request_Type;
-      begin
-         begin
-            Read_Request (Client, Request);
-         exception
-            when E : HTTP_Error =>
-               declare
-                  Status : constant String := Ada.Exceptions.Exception_Message (E);
-               begin
-                  Respond (Client, Status, Status);
-               end;
-               return;
-            when Socket_Error | Peer_Closed => return;
-         end;
-         -- Never catch an application exception as a transport failure.
-         Respond (Client, "200 OK", Page (Request));
-      end Serve_Client;
+   procedure Serve
+     (Client : Socket_Type; Port : Port_Type;
+      Handler : not null access function (Request : Request_Type) return String) is
+      Request : Request_Type;
    begin
       begin
-         Create_Socket (Listener);
-         Set_Socket_Option (Listener, Socket_Level, (Reuse_Address, True));
-         Address := (Family => Family_Inet, Addr => Inet_Addr ("127.0.0.1"), Port => Port);
-         Bind_Socket (Listener, Address);
-         Listen_Socket (Listener);
+         Read_Request (Client, Port, Request);
       exception
-         when E : Socket_Error =>
-            raise Backend_Error with "Cannot start NAT Web: " & Ada.Exceptions.Exception_Message (E);
-      end;
-      Ada.Text_IO.Put_Line ("NAT Web: http://127.0.0.1:8088/");
-      while Continue.all loop
-         begin
-            Accept_Socket (Listener, Client, Address);
-            Set_Socket_Option (Client, Socket_Level, (Receive_Timeout, 3.0));
-            Set_Socket_Option (Client, Socket_Level, (Send_Timeout, 3.0));
-         exception
-            when Socket_Error => Close_Client;
-         end;
-         if Client /= No_Socket then
-            Serve_Client;
-            Close_Client;
-         end if;
-      end loop;
-      Close_Socket (Listener);
-   exception
-      when others =>
-         Close_Client;
-         if Listener /= No_Socket then
+         when E : HTTP_Error =>
+            declare
+               Status : constant String := Ada.Exceptions.Exception_Message (E);
             begin
-               Close_Socket (Listener);
-            exception
-               when Socket_Error => null;
+               Respond (Client, Status, Status);
             end;
-         end if;
-         raise;
-   end Run;
+            return;
+         when Socket_Error | Peer_Closed => return;
+      end;
+      -- Never catch an application exception as a transport failure.
+      Respond (Client, "200 OK", Handler (Request));
+   end Serve;
 end NAT.Backend.Web.HTTP;

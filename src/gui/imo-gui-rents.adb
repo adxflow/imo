@@ -19,7 +19,7 @@ with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 package body IMO.GUI.Rents is
    Items : IMO.Rents.Rent_List_Type;
    Table_Card : NAT.Panels.Panel_Type;
-   Filter_Row : NAT.Panels.Panel_Type;
+   Filter_Row, Lease_Filter_Panel, Year_Filter_Panel : NAT.Panels.Panel_Type;
    Filter_Label, Year_Label : NAT.Labels.Label_Type;
    Filter_Leases : IMO.Leases.Lease_List_Type;
    package Year_Vectors is new Ada.Containers.Vectors
@@ -315,17 +315,24 @@ package body IMO.GUI.Rents is
       Style_Card (Table_Card);
       Filter_Row.Create (Table_Card, Expand => False);
       Filter_Row.Set_Layout (NAT.Layout.Horizontal, Padding => 0, Spacing => 8);
-      Filter_Label.Create (Filter_Row, "Mietvertrag");
+      Lease_Filter_Panel.Create (Filter_Row, Expand => False);
+      Lease_Filter_Panel.Set_Expansion (Horizontal => False, Vertical => False);
+      Lease_Filter_Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 3);
+      Filter_Label.Create (Lease_Filter_Panel, "Mietvertrag");
       Style_Label (Filter_Label, Muted);
-      Filter_Label.Set_Expansion (Horizontal => False, Vertical => False);
-      Lease_Filter.Create (Filter_Row);
-      Lease_Filter.Set_Expansion (Horizontal => False, Vertical => False);
+      Filter_Label.Set_Expansion (Horizontal => True, Vertical => False);
+      Lease_Filter.Create (Lease_Filter_Panel);
+      Lease_Filter.Set_Expansion (Horizontal => True, Vertical => False);
       Lease_Filter.Set_Minimum_Size (240);
-      Year_Label.Create (Filter_Row, "Jahr");
+
+      Year_Filter_Panel.Create (Filter_Row, Expand => False);
+      Year_Filter_Panel.Set_Expansion (Horizontal => False, Vertical => False);
+      Year_Filter_Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 3);
+      Year_Label.Create (Year_Filter_Panel, "Jahr");
       Style_Label (Year_Label, Muted);
-      Year_Label.Set_Expansion (Horizontal => False, Vertical => False);
-      Year_Filter.Create (Filter_Row);
-      Year_Filter.Set_Expansion (Horizontal => False, Vertical => False);
+      Year_Label.Set_Expansion (Horizontal => True, Vertical => False);
+      Year_Filter.Create (Year_Filter_Panel);
+      Year_Filter.Set_Expansion (Horizontal => True, Vertical => False);
       Year_Filter.Set_Minimum_Size (100);
       Table.Create (Table_Card);
       Style_Table (Table);

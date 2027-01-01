@@ -12,7 +12,7 @@ IMO is an independent property management application written in Ada. The projec
 | Model | Independent shared types, records and vectors |
 | Core | Business rules, relationships, validation and calculations |
 | Database | Typed table storage using NAT.Database |
-| Frontend | Optional desktop GUI, CLI or API |
+| Frontend | Optional desktop or browser GUI, CLI or API |
 
 ```text
 Frontend (optional)
@@ -28,7 +28,7 @@ Frontend (optional)
     SQLite (initial integration)
 ```
 
-Model is independent of storage. Core and Database use the same typed Model records; Public aliases those types. IMO.Database replaces the previous IMO.Backend, Memory and SQL packages. Each table has one singular package, e.g. IMO.Database.Invoice, with Save, Get, Delete and Get_List. The private Storage generic shares SQL CRUD and Values preserves the existing exact storage format. The common `IMO.Database` specification lives in `src/database/`; the build selects the matching body in `src/database/<backend>` with `NAT_DATABASE_BACKEND`. That body directly owns the connection, schema and backend-specific write start; no separate driver wrapper is needed. The SQLite public initializer is supplied by the SQLite composition. The table packages, Storage and Values continue to use NAT.Database directly for prepared statements, commit and rollback. The complete NAT toolkit is bundled under `vendor/nat`. The business project imports `vendor/nat/nat_database.gpr` directly; the optional GUI imports `vendor/nat/nat_gui.gpr`. IMO uses only SQLite.
+Model is independent of storage. Core and Database use the same typed Model records; Public aliases those types. IMO.Database replaces the previous IMO.Backend, Memory and SQL packages. Each table has one singular package, e.g. IMO.Database.Invoice, with Save, Get, Delete and Get_List. The private Storage generic shares SQL CRUD and Values preserves the existing exact storage format. The common `IMO.Database` specification lives in `src/database/`; the build selects the matching body in `src/database/<backend>` with `NAT_DATABASE_BACKEND`. That body directly owns the connection, schema and backend-specific write start; no separate driver wrapper is needed. The SQLite public initializer is supplied by the SQLite composition. The table packages, Storage and Values continue to use NAT.Database directly for prepared statements, commit and rollback. The complete NAT toolkit is bundled under `vendor/nat`. The business project imports `vendor/nat/nat_database.gpr` directly; the optional GUI imports `vendor/nat/nat_gui.gpr` (desktop) or `vendor/nat/nat_gui_web.gpr` (browser). IMO uses only SQLite.
 
 ### Core organization
 
@@ -370,9 +370,9 @@ Run the default, SQLite and GUI suites in both assertion modes after changing
 NAT or IMO. The modular NAT integration passed all three suites with GNAT
 14.2.0, including the historical migrations and persistent reopen.
 
-### Optional NAT desktop frontend
+### Optional NAT frontend
 
-The desktop frontend in `src/gui` uses only the public NAT.GUI and IMO APIs.
+The frontend in `src/gui` uses only the public NAT.GUI and IMO APIs, with desktop or browser backends selected at build time.
 The `IMO.GUI` package is a namespace. `IMO.GUI.Main` exposes only `Run` and owns the window and navigation; child page packages `Overview`, `Properties`, `Buildings`, `Units` and the five metering pages, `Invoices`, `Tenants`, `Leases`, `Rents`, `Payments`, `Deposits` and `Billing` implement the individual pages.
 Shared presentation and controls live under `src/gui/components` in the
 `IMO.GUI.Components` namespace. `GUI_Main` (temporary SQLite) and `GUI_SQLite_Main` (SQLite) initialize and shut down IMO around the same `IMO.GUI.Main.Run (Storage_Status)` call. The shell receives only the status text and has no storage selection or lifecycle logic. Each page owns its own list snapshots and editor state.
@@ -444,8 +444,34 @@ to continue editing.
 Do not start concurrent writers; back up the database while the application
 is closed. Local database and SQLite sidecar files are ignored by Git.
 The temporary and persistent SQLite binaries and object directories remain separate.
+
+For the experimental browser backend (GNAT, GPRbuild and SQLite development
+library; no GTK or wxWidgets required):
+
+```sh
+./build-gui.sh web sqlite
+./bin/imo_gui_sqlite
+# Or use a temporary in-memory SQLite database:
+./build-gui.sh web memory
+./bin/imo_gui
+```
+
+Open http://127.0.0.1:8088/ in a browser. The browser build uses the same
+GUI source and storage entry points as the desktop build, selected through
+`gui_web.gpr`. It links NAT.Web and NAT.Net only in this configuration.
+The executable names are shared with the desktop builds; rebuilding for
+another backend replaces the corresponding executable, while object
+directories remain separate. The browser adapter is a loopback-only,
+single-user experiment, not an authenticated or TLS-enabled Internet
+server. Confirmation dialogs currently cancel, so deletion is unavailable;
+native file dialogs and custom modal dialogs are not implemented.
+Use the browser's **NAT Web beenden** button to shut down normally.
+
+Run `./tests/run-gui-web.sh` to build both storage modes and test actual
+HTTP navigation, saving, reopening and shutdown using temporary data
+(Python 3 required; port 8088 must be free).
 For GNAT Studio, open `gui.gpr` and choose the
-`IMO_STORAGE` and `NAT_BACKEND` scenarios.
+`IMO_STORAGE` and `NAT_BACKEND` scenarios, or open `gui_web.gpr` and choose `IMO_STORAGE` for the browser.
 
 On Windows, the GUI uses wxWidgets (wxMSW) with MSYS2 UCRT64. From
 PowerShell in the repository root:

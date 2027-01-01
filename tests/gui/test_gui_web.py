@@ -1,0 +1,74 @@
+"""Exercise the real browser adapter using temporary SQLite data and HTTP."""
+import http.client
+from pathlib import Path
+import re
+import select
+import subprocess
+import sys
+import tempfile
+from urllib.parse import urlencode
+
+HOST = "127.0.0.1:8088"
+NAME = "Web smoke property"
+
+
+def request(data=None):
+    connection = http.client.HTTPConnection(HOST, timeout=5)
+    try:
+        if data is None:
+            connection.request("GET", "/")
+        else:
+            connection.request("POST", "/event", urlencode(data), {
+                "Origin": "http://" + HOST,
+                "Content-Type": "application/x-www-form-urlencoded",
+            })
+        response = connection.getresponse()
+        html = response.read().decode("utf-8")
+        assert response.status == 200, response.status
+        return html
+    finally:
+        connection.close()
+
+
+def click(html, caption, **fields):
+    revision = re.search(r"name='revision' value='(\d+)'", html).group(1)
+    for target, content in re.findall(
+            r"onclick='natSend\((\d+),0\)'[^>]*>(.*?)</button>", html, re.S):
+        if re.sub(r"<[^>]+>", "", content) == caption:
+            return request(dict(revision=revision, event_target=target,
+                                event_row=0, **fields))
+    raise AssertionError(f"Missing button: {caption}")
+
+
+def check_session(executable, work, create, persisted):
+    with subprocess.Popen([executable], cwd=work, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True) as process:
+        try:
+            assert select.select([process.stdout], [], [], 10)[0], "Startup timeout"
+            startup = process.stdout.readline().strip()
+            assert startup == f"NAT Web: http://{HOST}/", startup
+            dashboard = request()
+            assert "ADX | Immobilienverwaltung" in dashboard
+            page = click(dashboard, "Liegenschaften")
+            assert "Verwaltung der Liegenschaften" in page
+            row = f"<td>{NAME}</td>"
+            assert (row in page) == persisted
+            if create:
+                field = re.search(r"<input type='text' name='(v\d+)'", page).group(1)
+                page = click(page, "Speichern", **{field: NAME})
+                assert row in page and "Gespeichert." in page
+            click(page, "NAT Web beenden")
+            assert process.wait(timeout=5) == 0
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+
+
+if __name__ == "__main__":
+    executable = str(Path(sys.argv[1]).resolve())
+    persistent = sys.argv[2] == "sqlite"
+    with tempfile.TemporaryDirectory() as work:
+        check_session(executable, work, create=True, persisted=False)
+        check_session(executable, work, create=False, persisted=persistent)
+    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, save, reopen and shutdown")

@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 backend=gtk
 if [ "$#" -gt 0 ]; then
     case "$1" in
-        gtk|wxwidgets|mock) backend=$1; shift ;;
+        gtk|wxwidgets|mock|web) backend=$1; shift ;;
     esac
 fi
 
@@ -26,6 +26,9 @@ case "$backend" in
         . vendor/nat/wx-env.sh
         ;;
     mock) ;;
+    web)
+        exec gprbuild -f -p -P gui_web.gpr "$@" -XNAT_DATABASE_BACKEND=sqlite
+        ;;
 esac
 
 gprbuild -f -p -P gui.gpr -XNAT_BACKEND="$backend" "$@" -XNAT_DATABASE_BACKEND=sqlite

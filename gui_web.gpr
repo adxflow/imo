@@ -1,0 +1,28 @@
+with "vendor/nat/nat_gui_web.gpr";
+with "vendor/nat/nat_database.gpr";
+
+project GUI_Web extends "imo.gpr" is
+   type Storage_Mode is ("memory", "sqlite");
+   Storage : Storage_Mode := external ("IMO_STORAGE", "memory");
+
+   for Exec_Dir use "bin";
+   for Source_Dirs use (".", "src/gui", "src/gui/components", "src/gui/icons");
+   case Storage is
+      when "memory" =>
+         for Object_Dir use "obj/gui-web";
+         for Main use ("gui_main.adb");
+      when "sqlite" =>
+         for Object_Dir use "obj/gui-web-sqlite";
+         for Main use ("gui_sqlite_main.adb");
+   end case;
+
+   package Builder is
+      for Switches ("Ada") use ("-j0");
+      for Executable ("gui_main.adb") use "imo_gui";
+      for Executable ("gui_sqlite_main.adb") use "imo_gui_sqlite";
+   end Builder;
+
+   package Linker is
+      for Default_Switches ("Ada") use NAT_Database.Linker'Default_Switches ("Ada");
+   end Linker;
+end GUI_Web;

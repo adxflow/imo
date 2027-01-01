@@ -14,8 +14,9 @@ checkout or submodule is required. Update deliberately from a known NAT
 commit and record its SHA and tree here. Never commit generated build outputs.
 
 IMO imports `nat_database.gpr` for its SQLite storage and `nat_gui.gpr`
-only for its optional desktop frontend. Both import the empty NAT root.
-NAT.Net and NAT.Web are present in the snapshot but are not linked by IMO.
+for its optional desktop frontend. The experimental browser GUI imports
+`nat_gui_web.gpr` instead, which brings in NAT.Web and NAT.Net transitively.
+The application library and desktop GUI do not link those network modules.
 The former separate NATDB snapshot and duplicated source-only GPR project
 have been removed. Time values are passed directly to NAT.Database's
 typed interface.
@@ -34,6 +35,7 @@ Run the IMO suites from the repository root:
 ./tests/run-sqlite.sh
 ./tests/run-gui.sh
 ./build-gui.sh gtk sqlite
+./tests/run-gui-web.sh
 ```
 
 The three IMO suites passed with GNAT 14.2.0 in both assertion modes.

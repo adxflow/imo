@@ -25,10 +25,17 @@ def request(data=None):
             })
         response = connection.getresponse()
         html = response.read().decode("utf-8")
-        assert response.status == 200, response.status
-        return html
+        status = response.status
+        location = response.getheader("Location")
+        assert response.getheader("Cache-Control") == "no-store"
     finally:
         connection.close()
+
+    if data is not None and "NAT Web session ended." not in html:
+        assert status == 303 and location == "/" and html == ""
+        return request()
+    assert status == 200, status
+    return html
 
 
 def click(html, caption, **fields):
@@ -58,8 +65,17 @@ def check_session(executable, work, create, persisted):
             if create:
                 for name in (NAME, SECOND_NAME):
                     field = re.search(r"<input type='text' name='(v\d+)'", page).group(1)
+                    old_page = page
                     page = click(page, "Speichern", **{field: name})
                     assert f"<td>{name}</td>" in page and "Gespeichert." in page
+
+                    # A reload is now a GET and cannot repeat the save.
+                    assert request() == page
+                    # A stale POST (e.g. another tab or a replay) must not
+                    # save twice, nor mutate any current widget state.
+                    page = click(old_page, "Speichern", **{field: name})
+                    assert "Previous view expired. No action was performed;" in page
+                    assert page.count(f"<td>{name}</td>") == 1
 
                 # Two properties leave the parent selector without a selection.
                 # A disabled selected option would be omitted from form data.
@@ -77,7 +93,8 @@ def check_session(executable, work, create, persisted):
                 assert "Invalid browser request" not in page
                 assert "Verwaltung der Liegenschaften" in page and row in page
 
-            click(page, "NAT Web beenden")
+            ended = click(page, "NAT Web beenden")
+            assert "NAT Web session ended." in ended
             assert process.wait(timeout=5) == 0
             log = process.stdout.read()
             if create:
@@ -95,4 +112,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         check_session(executable, work, create=True, persisted=False)
         check_session(executable, work, create=False, persisted=persistent)
-    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, selector zero, invalid requests, diagnostics, save, reopen and shutdown")
+    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, reopen and shutdown")

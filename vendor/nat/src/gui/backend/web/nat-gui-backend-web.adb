@@ -109,7 +109,7 @@ package body NAT.GUI.Backend.Web is
    end record;
    package Updates is new Ada.Containers.Vectors (Positive, Input_Update);
 
-   function Render_Request (Request : Requests.Request_Type) return String is
+   procedure Process_Event (Request : Requests.Request_Type) is
       Target : Handle_Type := No_Handle;
       Row : Natural := 0;
       Changes : Updates.Vector;
@@ -122,13 +122,12 @@ package body NAT.GUI.Backend.Web is
          if Id /= No_Event then Events.Append (Id); end if;
       end Queue;
    begin
-      if Requests.Get_Method (Request) /= NAT.Web.POST then return Render; end if;
       -- A stale browser form must not select a different row after refresh.
       -- Validate all submitted control values before mutating any widget.
       begin
          if Natural'Value (Requests.Get_Parameter (Request, "revision")) /= Revision then
-            Notice := To_Unbounded_String ("Previous view expired. Please try again.");
-            return Render;
+            Notice := To_Unbounded_String ("Previous view expired. No action was performed; current view restored.");
+            return;
          end if;
          Parameter := To_Unbounded_String ("event_target");
          Target := Handle_Type'Value (Requests.Get_Parameter (Request, "event_target"));
@@ -136,23 +135,23 @@ package body NAT.GUI.Backend.Web is
          Row := Natural'Value (Requests.Get_Parameter (Request, "event_row"));
          if Target = No_Handle then
             Stop_Requested := True;
-            return Render;
+            return;
          end if;
-         if not Widgets.In_View (Instance, Target) then return Render; end if;
+         if not Widgets.In_View (Instance, Target) then return; end if;
          declare
             N : constant Parent_Data := Instance.Parents.Element (Target);
          begin
             case N.Kind is
                when Table =>
-                  if Row = 0 or else Row > Widgets.Table_Row_Count (Instance, Target) then return Render; end if;
+                  if Row = 0 or else Row > Widgets.Table_Row_Count (Instance, Target) then return; end if;
                   Action := N.Event;
                when Tab_Bar =>
-                  if Row = 0 or else Row > Natural (Instance.Tabs.Element (Target).Pages.Length) then return Render; end if;
+                  if Row = 0 or else Row > Natural (Instance.Tabs.Element (Target).Pages.Length) then return; end if;
                   Action := N.Event;
                when Button => Action := N.Event;
                when Menu_Item => Action := N.Activation;
                when Text_Entry | Selector | Checkbox => null; -- queued only when changed
-               when others => return Render;
+               when others => return;
             end case;
          end;
          for C in Instance.Parents.Iterate loop
@@ -204,7 +203,7 @@ package body NAT.GUI.Backend.Web is
             Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error,
               "Invalid browser request (" & To_String (Parameter) & "): " &
               Ada.Exceptions.Exception_Information (E));
-            return Render;
+            return;
       end;
 
       Notice := Null_Unbounded_String;
@@ -246,8 +245,7 @@ package body NAT.GUI.Backend.Web is
          exit when Stop_Requested;
          if Emit_Event /= null then Emit_Event.all (Id); end if;
       end loop;
-      return Render;
-   end Render_Request;
+   end Process_Event;
 
    -- The public HTTP server is general-purpose; only the GUI handler
    -- interprets these routes, requires a browser Origin and dispatches events.
@@ -264,6 +262,7 @@ package body NAT.GUI.Backend.Web is
    begin
       if Method = NAT.Web.GET then
          if Target /= "/" then Reject (404, "404 Not Found"); return; end if;
+         Responses.Set_Content (Response, Render);
       elsif Method = NAT.Web.POST then
          if Requests.Get_Header (Request, "Origin") = "" then
             Reject (403, "403 Forbidden"); return;
@@ -272,12 +271,20 @@ package body NAT.GUI.Backend.Web is
             Reject (415, "415 Unsupported Media Type"); return;
          end if;
          if Target /= "/event" then Reject (404, "404 Not Found"); return; end if;
+         Process_Event (Request);
+         if Stop_Requested or else not Widgets.Has_Window (Instance) then
+            -- The server is about to stop, so no follow-up GET is possible.
+            Responses.Set_Content (Response, Render);
+         else
+            -- Refreshing the resulting GET must not resend a previous event.
+            Responses.Set_Status (Response, 303);
+            Responses.Set_Header (Response, "Location", "/");
+         end if;
       else
          Responses.Set_Header (Response, "Allow", "GET, POST");
          Reject (405, "405 Method Not Allowed");
          return;
       end if;
-      Responses.Set_Content (Response, Render_Request (Request));
    end Handle_Request;
 
    procedure Local_Application_Run (Driver : in out Native_State; Handle : Object_Handle) is

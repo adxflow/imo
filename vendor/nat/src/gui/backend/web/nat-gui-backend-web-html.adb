@@ -200,8 +200,11 @@ package body NAT.GUI.Backend.Web.HTML is
         ".selected{background:#dbeaf8}.menu-bar,.tabs{display:flex;gap:12px;padding:6px;flex-wrap:wrap;background:#f7f9fa}" &
         "details{position:relative}.menu-items{position:absolute;z-index:10;min-width:210px;background:white;padding:6px;box-shadow:0 4px 16px #bcc5cf}" &
         ".menu-items button{display:block;width:100%;text-align:left}.notice{padding:10px;background:#fff0d0}" &
-        "</style><script>function natSend(h,r){let f=document.getElementById('nat');" &
-        "f.elements.event_target.value=h;f.elements.event_row.value=r;f.submit()}</script></head><body>");
+        "</style><script>let natPending=false;" &
+        "function natSend(h,r){if(natPending)return;natPending=true;let f=document.getElementById('nat');" &
+        "f.elements.event_target.value=h;f.elements.event_row.value=r;f.submit()}" &
+        "window.addEventListener('pageshow',e=>{if(e.persisted)window.location.reload()})" &
+        "</script></head><body>");
       if not Has_Window (State) or else Stop_Requested then
          Add ("<p class='notice'>NAT Web session ended.</p></body></html>");
          return To_String (HTML);

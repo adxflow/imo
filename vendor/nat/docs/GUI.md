@@ -163,7 +163,12 @@ and native user selections dispatch On_Change. An empty browser selector
 is disabled. A nonempty browser selector with no selection submits zero.
 Invalid browser form values are rejected before updating widget state;
 the notice identifies the parameter and reason, with exception details
-also written to standard error.
+also written to standard error. Browser events use POST followed by a
+303 redirect to the current GET view (except when the application stops).
+Refreshing the displayed page does not repeat the event. The browser
+suppresses duplicate submissions during navigation and reloads a view
+restored from its history cache. Older revisions are still rejected without
+dispatching events; a fresh view is returned, never an automatic retry.
 
 ```ada
 Table.Create (Panel);

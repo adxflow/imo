@@ -403,7 +403,7 @@ persistent SQLite, independently of `NAT_BACKEND` (`gtk`, `wxwidgets`,
 application and tests depend only on NAT.Database, not NAT.GUI, NAT.Net or NAT.Web.
 
 NAT is included as a full source snapshot under `vendor/nat` at upstream
-commit `87f30ccdc2b56c99f93feee162944baa7d87905c` (main, modular toolkit), without local patches. No separate checkout, submodule, `NAT_DIR` or external
+commit `7dee64da4bb948f194c369fef3f018edd0250b27` (main, modular toolkit), without local patches. No separate checkout, submodule, `NAT_DIR` or external
 `GPR_PROJECT_PATH` is needed. See [vendor/README.md](vendor/README.md) for
 provenance and update policy. Native GTK or wxWidgets system libraries are
 still required for the corresponding real GUI backend.

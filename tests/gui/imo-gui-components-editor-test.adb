@@ -21,7 +21,7 @@ package body IMO.GUI.Components.Editor.Test is
       end if;
    end Check;
 
-   procedure Exercise (Parent : in out NAT.Panels.Panel_Type) is
+   procedure Exercise (Parent : in out NAT.GUI.Panels.Panel_Type) is
       Item : Editor_Type;
    begin
       Copy_Count := 0;

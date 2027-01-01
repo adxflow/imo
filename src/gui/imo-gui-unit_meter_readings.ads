@@ -1,15 +1,15 @@
-with NAT.Panels;
-private with NAT.Selectors;
+with NAT.GUI.Panels;
+private with NAT.GUI.Selectors;
 private with IMO.GUI.Components.Table;
 private with IMO.GUI.Components.Field;
 private with IMO.GUI.Components.Selector;
 
 package IMO.GUI.Unit_Meter_Readings is
-   procedure Build (Parent : in out NAT.Panels.Panel_Type);
+   procedure Build (Parent : in out NAT.GUI.Panels.Panel_Type);
    procedure Refresh;
 
 private
-   type Filter_Type is new NAT.Selectors.Selector_Type with null record;
+   type Filter_Type is new NAT.GUI.Selectors.Selector_Type with null record;
    overriding procedure On_Change (Item : in out Filter_Type);
 
    Meter_Filter, Year_Filter : Filter_Type;

@@ -1,5 +1,5 @@
-with NAT.Panels;
+with NAT.GUI.Panels;
 
 package IMO.GUI.Rents.Test is
-   procedure Exercise (Parent : in out NAT.Panels.Panel_Type);
+   procedure Exercise (Parent : in out NAT.GUI.Panels.Panel_Type);
 end IMO.GUI.Rents.Test;

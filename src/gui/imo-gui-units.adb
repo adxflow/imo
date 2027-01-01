@@ -35,7 +35,7 @@ package body IMO.GUI.Units is
    end Parse_Area;
 
    Items : IMO.Units.Unit_List_Type;
-   Table_Card : NAT.Panels.Panel_Type;
+   Table_Card : NAT.GUI.Panels.Panel_Type;
    Table : IMO.GUI.Components.Table.Table_Type;
    Editor : Editor_Type;
    Building_Field : Selector_Field_Type;
@@ -190,7 +190,7 @@ package body IMO.GUI.Units is
                       Delete_Entity'Access, Refresh'Access);
    end Perform;
 
-   procedure Build (Parent : in out NAT.Panels.Panel_Type) is
+   procedure Build (Parent : in out NAT.GUI.Panels.Panel_Type) is
    begin
       Table.Set_Handler (Load_Form'Access);
       Create_Table (Table_Card, Parent, Table, "Bezeichnung");

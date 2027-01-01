@@ -1,5 +1,5 @@
-with NAT;
-with NAT.Dialogs;
+with NAT.GUI;
+with NAT.GUI.Dialogs;
 
 package body IMO.GUI.Components.Dialog is
    Current_Parent : Window_Access := null;
@@ -12,8 +12,8 @@ package body IMO.GUI.Components.Dialog is
    function Confirm_Delete (Message : String) return Boolean is
    begin
       if Current_Parent = null or else not Current_Parent.all.Is_Alive then
-         raise NAT.GUI_Error with "Dialog owner is not alive";
+         raise NAT.GUI.GUI_Error with "Dialog owner is not alive";
       end if;
-      return NAT.Dialogs.Confirm (Current_Parent.all, "Datensatz löschen", Message);
+      return NAT.GUI.Dialogs.Confirm (Current_Parent.all, "Datensatz löschen", Message);
    end Confirm_Delete;
 end IMO.GUI.Components.Dialog;

@@ -11,16 +11,16 @@ with IMO.GUI.Components.Selector; use IMO.GUI.Components.Selector;
 with IMO.GUI.Components.Lease_Selector;
 with IMO.GUI.Components.Field; use IMO.GUI.Components.Field;
 with IMO.GUI.Components.Editor; use IMO.GUI.Components.Editor;
-with NAT.Labels;
-with NAT.Layout;
+with NAT.GUI.Labels;
+with NAT.GUI.Layout;
 with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
 with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
 package body IMO.GUI.Rents is
    Items : IMO.Rents.Rent_List_Type;
-   Table_Card : NAT.Panels.Panel_Type;
-   Filter_Row, Lease_Filter_Panel, Year_Filter_Panel : NAT.Panels.Panel_Type;
-   Filter_Label, Year_Label : NAT.Labels.Label_Type;
+   Table_Card : NAT.GUI.Panels.Panel_Type;
+   Filter_Row, Lease_Filter_Panel, Year_Filter_Panel : NAT.GUI.Panels.Panel_Type;
+   Filter_Label, Year_Label : NAT.GUI.Labels.Label_Type;
    Filter_Leases : IMO.Leases.Lease_List_Type;
    package Year_Vectors is new Ada.Containers.Vectors
      (Index_Type => Positive, Element_Type => Ada.Calendar.Year_Number);
@@ -307,17 +307,17 @@ package body IMO.GUI.Rents is
                       Delete_Entity'Access, Refresh'Access);
    end Perform;
 
-   procedure Build (Parent : in out NAT.Panels.Panel_Type) is
+   procedure Build (Parent : in out NAT.GUI.Panels.Panel_Type) is
    begin
       Table.Set_Handler (Load_Form'Access);
       Table_Card.Create (Parent);
-      Table_Card.Set_Layout (NAT.Layout.Vertical, Padding => 16, Spacing => 8);
+      Table_Card.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 16, Spacing => 8);
       Style_Card (Table_Card);
       Filter_Row.Create (Table_Card, Expand => False);
-      Filter_Row.Set_Layout (NAT.Layout.Horizontal, Padding => 0, Spacing => 8);
+      Filter_Row.Set_Layout (NAT.GUI.Layout.Horizontal, Padding => 0, Spacing => 8);
       Lease_Filter_Panel.Create (Filter_Row, Expand => False);
       Lease_Filter_Panel.Set_Expansion (Horizontal => False, Vertical => False);
-      Lease_Filter_Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 3);
+      Lease_Filter_Panel.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 0, Spacing => 3);
       Filter_Label.Create (Lease_Filter_Panel, "Mietvertrag");
       Style_Label (Filter_Label, Muted);
       Filter_Label.Set_Expansion (Horizontal => True, Vertical => False);
@@ -327,7 +327,7 @@ package body IMO.GUI.Rents is
 
       Year_Filter_Panel.Create (Filter_Row, Expand => False);
       Year_Filter_Panel.Set_Expansion (Horizontal => False, Vertical => False);
-      Year_Filter_Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 3);
+      Year_Filter_Panel.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 0, Spacing => 3);
       Year_Label.Create (Year_Filter_Panel, "Jahr");
       Style_Label (Year_Label, Muted);
       Year_Label.Set_Expansion (Horizontal => True, Vertical => False);

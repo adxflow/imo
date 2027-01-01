@@ -6,10 +6,10 @@ trap 'rm -rf "$work"' EXIT
 for mode in enabled disabled; do
     echo "GUI assertions: $mode (SQLite in-memory)"
     # Compile the actual shell too; the page tests do not launch the event loop.
-    ./build-gui.sh mock memory -XIMO_ASSERTIONS="$mode" -XNATDB_ASSERTIONS="$mode" -XNAT_ASSERTIONS="$mode" -c gui_main.adb
-    ./build-gui.sh mock memory -XIMO_ASSERTIONS="$mode" -XNATDB_ASSERTIONS="$mode" -XNAT_ASSERTIONS="$mode" test_gui_components.adb
+    ./build-gui.sh mock memory -XIMO_ASSERTIONS="$mode" -XNAT_ASSERTIONS="$mode" -c gui_main.adb
+    ./build-gui.sh mock memory -XIMO_ASSERTIONS="$mode" -XNAT_ASSERTIONS="$mode" test_gui_components.adb
     ./bin/test_gui_components
     echo "GUI assertions: $mode (SQLite)"
-    ./build-gui.sh mock sqlite -XIMO_ASSERTIONS="$mode" -XNATDB_ASSERTIONS="$mode" -XNAT_ASSERTIONS="$mode" test_gui_sqlite.adb
+    ./build-gui.sh mock sqlite -XIMO_ASSERTIONS="$mode" -XNAT_ASSERTIONS="$mode" test_gui_sqlite.adb
     ./bin/test_gui_sqlite "$work/$mode.db"
 done

@@ -14,7 +14,7 @@ package body IMO.GUI.Building_Meter_Readings.Test is
       end if;
    end Check;
 
-   procedure Exercise (Parent : in out NAT.Panels.Panel_Type) is
+   procedure Exercise (Parent : in out NAT.GUI.Panels.Panel_Type) is
       Buildings : IMO.Buildings.Building_List_Type;
       Metertypes : IMO.Metertypes.Metertype_List_Type;
       Existing_Readings : IMO.Building_Meter_Readings.Building_Meter_Reading_List_Type;

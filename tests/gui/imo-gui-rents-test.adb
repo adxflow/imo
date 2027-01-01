@@ -15,7 +15,7 @@ package body IMO.GUI.Rents.Test is
       end if;
    end Check;
 
-   procedure Exercise (Parent : in out NAT.Panels.Panel_Type) is
+   procedure Exercise (Parent : in out NAT.GUI.Panels.Panel_Type) is
       Buildings : IMO.Buildings.Building_List_Type;
       Tenants : IMO.Tenants.Tenant_List_Type;
       Existing_Rents : IMO.Rents.Rent_List_Type;

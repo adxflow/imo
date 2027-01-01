@@ -5,7 +5,7 @@ with IMO.Types; use IMO.Types;
 with IMO.Invoices;
 with IMO.Buildings;
 with Ada.Calendar;
-with NAT.Checkboxes;
+with NAT.GUI.Checkboxes;
 with IMO.GUI.Components.Field; use IMO.GUI.Components.Field;
 with IMO.GUI.Components.Selector; use IMO.GUI.Components.Selector;
 with IMO.GUI.Components.Editor; use IMO.GUI.Components.Editor;
@@ -15,7 +15,7 @@ with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
 package body IMO.GUI.Invoices is
    Items : IMO.Invoices.Invoice_List_Type;
-   Table_Card : NAT.Panels.Panel_Type;
+   Table_Card : NAT.GUI.Panels.Panel_Type;
    Table : IMO.GUI.Components.Table.Table_Type;
    Editor : Editor_Type;
    Building_Field : Selector_Field_Type;
@@ -25,7 +25,7 @@ package body IMO.GUI.Invoices is
    Supplier_Field : Entry_Field_Type;
    Amount_Field : Entry_Field_Type;
    Info_Field : Entry_Field_Type;
-   Allocatable_Field : NAT.Checkboxes.Checkbox_Type;
+   Allocatable_Field : NAT.GUI.Checkboxes.Checkbox_Type;
    Editor_Id : Id_Type := No_Id;
 
    function Amount_Image (Value : Amount_Type) return String is
@@ -241,7 +241,7 @@ package body IMO.GUI.Invoices is
                       Delete_Entity'Access, Refresh'Access);
    end Perform;
 
-   procedure Build (Parent : in out NAT.Panels.Panel_Type) is
+   procedure Build (Parent : in out NAT.GUI.Panels.Panel_Type) is
    begin
       Table.Set_Handler (Load_Form'Access);
       Create_Table (Table_Card, Parent, Table, "Rechnungsnummer");

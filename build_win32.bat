@@ -16,7 +16,7 @@ if errorlevel 1 (
 )
 
 rem Keep the console visible for the first native GUI trials.
-gprbuild -f -p -P gui.gpr -XNAT_BACKEND=win32 %* -XNATDB_BACKEND=sqlite
+gprbuild -f -p -P gui.gpr -XNAT_BACKEND=win32 %* -XNAT_DATABASE_BACKEND=sqlite
 set "BUILD_RESULT=%ERRORLEVEL%"
 popd
 exit /b %BUILD_RESULT%

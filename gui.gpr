@@ -1,5 +1,5 @@
-with "vendor/nat/nat.gpr";
-with "imo_natdb.gpr";
+with "vendor/nat/nat_gui.gpr";
+with "vendor/nat/nat_database.gpr";
 
 project GUI extends "imo.gpr" is
    type Backend_Mode is ("mock", "gtk", "wxwidgets", "win32");
@@ -39,7 +39,7 @@ project GUI extends "imo.gpr" is
    end Builder;
 
    package Linker is
-      for Default_Switches ("Ada") use NAT.Linker'Default_Switches ("Ada")
-        & IMO_NATDB.Linker'Default_Switches ("Ada");
+      for Default_Switches ("Ada") use NAT_GUI.Linker'Default_Switches ("Ada")
+        & NAT_Database.Linker'Default_Switches ("Ada");
    end Linker;
 end GUI;

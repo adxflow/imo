@@ -1,7 +1,7 @@
 with IMO.Model.Types; use IMO.Model.Types;
 with Ada.Strings.Fixed;
 with Ada.Exceptions;
-with NATDB.Backend;
+with NAT.Database.Backend;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 
 package body IMO.Database.Storage is
@@ -48,7 +48,7 @@ package body IMO.Database.Storage is
    end Finish_Write;
 
    procedure Save (Item : in out Record_Type) is
-      DB : NATDB.Backend.Connection_Type'Class renames Connection.all;
+      DB : NAT.Database.Backend.Connection_Type'Class renames Connection.all;
       Saved : Record_Type := Item;
       Inserting : constant Boolean := Get_Id (Item) = No_Id;
    begin
@@ -60,7 +60,7 @@ package body IMO.Database.Storage is
          begin
             Bind_Record (Stmt, Saved);
             if not Inserting then
-               Stmt.Set (Count + 1, NATDB.Backend.Integer_Type (Get_Id (Saved)));
+               Stmt.Set (Count + 1, NAT.Database.Backend.Integer_Type (Get_Id (Saved)));
             end if;
             Finish_Write (Stmt, Inserting);
          end;
@@ -79,38 +79,38 @@ package body IMO.Database.Storage is
          Set_Id (Item, Get_Id (Saved));
       end if;
    exception
-      when E : NATDB.Backend.Database_Error | NATDB.Backend.Statement_Error =>
+      when E : NAT.Database.Backend.Database_Error | NAT.Database.Backend.Statement_Error =>
          raise Data_Error with Ada.Exceptions.Exception_Message (E);
-      when E : NATDB.Backend.Connection_Error =>
+      when E : NAT.Database.Backend.Connection_Error =>
          raise State_Error with Ada.Exceptions.Exception_Message (E);
    end Save;
 
    function Get (Id : Id_Type) return Record_Type is
-      DB : NATDB.Backend.Connection_Type'Class renames Connection.all;
+      DB : NAT.Database.Backend.Connection_Type'Class renames Connection.all;
       Stmt : Statement_Type'Class := DB.Prepare (Select_SQL & " WHERE id = ?");
    begin
-      Stmt.Set (1, NATDB.Backend.Integer_Type (Id));
+      Stmt.Set (1, NAT.Database.Backend.Integer_Type (Id));
       Stmt.Execute;
       if not Stmt.Next then
          raise Not_Found with Entity_Name & " not found";
       end if;
       return Read_Record (Stmt);
    exception
-      when E : NATDB.Backend.Database_Error | NATDB.Backend.Statement_Error =>
+      when E : NAT.Database.Backend.Database_Error | NAT.Database.Backend.Statement_Error =>
          raise Data_Error with Ada.Exceptions.Exception_Message (E);
-      when E : NATDB.Backend.Connection_Error =>
+      when E : NAT.Database.Backend.Connection_Error =>
          raise State_Error with Ada.Exceptions.Exception_Message (E);
    end Get;
 
    procedure Delete (Id : Id_Type) is
-      DB : NATDB.Backend.Connection_Type'Class renames Connection.all;
+      DB : NAT.Database.Backend.Connection_Type'Class renames Connection.all;
    begin
       Begin_Write;
       begin
          declare
             Stmt : Statement_Type'Class := DB.Prepare (Delete_SQL);
          begin
-            Stmt.Set (1, NATDB.Backend.Integer_Type (Id));
+            Stmt.Set (1, NAT.Database.Backend.Integer_Type (Id));
             Finish_Write (Stmt, Inserting => False);
          end;
          DB.Commit;
@@ -120,14 +120,14 @@ package body IMO.Database.Storage is
             raise;
       end;
    exception
-      when E : NATDB.Backend.Database_Error | NATDB.Backend.Statement_Error =>
+      when E : NAT.Database.Backend.Database_Error | NAT.Database.Backend.Statement_Error =>
          raise Data_Error with Ada.Exceptions.Exception_Message (E);
-      when E : NATDB.Backend.Connection_Error =>
+      when E : NAT.Database.Backend.Connection_Error =>
          raise State_Error with Ada.Exceptions.Exception_Message (E);
    end Delete;
 
    function Get_List return Vectors.Vector is
-      DB : NATDB.Backend.Connection_Type'Class renames Connection.all;
+      DB : NAT.Database.Backend.Connection_Type'Class renames Connection.all;
       Stmt : Statement_Type'Class := DB.Prepare (Select_SQL & " ORDER BY id");
       Result : Vectors.Vector;
    begin
@@ -137,9 +137,9 @@ package body IMO.Database.Storage is
       end loop;
       return Result;
    exception
-      when E : NATDB.Backend.Database_Error | NATDB.Backend.Statement_Error =>
+      when E : NAT.Database.Backend.Database_Error | NAT.Database.Backend.Statement_Error =>
          raise Data_Error with Ada.Exceptions.Exception_Message (E);
-      when E : NATDB.Backend.Connection_Error =>
+      when E : NAT.Database.Backend.Connection_Error =>
          raise State_Error with Ada.Exceptions.Exception_Message (E);
    end Get_List;
 end IMO.Database.Storage;

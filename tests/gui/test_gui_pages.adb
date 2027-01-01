@@ -23,11 +23,11 @@ with IMO.Deposits;
 with IMO.GUI.Deposits;
 with IMO.Billing;
 with IMO.GUI.Billing;
-with NAT.Application;
-with NAT.Checkboxes;
-with NAT.Layout;
-with NAT.Windows;
-with NAT.Panels;
+with NAT.GUI.Application;
+with NAT.GUI.Checkboxes;
+with NAT.GUI.Layout;
+with NAT.GUI.Windows;
+with NAT.GUI.Panels;
 with IMO.GUI.Overview;
 with IMO.GUI.Components.Field;
 with IMO.GUI.Components.Editor.Test;
@@ -45,12 +45,12 @@ with IMO.GUI.Unit_Meter_Readings;
 with IMO.GUI.Unit_Meter_Readings.Test;
 
 procedure Test_GUI_Pages is
-   App : NAT.Application.Application_Type;
-   Window : NAT.Windows.Window_Type;
-   Panel : NAT.Panels.Panel_Type;
+   App : NAT.GUI.Application.Application_Type;
+   Window : NAT.GUI.Windows.Window_Type;
+   Panel : NAT.GUI.Panels.Panel_Type;
    Field : IMO.GUI.Components.Field.Entry_Field_Type;
    Choice : IMO.GUI.Components.Selector.Selector_Field_Type;
-   Allocatable : NAT.Checkboxes.Checkbox_Type;
+   Allocatable : NAT.GUI.Checkboxes.Checkbox_Type;
 
    procedure Check (Condition : Boolean; Message : String) is
    begin
@@ -127,13 +127,13 @@ procedure Test_GUI_Pages is
    end Seed;
 
    procedure Check_Page
-     (Build : not null access procedure (Parent : in out NAT.Panels.Panel_Type);
+     (Build : not null access procedure (Parent : in out NAT.GUI.Panels.Panel_Type);
       Refresh : not null access procedure) is
    begin
       -- Navigate to the same page twice: its controls must be reusable.
       for Pass in 1 .. 2 loop
          Panel.Create (Window);
-         Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 0);
+         Panel.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 0, Spacing => 0);
          Check (Panel.Is_Alive, "page panel created" & Integer'Image (Pass));
          Build.all (Panel);
          Refresh.all;
@@ -161,7 +161,7 @@ begin
    App.Create;
    Window.Create (App, "IMO GUI test", 1000, 700);
    Panel.Create (Window);
-   Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 0);
+   Panel.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 0, Spacing => 0);
    Field.Create (Panel, "Name");
    Field.Set_Text ("Sample");
    Field.Set_Error ("Pflichtfeld");
@@ -215,7 +215,7 @@ begin
    IMO.GUI.Components.Editor.Test.Exercise (Panel);
    Panel.Destroy;
    Panel.Create (Window);
-   Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 0);
+   Panel.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 0, Spacing => 0);
    Field.Create (Panel, "New name");
    Choice.Create (Panel, "New selector");
    Allocatable.Create (Panel, "Umlagefähig");
@@ -233,12 +233,12 @@ begin
    Check_Page (IMO.GUI.Unit_Meters.Build'Access, IMO.GUI.Unit_Meters.Refresh'Access);
    Check_Page (IMO.GUI.Building_Meter_Readings.Build'Access, IMO.GUI.Building_Meter_Readings.Refresh'Access);
    Panel.Create (Window);
-   Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 0);
+   Panel.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 0, Spacing => 0);
    IMO.GUI.Building_Meter_Readings.Test.Exercise (Panel);
    Panel.Destroy;
    Check_Page (IMO.GUI.Unit_Meter_Readings.Build'Access, IMO.GUI.Unit_Meter_Readings.Refresh'Access);
    Panel.Create (Window);
-   Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 0);
+   Panel.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 0, Spacing => 0);
    IMO.GUI.Unit_Meter_Readings.Test.Exercise (Panel);
    Panel.Destroy;
    Check_Page (IMO.GUI.Invoices.Build'Access, IMO.GUI.Invoices.Refresh'Access);
@@ -246,7 +246,7 @@ begin
    Check_Page (IMO.GUI.Leases.Build'Access, IMO.GUI.Leases.Refresh'Access);
    Check_Page (IMO.GUI.Rents.Build'Access, IMO.GUI.Rents.Refresh'Access);
    Panel.Create (Window);
-   Panel.Set_Layout (NAT.Layout.Vertical, Padding => 0, Spacing => 0);
+   Panel.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 0, Spacing => 0);
    IMO.GUI.Rents.Test.Exercise (Panel);
    Panel.Destroy;
    Check_Page (IMO.GUI.Payments.Build'Access, IMO.GUI.Payments.Refresh'Access);

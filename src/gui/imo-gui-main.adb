@@ -1,13 +1,13 @@
 with Ada.Characters.Handling;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
-with NAT.Application;
-with NAT.Windows;
-with NAT.Panels;
-with NAT.Layout;
-with NAT.Labels;
-with NAT.Buttons;
-with NAT.Menus;
-with NAT.Styles;
+with NAT.GUI.Application;
+with NAT.GUI.Windows;
+with NAT.GUI.Panels;
+with NAT.GUI.Layout;
+with NAT.GUI.Labels;
+with NAT.GUI.Buttons;
+with NAT.GUI.Menus;
+with NAT.GUI.Styles;
 with IMO.GUI.Components.Dialog;
 with IMO.GUI.Icon;
 with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
@@ -28,7 +28,7 @@ with IMO.GUI.Payments;
 with IMO.GUI.Billing;
 
 package body IMO.GUI.Main is
-   Window : aliased NAT.Windows.Window_Type;
+   Window : aliased NAT.GUI.Windows.Window_Type;
 
    procedure Run (Storage_Status : String) is
       type Page_Kind is
@@ -47,7 +47,7 @@ package body IMO.GUI.Main is
             when Finance_Section     => "Finanzen",
             when Billing_Section     => "Abrechnung");
 
-      type Build_Handler is not null access procedure (Parent : in out NAT.Panels.Panel_Type);
+      type Build_Handler is not null access procedure (Parent : in out NAT.GUI.Panels.Panel_Type);
       type Refresh_Handler is not null access procedure;
 
       type Page_Descriptor is record
@@ -124,19 +124,19 @@ package body IMO.GUI.Main is
            Describe (Billing_Section, "Nebenkostenabrechnungen", "Erfassung der Abrechnungsergebnisse", "calculator",
                      IMO.GUI.Billing.Build'Access, IMO.GUI.Billing.Refresh'Access));
 
-      App : NAT.Application.Application_Type;
-      Header, Header_Spacer, Body_Panel, Sidebar, Page, Footer : NAT.Panels.Panel_Type;
-      Brand, Header_Subtitle, Footer_Status : NAT.Labels.Label_Type;
-      Nav_Headings : array (Section_Kind) of NAT.Labels.Label_Type;
-      Page_Heading, Page_Subtitle : NAT.Labels.Label_Type;
-      Menu_Bar : NAT.Menus.Menu_Bar_Type;
-      File_Menu : NAT.Menus.Menu_Type;
-      Section_Menus : array (Section_Kind) of NAT.Menus.Menu_Type;
+      App : NAT.GUI.Application.Application_Type;
+      Header, Header_Spacer, Body_Panel, Sidebar, Page, Footer : NAT.GUI.Panels.Panel_Type;
+      Brand, Header_Subtitle, Footer_Status : NAT.GUI.Labels.Label_Type;
+      Nav_Headings : array (Section_Kind) of NAT.GUI.Labels.Label_Type;
+      Page_Heading, Page_Subtitle : NAT.GUI.Labels.Label_Type;
+      Menu_Bar : NAT.GUI.Menus.Menu_Bar_Type;
+      File_Menu : NAT.GUI.Menus.Menu_Type;
+      Section_Menus : array (Section_Kind) of NAT.GUI.Menus.Menu_Type;
       Current_Page : Page_Kind := Overview_Page;
 
       procedure Navigate (Kind : Page_Kind);
 
-      type Navigation_Button is new NAT.Buttons.Button_Type with record
+      type Navigation_Button is new NAT.GUI.Buttons.Button_Type with record
          Kind : Page_Kind := Overview_Page;
       end record;
       overriding procedure On_Click (Item : in out Navigation_Button);
@@ -146,7 +146,7 @@ package body IMO.GUI.Main is
       end On_Click;
       Navigation : array (Page_Kind) of Navigation_Button;
 
-      type Navigation_Menu_Item is new NAT.Menus.Menu_Item_Type with record
+      type Navigation_Menu_Item is new NAT.GUI.Menus.Menu_Item_Type with record
          Kind : Page_Kind := Overview_Page;
          Exit_Application : Boolean := False;
       end record;
@@ -171,19 +171,19 @@ package body IMO.GUI.Main is
             end if;
             Page.Destroy;
             Navigation (Current_Page).Set_Background (Sidebar_BG);
-            Navigation (Current_Page).Set_Font_Weight (NAT.Styles.Normal);
+            Navigation (Current_Page).Set_Font_Weight (NAT.GUI.Styles.Normal);
          end if;
 
          Current_Page := Kind;
          Navigation (Kind).Set_Background (Selected_BG);
-         Navigation (Kind).Set_Font_Weight (NAT.Styles.Bold);
+         Navigation (Kind).Set_Font_Weight (NAT.GUI.Styles.Bold);
 
          Page.Create (Body_Panel);
-         Page.Set_Layout (NAT.Layout.Vertical, Padding => 24, Spacing => 12);
+         Page.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 24, Spacing => 12);
          Page.Set_Background (Canvas);
          Page_Heading.Create (Page, To_String (Pages (Kind).Heading));
          Page_Heading.Set_Font_Size (18);
-         Page_Heading.Set_Font_Weight (NAT.Styles.Bold);
+         Page_Heading.Set_Font_Weight (NAT.GUI.Styles.Bold);
          Style_Label (Page_Heading, Navy);
 
          Page_Subtitle.Create (Page, To_String (Pages (Kind).Subtitle));
@@ -217,7 +217,7 @@ package body IMO.GUI.Main is
            (Sidebar, To_String (Pages (Kind).Caption));
          Navigation (Kind).Set_Background (Sidebar_BG);
          Navigation (Kind).Set_Foreground (Navy);
-         Navigation (Kind).Set_Text_Alignment (NAT.Styles.Left);
+         Navigation (Kind).Set_Text_Alignment (NAT.GUI.Styles.Left);
          Navigation (Kind).Set_Icon (IMO.GUI.Icon.Get_Icon (To_String (Pages (Kind).Icon)));
          Navigation (Kind).Set_Minimum_Size (0, 32);
       end Add_Navigation;
@@ -246,12 +246,12 @@ package body IMO.GUI.Main is
       Window.Set_Background (Canvas);
 
       Header.Create (Window, Expand => False);
-      Header.Set_Layout (NAT.Layout.Horizontal, Padding => 14, Spacing => 12);
+      Header.Set_Layout (NAT.GUI.Layout.Horizontal, Padding => 14, Spacing => 12);
       Header.Set_Background (Navy);
       Header.Set_Minimum_Size (0, 50);
       Brand.Create (Header, "ADX | Immobilienverwaltung");
       Brand.Set_Font_Size (14);
-      Brand.Set_Font_Weight (NAT.Styles.Bold);
+      Brand.Set_Font_Weight (NAT.GUI.Styles.Bold);
       Style_Label (Brand, White);
       Header_Spacer.Create (Header);
       Header_Subtitle.Create (Header, "Hausverwaltung");
@@ -260,18 +260,18 @@ package body IMO.GUI.Main is
       Build_Menu;
 
       Body_Panel.Create (Window);
-      Body_Panel.Set_Layout (NAT.Layout.Horizontal, Padding => 0, Spacing => 0);
+      Body_Panel.Set_Layout (NAT.GUI.Layout.Horizontal, Padding => 0, Spacing => 0);
       Body_Panel.Set_Background (Canvas);
 
       Sidebar.Create (Body_Panel, Expand => False);
-      Sidebar.Set_Layout (NAT.Layout.Vertical, Padding => 10, Spacing => 5);
+      Sidebar.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 10, Spacing => 5);
       Sidebar.Set_Background (Sidebar_BG);
       Sidebar.Set_Minimum_Size (250);
       for Section in Section_Kind loop
          Nav_Headings (Section).Create
            (Sidebar, Ada.Characters.Handling.To_Upper (Section_Title (Section)));
          Nav_Headings (Section).Set_Font_Size (10);
-         Nav_Headings (Section).Set_Font_Weight (NAT.Styles.Bold);
+         Nav_Headings (Section).Set_Font_Weight (NAT.GUI.Styles.Bold);
          Style_Label (Nav_Headings (Section), Muted);
          for Kind in Page_Kind loop
             if Pages (Kind).Section = Section then
@@ -281,7 +281,7 @@ package body IMO.GUI.Main is
       end loop;
 
       Footer.Create (Window, Expand => False);
-      Footer.Set_Layout (NAT.Layout.Horizontal, Padding => 8, Spacing => 8);
+      Footer.Set_Layout (NAT.GUI.Layout.Horizontal, Padding => 8, Spacing => 8);
       Footer.Set_Background (White);
       Footer.Set_Minimum_Size (0, 32);
       Footer_Status.Create (Footer, "● Lokale GUI bereit   |   " & Storage_Status);

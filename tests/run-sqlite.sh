@@ -11,7 +11,7 @@ python3 tests/sqlite/test_table_ids_migration.py
 python3 tests/sqlite/test_decimal_constraints_migration.py
 for mode in enabled disabled; do
     echo "SQLite assertions: $mode"
-    ./build-sqlite.sh -XIMO_ASSERTIONS="$mode" -XNATDB_ASSERTIONS="$mode"
+    ./build-sqlite.sh -XIMO_ASSERTIONS="$mode" -XNAT_ASSERTIONS="$mode"
     ./bin/test_sqlite "$work/$mode.imo"
     ./bin/test_sqlite "$work/$mode.imo" verify
     ./bin/test_rental_sqlite "$work/$mode-rental.imo"

@@ -1,14 +1,14 @@
 with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded;
-with NAT.Labels;
-with NAT.Panels;
-with NAT.Selectors;
+with NAT.GUI.Labels;
+with NAT.GUI.Panels;
+with NAT.GUI.Selectors;
 
 package IMO.GUI.Components.Selector is
    type Selector_Field_Type is tagged limited private;
 
    procedure Create (Item : in out Selector_Field_Type;
-                     Parent : in out NAT.Panels.Panel_Type; Caption : String);
+                     Parent : in out NAT.GUI.Panels.Panel_Type; Caption : String);
    procedure Add_Item (Item : in out Selector_Field_Type; Id : Id_Type; Caption : String);
    procedure Clear (Item : in out Selector_Field_Type);
    function Count (Item : Selector_Field_Type) return Natural;
@@ -30,9 +30,9 @@ private
      (Index_Type => Positive, Element_Type => Selection_Record_Type);
 
    type Selector_Field_Type is tagged limited record
-      Panel   : NAT.Panels.Panel_Type;
-      Label   : NAT.Labels.Label_Type;
-      Input   : NAT.Selectors.Selector_Type;
+      Panel   : NAT.GUI.Panels.Panel_Type;
+      Label   : NAT.GUI.Labels.Label_Type;
+      Input   : NAT.GUI.Selectors.Selector_Type;
       Caption : Ada.Strings.Unbounded.Unbounded_String;
       Items   : Selection_Vectors.Vector;
       Invalid : Boolean := False;

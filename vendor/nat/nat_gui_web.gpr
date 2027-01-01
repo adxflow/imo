@@ -1,0 +1,22 @@
+-- Browser GUI adapter; the native GUI projects do not import this.
+with "nat_web.gpr";
+
+project NAT_GUI_Web is
+   type Assertion_Mode is ("enabled", "disabled");
+   Assertions : Assertion_Mode := external ("NAT_ASSERTIONS", "enabled");
+   for Languages use ("Ada");
+   for Source_Dirs use ("src/gui/public", "src/gui/core", "src/gui/backend",
+                        "src/gui/backend/web", "examples/gui");
+   for Main use ("hello.adb", "preview.adb");
+   for Object_Dir use "obj/gui/web/" & Assertions;
+   for Exec_Dir use "bin/web";
+
+   package Compiler is
+      case Assertions is
+         when "enabled" =>
+            for Default_Switches ("Ada") use ("-gnat2012", "-gnata", "-g", "-gnatwa");
+         when "disabled" =>
+            for Default_Switches ("Ada") use ("-gnat2012", "-g", "-gnatwa");
+      end case;
+   end Compiler;
+end NAT_GUI_Web;

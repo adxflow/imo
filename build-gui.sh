@@ -28,4 +28,4 @@ case "$backend" in
     mock) ;;
 esac
 
-gprbuild -f -p -P gui.gpr -XNAT_BACKEND="$backend" "$@" -XNATDB_BACKEND=sqlite
+gprbuild -f -p -P gui.gpr -XNAT_BACKEND="$backend" "$@" -XNAT_DATABASE_BACKEND=sqlite

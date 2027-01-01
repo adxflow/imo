@@ -1,129 +1,136 @@
 {
-  "project": "NAT",
-  "schema_version": 1,
+  "project": "NAT.GUI",
   "layers": {
     "public": {
-      "directory": "src/public",
+      "directory": "src/gui/public",
       "visibility": "public",
       "packages": [
         {
-          "name": "NAT",
+          "name": "NAT.GUI",
           "visibility": "public"
         },
         {
-          "name": "NAT.Application",
+          "name": "NAT.GUI.Application",
           "visibility": "public"
         },
         {
-          "name": "NAT.Widgets",
+          "name": "NAT.GUI.Widgets",
           "visibility": "public"
         },
         {
-          "name": "NAT.Containers",
+          "name": "NAT.GUI.Containers",
           "visibility": "public"
         },
         {
-          "name": "NAT.Windows",
+          "name": "NAT.GUI.Windows",
           "visibility": "public"
         },
         {
-          "name": "NAT.Panels",
+          "name": "NAT.GUI.Panels",
           "visibility": "public"
         },
         {
-          "name": "NAT.Buttons",
+          "name": "NAT.GUI.Buttons",
           "visibility": "public"
         },
         {
-          "name": "NAT.Labels",
+          "name": "NAT.GUI.Labels",
           "visibility": "public"
         },
         {
-          "name": "NAT.Entries",
+          "name": "NAT.GUI.Entries",
           "visibility": "public"
         },
         {
-          "name": "NAT.Checkboxes",
+          "name": "NAT.GUI.Checkboxes",
           "visibility": "public"
         },
         {
-          "name": "NAT.Selectors",
+          "name": "NAT.GUI.Selectors",
           "visibility": "public"
         },
         {
-          "name": "NAT.Tables",
+          "name": "NAT.GUI.Tables",
           "visibility": "public"
         },
         {
-          "name": "NAT.Menus",
+          "name": "NAT.GUI.Menus",
           "visibility": "public"
         },
         {
-          "name": "NAT.Tabs",
+          "name": "NAT.GUI.Tabs",
           "visibility": "public"
         },
         {
-          "name": "NAT.Dialogs",
+          "name": "NAT.GUI.Dialogs",
           "visibility": "public"
         },
         {
-          "name": "NAT.Layout",
+          "name": "NAT.GUI.Layout",
           "visibility": "public"
         },
         {
-          "name": "NAT.Styles",
+          "name": "NAT.GUI.Styles",
           "visibility": "public"
         }
       ]
     },
     "core": {
-      "directory": "src/core",
-      "root_package": "NAT.Core",
+      "directory": "src/gui/core",
+      "root_package": "NAT.GUI.Core",
       "root_visibility": "private",
       "child_visibility": "public",
       "packages": [
         {
-          "name": "NAT.Core",
+          "name": "NAT.GUI.Core",
           "visibility": "private"
         },
         {
-          "name": "NAT.Core.Objects",
+          "name": "NAT.GUI.Core.Objects",
           "visibility": "public"
         },
         {
-          "name": "NAT.Core.Events",
+          "name": "NAT.GUI.Core.Events",
           "visibility": "public"
         },
         {
-          "name": "NAT.Core.Session",
+          "name": "NAT.GUI.Core.Session",
           "visibility": "public"
         }
       ]
     },
     "backend": {
-      "directory": "src/backend",
-      "root_package": "NAT.Backend",
+      "directory": "src/gui/backend",
+      "root_package": "NAT.GUI.Backend",
       "root_visibility": "private",
       "child_visibility": "public",
       "packages": [
         {
-          "name": "NAT.Backend",
+          "name": "NAT.GUI.Backend",
           "visibility": "private"
         },
         {
-          "name": "NAT.Backend.Selected",
+          "name": "NAT.GUI.Backend.Selected",
           "visibility": "public"
         },
         {
-          "name": "NAT.Backend.Mock",
+          "name": "NAT.GUI.Backend.Mock",
           "visibility": "public"
         },
         {
-          "name": "NAT.Backend.GTK",
+          "name": "NAT.GUI.Backend.GTK",
           "visibility": "public"
         },
         {
-          "name": "NAT.Backend.WxWidgets",
+          "name": "NAT.GUI.Backend.WxWidgets",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.GUI.Backend.Win32",
+          "visibility": "public"
+        },
+        {
+          "name": "NAT.GUI.Backend.Web",
           "visibility": "public"
         }
       ]
@@ -138,8 +145,8 @@
     "native_runtime": "Native toolkit runtime lifetime is backend-owned and may span multiple application sessions; session destruction must release session resources without reinitializing process-global toolkits.",
     "native_close": "A native window close hides the window without invalidating the Ada wrapper. The event loop ends when no windows are visible. Explicit Destroy and Finalize release resources; modal close cancels without destroying the dialog.",
     "finalization_failure": "Automatic Finalize uses the same Destroy mechanism. Backend cleanup during finalization must succeed on the session owner task. Explicit Destroy failures leave retryable live backend objects; failed cleanup at scope exit is an unsupported exceptional case and may leave an invalid borrowed wrapper reference. No retired-object recovery mechanism.",
-    "backend_selection": "nat.gpr selects exactly one concrete backend directory at build time. NAT.Backend.Selected is only an ordinary package renaming of that directory’s named backend package; no body or runtime backend selection.",
-    "backend_contract": "All backend-neutral types, errors, callbacks and abstract operations are declared in nat-backend.ads only. Use limited interfaces, typed class-wide factories and object dispatch; no common native handles or widget-kind enum. Every backend primitive follows Object_Operation naming with the declaring interface prefix; factories retain the created object prefix and standard dialogs on Driver use the Dialog_ prefix with an explicit live window parent. Inherited operations keep their original prefix. Public API names remain unprefixed. Concrete backends have no dependencies on NAT.Core, public widgets or sibling backends; NAT.Application registers Core.Events callbacks; Core.Objects owns backend object storage; public package bodies delegate typed operations and translate Backend_Error to public GUI_Error.",
+    "backend_selection": "nat_gui.gpr selects exactly one concrete backend directory at build time. NAT.GUI.Backend.Selected is only an ordinary package renaming of that directory’s named backend package; no body or runtime backend selection.",
+    "backend_contract": "All backend-neutral types, errors, callbacks and abstract operations are declared in nat-gui-backend.ads only. Use limited interfaces, typed class-wide factories and object dispatch; no common native handles or widget-kind enum. Every backend primitive follows Object_Operation naming with the declaring interface prefix; factories retain the created object prefix and standard dialogs on Driver use the Dialog_ prefix with an explicit live window parent. Inherited operations keep their original prefix. Public API names remain unprefixed. Concrete backends have no dependencies on NAT.GUI.Core, public widgets or sibling backends; NAT.GUI.Application registers Core.Events callbacks; Core.Objects owns backend object storage; public package bodies delegate typed operations and translate Backend_Error to public GUI_Error.",
     "object_core": "Each controlled wrapper owns a typed binding. Core.Objects manages ownership and lifecycle; Core.Events manages event identities and modal dispatch; Core.Session enforces task ownership. No raw Ada address registry, global widget vector or kind enumeration. Widget-specific operations live in their public package bodies."
   }
 }

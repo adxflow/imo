@@ -13,7 +13,7 @@ with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
 package body IMO.GUI.Deposits is
    Items : IMO.Deposits.Deposit_List_Type;
-   Table_Card : NAT.Panels.Panel_Type;
+   Table_Card : NAT.GUI.Panels.Panel_Type;
    Table : IMO.GUI.Components.Table.Table_Type;
    Editor : Editor_Type;
    Lease_Field : Selector_Field_Type;
@@ -151,7 +151,7 @@ package body IMO.GUI.Deposits is
                       Delete_Entity'Access, Refresh'Access);
    end Perform;
 
-   procedure Build (Parent : in out NAT.Panels.Panel_Type) is
+   procedure Build (Parent : in out NAT.GUI.Panels.Panel_Type) is
    begin
       Table.Set_Handler (Load_Form'Access);
       Create_Table (Table_Card, Parent, Table, "Mietvertrag");

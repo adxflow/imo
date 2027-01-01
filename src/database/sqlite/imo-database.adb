@@ -1,17 +1,17 @@
 with Ada.Exceptions;
 with Ada.Task_Identification; use Ada.Task_Identification;
-with NATDB.Backend.Selected;
+with NAT.Database.Backend.Selected;
 
 package body IMO.Database is
-   DB_Instance : aliased NATDB.Backend.Selected.Database_Type;
+   DB_Instance : aliased NAT.Database.Backend.Selected.Database_Type;
    Owner : Task_Id := Null_Task_Id;
 
-   Application_Id : constant NATDB.Backend.Integer_Type := 16#494D4F31#;
-   Schema_Version : constant NATDB.Backend.Integer_Type := 14;
+   Application_Id : constant NAT.Database.Backend.Integer_Type := 16#494D4F31#;
+   Schema_Version : constant NAT.Database.Backend.Integer_Type := 14;
 
-   function Read_Number (DB : in out NATDB.Backend.Connection_Type'Class; SQL : String) return NATDB.Backend.Integer_Type is
+   function Read_Number (DB : in out NAT.Database.Backend.Connection_Type'Class; SQL : String) return NAT.Database.Backend.Integer_Type is
       Stmt : Statement_Type'Class := DB.Prepare (SQL);
-      Value : NATDB.Backend.Integer_Type;
+      Value : NAT.Database.Backend.Integer_Type;
    begin
       Stmt.Execute;
       if not Stmt.Next then
@@ -24,7 +24,7 @@ package body IMO.Database is
       return Value;
    end Read_Number;
 
-   procedure Create_Schema (DB : in out NATDB.Backend.Connection_Type'Class) is
+   procedure Create_Schema (DB : in out NAT.Database.Backend.Connection_Type'Class) is
    begin
       DB.Execute ("CREATE TABLE properties ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), name TEXT NOT NULL)");
       DB.Execute
@@ -102,8 +102,8 @@ package body IMO.Database is
       DB.Execute ("PRAGMA user_version = 14");
    end Create_Schema;
 
-   procedure Initialize_Schema (DB : in out NATDB.Backend.Connection_Type'Class) is
-      File_Id, Version : NATDB.Backend.Integer_Type;
+   procedure Initialize_Schema (DB : in out NAT.Database.Backend.Connection_Type'Class) is
+      File_Id, Version : NAT.Database.Backend.Integer_Type;
    begin
       if Read_Number (DB, "PRAGMA foreign_keys") /= 1 then
          raise Data_Error with "SQLite foreign keys are not enabled";
@@ -153,7 +153,7 @@ package body IMO.Database is
 
    function Is_Initialized return Boolean is (Owner /= Null_Task_Id);
 
-   function Connection return not null NATDB.Backend.Connection_Access is
+   function Connection return not null NAT.Database.Backend.Connection_Access is
    begin
       if not Is_Initialized or else Owner /= Current_Task or else not DB_Instance.Is_Open then
          raise State_Error with "IMO database is not initialized on this task";
@@ -162,15 +162,15 @@ package body IMO.Database is
    end Connection;
 
    procedure Begin_Write is
-      Active : NATDB.Backend.Connection_Type'Class renames Connection.all;
+      Active : NAT.Database.Backend.Connection_Type'Class renames Connection.all;
    begin
       -- Reserve the SQLite writer before reading or writing.
       Active.Execute ("BEGIN IMMEDIATE");
    end Begin_Write;
 
    function Last_Inserted_Id return Id_Type is
-      DB : NATDB.Backend.Connection_Type'Class renames Connection.all;
-      Value : constant NATDB.Backend.Integer_Type :=
+      DB : NAT.Database.Backend.Connection_Type'Class renames Connection.all;
+      Value : constant NAT.Database.Backend.Integer_Type :=
         Read_Number (DB, "SELECT last_insert_rowid()");
    begin
       if Value <= 0 then
@@ -198,8 +198,8 @@ package body IMO.Database is
       end;
       Owner := Current_Task;
    exception
-      when E : NATDB.Backend.Database_Error | NATDB.Backend.Statement_Error |
-               NATDB.Backend.Connection_Error =>
+      when E : NAT.Database.Backend.Database_Error | NAT.Database.Backend.Statement_Error |
+               NAT.Database.Backend.Connection_Error =>
          raise Data_Error with Ada.Exceptions.Exception_Message (E);
    end Initialize;
 
@@ -220,9 +220,9 @@ package body IMO.Database is
          Owner := Null_Task_Id;
       end if;
    exception
-      when E : NATDB.Backend.Database_Error | NATDB.Backend.Statement_Error =>
+      when E : NAT.Database.Backend.Database_Error | NAT.Database.Backend.Statement_Error =>
          raise Data_Error with Ada.Exceptions.Exception_Message (E);
-      when E : NATDB.Backend.Connection_Error =>
+      when E : NAT.Database.Backend.Connection_Error =>
          raise State_Error with Ada.Exceptions.Exception_Message (E);
    end Shutdown;
 end IMO.Database;

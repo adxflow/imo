@@ -1,13 +1,16 @@
-with "imo_natdb.gpr";
+with "vendor/nat/nat_database.gpr";
 
 project IMO is
+   -- IMO implements only the SQLite composition today.
+   type Database_Backend_Mode is ("sqlite");
+   Database_Backend : Database_Backend_Mode := external ("NAT_DATABASE_BACKEND", "sqlite");
    type Assertion_Mode is ("enabled", "disabled");
    Assertions : Assertion_Mode := external ("IMO_ASSERTIONS", "enabled");
 
    for Languages use ("Ada");
    for Source_Dirs use
      ("src/public", "src/model", "src/core", "src/database",
-      "src/database/" & IMO_NATDB.Backend,
+      "src/database/" & Database_Backend,
       "examples", "tests");
    for Object_Dir use "obj";
    for Exec_Dir use "bin";
@@ -30,6 +33,6 @@ project IMO is
       end case;
    end Compiler;
    package Linker is
-      for Default_Switches ("Ada") use IMO_NATDB.Linker'Default_Switches ("Ada");
+      for Default_Switches ("Ada") use NAT_Database.Linker'Default_Switches ("Ada");
    end Linker;
 end IMO;

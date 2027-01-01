@@ -54,9 +54,9 @@ if [[ ! -f /ucrt64/lib/libsqlite3.dll.a && ! -f /ucrt64/lib/libsqlite3.a ]]; the
 fi
 sqlite_lib=$(cygpath -m /ucrt64/lib)
 if [[ "$storage" == sqlite ]]; then
-    gprbuild -f -p -P gui.gpr -XNAT_BACKEND=wxwidgets -XNATDB_BACKEND=sqlite "$@" -largs "-L$sqlite_lib"
+    gprbuild -f -p -P gui.gpr -XNAT_BACKEND=wxwidgets -XNAT_DATABASE_BACKEND=sqlite "$@" -largs "-L$sqlite_lib"
     bash ./deploy_windows.sh imo_gui_sqlite.exe
 else
-    gprbuild -f -p -P gui.gpr -XNAT_BACKEND=wxwidgets -XNATDB_BACKEND=sqlite "$@" -largs "-L$sqlite_lib" -mwindows
+    gprbuild -f -p -P gui.gpr -XNAT_BACKEND=wxwidgets -XNAT_DATABASE_BACKEND=sqlite "$@" -largs "-L$sqlite_lib" -mwindows
     bash ./deploy_windows.sh
 fi

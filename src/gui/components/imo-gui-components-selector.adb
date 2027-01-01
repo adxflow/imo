@@ -6,7 +6,7 @@ package body IMO.GUI.Components.Selector is
    use Ada.Strings.Unbounded;
 
    procedure Create (Item : in out Selector_Field_Type;
-                     Parent : in out NAT.Panels.Panel_Type; Caption : String) is
+                     Parent : in out NAT.GUI.Panels.Panel_Type; Caption : String) is
    begin
       IMO.GUI.Components.Style.Add_Selector (Parent, Item.Panel, Item.Label, Item.Input, Caption);
       Item.Caption := To_Unbounded_String (Caption);

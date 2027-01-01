@@ -1,0 +1,31 @@
+-- Standalone NAT.Net: no GUI, HTTP, database or external library dependency.
+with "nat.gpr";
+
+project NAT_Net is
+   type Assertion_Mode is ("enabled", "disabled");
+   Assertions : Assertion_Mode := external ("NAT_ASSERTIONS", "enabled");
+
+   for Languages use ("Ada");
+   for Source_Dirs use ("src/net", "src/net/backend",
+                        "src/net/backend/native", "examples/net", "tests/net");
+   for Source_Files use
+     ("nat-net.ads",
+      "nat-net-backend.ads", "nat-net-backend-native.ads",
+      "nat-net-backend-native.adb", "nat-net-backend-selected.ads",
+      "nat-net-objects.ads", "nat-net-objects.adb",
+      "nat-net-connections.ads", "nat-net-connections.adb",
+      "nat-net-listeners.ads", "nat-net-listeners.adb",
+      "net_echo_server.adb", "net_echo_client.adb", "test_net.adb");
+   for Main use ("net_echo_server.adb", "net_echo_client.adb", "test_net.adb");
+   for Object_Dir use "obj/net/" & Assertions;
+   for Exec_Dir use "bin/net/" & Assertions;
+
+   package Compiler is
+      case Assertions is
+         when "enabled" =>
+            for Default_Switches ("Ada") use ("-gnat2012", "-gnata", "-g", "-gnatwa");
+         when "disabled" =>
+            for Default_Switches ("Ada") use ("-gnat2012", "-g", "-gnatwa");
+      end case;
+   end Compiler;
+end NAT_Net;

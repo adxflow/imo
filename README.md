@@ -11,7 +11,7 @@ IMO is an independent property management application written in Ada. The projec
 | Public | Simple, strongly typed application API |
 | Model | Independent shared types, records and vectors |
 | Core | Business rules, relationships, validation and calculations |
-| Database | Typed table storage using NATDB |
+| Database | Typed table storage using NAT.Database |
 | Frontend | Optional desktop GUI, CLI or API |
 
 ```text
@@ -23,12 +23,12 @@ Frontend (optional)
         |
     IMO.Database (selected body)
         |
-    NATDB.Backend
+    NAT.Database.Backend
         |
     SQLite (initial integration)
 ```
 
-Model is independent of storage. Core and Database use the same typed Model records; Public aliases those types. IMO.Database replaces the previous IMO.Backend, Memory and SQL packages. Each table has one singular package, e.g. IMO.Database.Invoice, with Save, Get, Delete and Get_List. The private Storage generic shares SQL CRUD and Values preserves the existing exact storage format. The common `IMO.Database` specification lives in `src/database/`; the build selects the matching body in `src/database/<backend>` with `NATDB_BACKEND`. That body directly owns the connection, schema and backend-specific write start; no separate driver wrapper is needed. The SQLite public initializer is supplied by the SQLite composition. The table packages, Storage and Values continue to use NATDB directly for prepared statements, commit and rollback. NATDB is bundled under vendor/natdb. The source-only project `imo_natdb.gpr` selects SQLite and excludes standalone NATDB examples/tests (which share some unit names with NAT/IMO).
+Model is independent of storage. Core and Database use the same typed Model records; Public aliases those types. IMO.Database replaces the previous IMO.Backend, Memory and SQL packages. Each table has one singular package, e.g. IMO.Database.Invoice, with Save, Get, Delete and Get_List. The private Storage generic shares SQL CRUD and Values preserves the existing exact storage format. The common `IMO.Database` specification lives in `src/database/`; the build selects the matching body in `src/database/<backend>` with `NAT_DATABASE_BACKEND`. That body directly owns the connection, schema and backend-specific write start; no separate driver wrapper is needed. The SQLite public initializer is supplied by the SQLite composition. The table packages, Storage and Values continue to use NAT.Database directly for prepared statements, commit and rollback. The complete NAT toolkit is bundled under `vendor/nat`. The business project imports `vendor/nat/nat_database.gpr` directly; the optional GUI imports `vendor/nat/nat_gui.gpr`. IMO uses only SQLite.
 
 ### Core organization
 
@@ -262,7 +262,7 @@ Run `./bin/rental` after building for a small example. See
 
 ## Project status
 
-The fifteen typed entities and NAT desktop frontend use the same public APIs as before. IMO.Database uses the SQLite backend from the vendored NATDB snapshot. MySQL, Oracle and NATDB Memory are future work (dialect/schema and composition). The prior native IMO Memory backend and old SQL driver layer have been removed.
+The fifteen typed entities and NAT desktop frontend use the same public APIs as before. IMO.Database uses the SQLite backend from the vendored NAT.Database snapshot. MySQL, Oracle and NAT.Database Native are future work (dialect/schema and composition). The prior native IMO Memory backend and old SQL driver layer have been removed.
 
 ### Build and run
 
@@ -296,14 +296,14 @@ IMO.Application.Shutdown;
 The complete initial schema is embedded, with version 14 and the existing
 application ID, relational constraints and indexes. All 91 business column names match
 the lowercased fields in schema.xml. Area, money and meter readings use
-NATDB's Text_Type with exactly 2, 2 and 4 decimal places respectively (e.g.
+NAT.Database's Text_Type with exactly 2, 2 and 4 decimal places respectively (e.g.
 `85.50`, `-50.25`, `12345.6789`). No floating-point conversion is used.
 The domain types and the fixed-point calculations remain unchanged.
 Decimal columns are simply TEXT NOT NULL: IMO.Database.Values writes and
 validates canonical text, and Core enforces domain rules. External SQL must
 supply quoted canonical decimal strings; SQLite no longer rejects malformed
 decimal text, and IMO rejects noncanonical values when reading them.
-Time values are bound and fetched through NATDB's typed Time_Type operations.
+Time values are bound and fetched through NAT.Database's typed Time_Type operations.
 SQLite stores UTC timestamps with fractional seconds; No_Time remains the
 1901-01-01 midnight sentinel.
 
@@ -366,13 +366,13 @@ No public multi-entity transaction API or concurrent writers are claimed.
 
 The SQLite test runner requires Python 3.8+ for the SQL schema and migration tests. These can also be run separately: `python3 tests/sqlite/test_initial_schema.py` and `python3 tests/sqlite/test_time_migration.py` and `python3 tests/sqlite/test_decimal_migration.py` and `python3 tests/sqlite/test_field_names_migration.py` and `python3 tests/sqlite/test_table_ids_migration.py` and `python3 tests/sqlite/test_decimal_constraints_migration.py`.
 
-The refactor requires fresh compiler and runtime verification. Historical
-test results from the removed backends do not establish NATDB integration
-conformance. Run the default, SQLite and GUI suites in both assertion modes.
+Run the default, SQLite and GUI suites in both assertion modes after changing
+NAT or IMO. The modular NAT integration passed all three suites with GNAT
+14.2.0, including the historical migrations and persistent reopen.
 
 ### Optional NAT desktop frontend
 
-The desktop frontend in `src/gui` uses only the public NAT and IMO APIs.
+The desktop frontend in `src/gui` uses only the public NAT.GUI and IMO APIs.
 The `IMO.GUI` package is a namespace. `IMO.GUI.Main` exposes only `Run` and owns the window and navigation; child page packages `Overview`, `Properties`, `Buildings`, `Units` and the five metering pages, `Invoices`, `Tenants`, `Leases`, `Rents`, `Payments`, `Deposits` and `Billing` implement the individual pages.
 Shared presentation and controls live under `src/gui/components` in the
 `IMO.GUI.Components` namespace. `GUI_Main` (temporary SQLite) and `GUI_SQLite_Main` (SQLite) initialize and shut down IMO around the same `IMO.GUI.Main.Run (Storage_Status)` call. The shell receives only the status text and has no storage selection or lifecycle logic. Each page owns its own list snapshots and editor state.
@@ -399,11 +399,11 @@ recorded year; validation still considers readings outside the current filter.
 The default GUI uses temporary SQLite (no persistence between restarts).
 The `IMO_STORAGE` GPR scenario (`memory` or `sqlite`) selects temporary or
 persistent SQLite, independently of `NAT_BACKEND` (`gtk`, `wxwidgets`,
-`win32` or `mock`). Both modes link SQLite through NATDB. The default
-application and tests do not depend on NAT.
+`win32` or `mock`). Both modes link SQLite through NAT.Database. The default
+application and tests depend only on NAT.Database, not NAT.GUI, NAT.Net or NAT.Web.
 
 NAT is included as a full source snapshot under `vendor/nat` at upstream
-commit `8c5be5523d4cb88f1799f8612aae40eead49a106`, without local patches. No separate checkout, submodule, `NAT_DIR` or external
+commit `a63fb6214c707ffebe7e65aea5537925c157278d` (main, modular toolkit), without local patches. No separate checkout, submodule, `NAT_DIR` or external
 `GPR_PROJECT_PATH` is needed. See [vendor/README.md](vendor/README.md) for
 provenance and update policy. Native GTK or wxWidgets system libraries are
 still required for the corresponding real GUI backend.
@@ -550,9 +550,9 @@ persistence checks, with assertions enabled and disabled:
 ```
 
 This requires the SQLite development library, but no native GUI libraries.
-The script uses fresh temporary databases and removes them on exit. The
-new test is supplied in source; GNAT/GPRbuild are not available in the
-editing environment for this change.
+The script uses fresh temporary databases and removes them on exit. Both
+assertion modes passed with NAT's Mock backend. Both GTK storage targets
+compiled and linked; a native desktop interaction test requires a display.
 
 Manual desktop smoke test: create a property, create a building using that
 property, create a unit using that building, edit each record, verify a
@@ -566,4 +566,4 @@ Also create a Zählertyp, a building meter and a unit meter, and enter a reading
 - [DESIGN.md](DESIGN.md) — architecture, object model, dependency rules and evolution.
 - [AGENTS.md](AGENTS.md) — development and architectural conventions.
 
-Related project: [NAT](https://github.com/adxflow/nat) (Native Ada Application Toolkit), the optional desktop GUI toolkit included under `vendor/nat`.
+Related project: [NAT](https://github.com/adxflow/nat) (Native Ada Application Toolkit), the modular toolkit included under `vendor/nat`, providing database and optional GUI modules.

@@ -160,7 +160,10 @@ change visibility nor dispatch events. Some backends treat them as no-ops.
 Selector item indices start at 1; zero denotes no selection. Create and
 Clear leave an empty list. Add_Item preserves the existing selection,
 and native user selections dispatch On_Change. An empty browser selector
-is disabled.
+is disabled. A nonempty browser selector with no selection submits zero.
+Invalid browser form values are rejected before updating widget state;
+the notice identifies the parameter and reason, with exception details
+also written to standard error.
 
 ```ada
 Table.Create (Panel);

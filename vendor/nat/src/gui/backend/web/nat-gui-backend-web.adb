@@ -4,6 +4,7 @@ with Ada.Streams;
 with NAT.GUI.Backend.Web.Widgets; use NAT.GUI.Backend.Web.Widgets;
 with NAT.GUI.Backend.Web.HTML;
 with Ada.Exceptions;
+with Ada.Text_IO;
 with NAT.Web.Requests;
 with NAT.Web.Responses;
 with NAT.Web.Server;
@@ -114,6 +115,7 @@ package body NAT.GUI.Backend.Web is
       Changes : Updates.Vector;
       Events : Pending_Events.Vector;
       Action : Event_Id := No_Event;
+      Parameter : Unbounded_String := To_Unbounded_String ("revision");
 
       procedure Queue (Id : Event_Id) is
       begin
@@ -128,7 +130,9 @@ package body NAT.GUI.Backend.Web is
             Notice := To_Unbounded_String ("Previous view expired. Please try again.");
             return Render;
          end if;
+         Parameter := To_Unbounded_String ("event_target");
          Target := Handle_Type'Value (Requests.Get_Parameter (Request, "event_target"));
+         Parameter := To_Unbounded_String ("event_row");
          Row := Natural'Value (Requests.Get_Parameter (Request, "event_row"));
          if Target = No_Handle then
             Stop_Requested := True;
@@ -157,6 +161,7 @@ package body NAT.GUI.Backend.Web is
                N : constant Parent_Data := Parent_Maps.Element (C);
             begin
                if N.Kind in Text_Entry | Checkbox | Selector and then Widgets.In_View (Instance, H) then
+                  Parameter := To_Unbounded_String ("v" & Img (H));
                   declare
                      Value : constant String := Requests.Get_Parameter (Request, "v" & Img (H));
                      U : Input_Update := (Handle => H, Value => To_Unbounded_String (Value), others => <>);
@@ -164,7 +169,9 @@ package body NAT.GUI.Backend.Web is
                      case N.Kind is
                         when Text_Entry =>
                            for Ch of Value loop
-                              if Ch = Character'Val (0) then raise Constraint_Error; end if;
+                              if Ch = Character'Val (0) then
+                                 raise Constraint_Error with "Text entry contains NUL";
+                              end if;
                            end loop;
                         when Selector =>
                            if Value = "" and then
@@ -175,10 +182,12 @@ package body NAT.GUI.Backend.Web is
                               U.Index := Natural'Value (Value);
                            end if;
                            if U.Index > Natural (Instance.Selectors.Element (H).Items.Length) then
-                              raise Constraint_Error;
+                              raise Constraint_Error with "Selector index outside available choices";
                            end if;
                         when Checkbox =>
-                           if Value /= "" and then Value /= "1" then raise Constraint_Error; end if;
+                           if Value /= "" and then Value /= "1" then
+                              raise Constraint_Error with "Invalid checkbox value";
+                           end if;
                            U.Checked := Value = "1";
                         when others => null;
                      end case;
@@ -188,8 +197,13 @@ package body NAT.GUI.Backend.Web is
             end;
          end loop;
       exception
-         when Constraint_Error =>
-            Notice := To_Unbounded_String ("Invalid browser request.");
+         when E : Constraint_Error =>
+            Notice := To_Unbounded_String
+              ("Invalid browser request (" & To_String (Parameter) & "): " &
+               Ada.Exceptions.Exception_Message (E));
+            Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error,
+              "Invalid browser request (" & To_String (Parameter) & "): " &
+              Ada.Exceptions.Exception_Information (E));
             return Render;
       end;
 

@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 
 HOST = "127.0.0.1:8088"
 NAME = "Web smoke property"
+SECOND_NAME = "Second web smoke property"
 
 
 def request(data=None):
@@ -53,12 +54,35 @@ def check_session(executable, work, create, persisted):
             assert "Verwaltung der Liegenschaften" in page
             row = f"<td>{NAME}</td>"
             assert (row in page) == persisted
+            assert (f"<td>{SECOND_NAME}</td>" in page) == persisted
             if create:
-                field = re.search(r"<input type='text' name='(v\d+)'", page).group(1)
-                page = click(page, "Speichern", **{field: NAME})
-                assert row in page and "Gespeichert." in page
+                for name in (NAME, SECOND_NAME):
+                    field = re.search(r"<input type='text' name='(v\d+)'", page).group(1)
+                    page = click(page, "Speichern", **{field: name})
+                    assert f"<td>{name}</td>" in page and "Gespeichert." in page
+
+                # Two properties leave the parent selector without a selection.
+                # A disabled selected option would be omitted from form data.
+                page = click(page, "Gebäude")
+                selector = re.search(r"<select name='(v\d+)'[^>]*>(.*?)</select>", page, re.S)
+                assert selector and "<option value='0' selected hidden>" in selector.group(2)
+                field = selector.group(1)
+                page = click(page, "Liegenschaften", **{field: "999"})
+                assert f"Invalid browser request ({field}): Selector index outside available choices" in page
+                assert "Verwaltung der Gebäude" in page
+                page = click(page, "Liegenschaften", **{field: "not-an-index"})
+                assert f"Invalid browser request ({field}):" in page
+
+                page = click(page, "Liegenschaften", **{field: "0"})
+                assert "Invalid browser request" not in page
+                assert "Verwaltung der Liegenschaften" in page and row in page
+
             click(page, "NAT Web beenden")
             assert process.wait(timeout=5) == 0
+            log = process.stdout.read()
+            if create:
+                assert f"Invalid browser request ({field}):" in log
+                assert "CONSTRAINT_ERROR" in log
         finally:
             if process.poll() is None:
                 process.kill()
@@ -71,4 +95,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         check_session(executable, work, create=True, persisted=False)
         check_session(executable, work, create=False, persisted=persistent)
-    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, save, reopen and shutdown")
+    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, selector zero, invalid requests, diagnostics, save, reopen and shutdown")

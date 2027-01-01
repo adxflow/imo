@@ -3,8 +3,8 @@
 ## NAT — Native Ada Toolkit
 
 - Upstream: https://github.com/adxflow/nat
-- Snapshot: `a63fb6214c707ffebe7e65aea5537925c157278d` (upstream main)
-- Upstream source tree SHA: `a696ebd7363dd19f158f3e5d5fe632e9505134b0`
+- Snapshot: `87f30ccdc2b56c99f93feee162944baa7d87905c` (upstream main)
+- Upstream source tree SHA: `b43b86ce6014f8fec2d1ec81ce2fd312ce7a656b`
 - Source tree: `vendor/nat/`
 - Local patches: none
 

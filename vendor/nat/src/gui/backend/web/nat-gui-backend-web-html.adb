@@ -128,7 +128,9 @@ package body NAT.GUI.Backend.Web.HTML is
                     (if S.Items.Is_Empty then " disabled" else "") &
                     " onchange='natSend(" & Id & ",0)'>");
                   if S.Selected = 0 then
-                     Add ("<option value='0' selected disabled hidden></option>");
+                     -- Keep zero submit-able: a disabled selected option
+                     -- is omitted from the browser's form data.
+                     Add ("<option value='0' selected hidden></option>");
                   end if;
                   for I in S.Items.First_Index .. S.Items.Last_Index loop
                      Add ("<option value='" & Img (I) & "'" &

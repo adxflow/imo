@@ -403,7 +403,7 @@ persistent SQLite, independently of `NAT_BACKEND` (`gtk`, `wxwidgets`,
 application and tests depend only on NAT.Database, not NAT.GUI, NAT.Net or NAT.Web.
 
 NAT is included as a full source snapshot under `vendor/nat` at upstream
-commit `a63fb6214c707ffebe7e65aea5537925c157278d` (main, modular toolkit), without local patches. No separate checkout, submodule, `NAT_DIR` or external
+commit `87f30ccdc2b56c99f93feee162944baa7d87905c` (main, modular toolkit), without local patches. No separate checkout, submodule, `NAT_DIR` or external
 `GPR_PROJECT_PATH` is needed. See [vendor/README.md](vendor/README.md) for
 provenance and update policy. Native GTK or wxWidgets system libraries are
 still required for the corresponding real GUI backend.
@@ -468,7 +468,7 @@ native file dialogs and custom modal dialogs are not implemented.
 Use the browser's **NAT Web beenden** button to shut down normally.
 
 Run `./tests/run-gui-web.sh` to build both storage modes and test actual
-HTTP navigation, saving, reopening and shutdown using temporary data
+HTTP navigation, unselected selectors, invalid request diagnostics, saving, reopening and shutdown using temporary data
 (Python 3 required; port 8088 must be free).
 For GNAT Studio, open `gui.gpr` and choose the
 `IMO_STORAGE` and `NAT_BACKEND` scenarios, or open `gui_web.gpr` and choose `IMO_STORAGE` for the browser.

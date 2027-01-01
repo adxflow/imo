@@ -403,7 +403,7 @@ persistent SQLite, independently of `NAT_BACKEND` (`gtk`, `wxwidgets`,
 application and tests depend only on NAT.Database, not NAT.GUI, NAT.Net or NAT.Web.
 
 NAT is included as a full source snapshot under `vendor/nat` at upstream
-commit `0a8629ecfdc1c2cecc53b1f1c431d43e1201b234` (main, modular toolkit), without local patches. No separate checkout, submodule, `NAT_DIR` or external
+commit `bf435367aa24566ab710878c24a10fccddca6322` (main, modular toolkit), without local patches. No separate checkout, submodule, `NAT_DIR` or external
 `GPR_PROJECT_PATH` is needed. See [vendor/README.md](vendor/README.md) for
 provenance and update policy. Native GTK or wxWidgets system libraries are
 still required for the corresponding real GUI backend.
@@ -463,7 +463,8 @@ The executable names are shared with the desktop builds; rebuilding for
 another backend replaces the corresponding executable, while object
 directories remain separate. The browser adapter is a loopback-only,
 single-user experiment, not an authenticated or TLS-enabled Internet
-server. Standard confirmation dialogs support explicit cancel and accept,
+server. Standard confirmation dialogs appear over the dimmed, inactive
+application and support explicit cancel (including Escape) and accept,
 including deletion through the existing IMO business API. Native file
 dialogs and custom modal dialogs are not implemented.
 Use the browser's **NAT Web beenden** button to shut down normally.

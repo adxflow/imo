@@ -60,8 +60,8 @@ runtime selector.
 
 The browser adapter is loopback-only by default, serves one application
 session and is not an authenticated or TLS-enabled Internet server.
-Standard confirmations use a dedicated browser dialog page while the
-application waits synchronously. Native file selection and custom modal
+Standard confirmations use a modal HTML dialog over the visible, dimmed
+application while it waits synchronously. Native file selection and custom modal
 dialogs are unavailable in this adapter. Platform-specific
 capabilities and native appearance can differ; verify the selected backend.
 
@@ -214,8 +214,9 @@ file selection returns an empty string. Save confirms an overwrite;
 the dialog itself does not write the file.
 
 For the browser adapter, Confirm works during the running application.
-The confirmation page provides explicit cancel and accept actions. While it
-is shown, application events are not dispatched. Only a response to the
+The modal dialog provides explicit cancel and accept actions; Escape cancels.
+The application remains visible but inert behind the backdrop. While the
+dialog is shown, application events are not dispatched. Only a response to the
 current dialog revision can accept; stale or malformed responses leave the
 dialog pending. Cancel returns False, accept returns True, and closing the
 browser without answering does not accept. Reopening the browser displays

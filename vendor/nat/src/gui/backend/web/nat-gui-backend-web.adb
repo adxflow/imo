@@ -141,7 +141,10 @@ package body NAT.GUI.Backend.Web is
             when NAT.Web.GET =>
                if Target = "/" then
                   Responses.Set_Content
-                    (Response, HTML.Render_Confirmation (Revision, Title, Text));
+                    (Response, HTML.Render
+                       (Driver, Revision, To_String (Notice),
+                        Stop_Requested => False, Confirmation => True,
+                        Dialog_Title => Title, Dialog_Text => Text));
                else
                   Reject (Response, 404, "404 Not Found");
                end if;

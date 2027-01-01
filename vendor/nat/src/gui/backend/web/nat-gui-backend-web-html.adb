@@ -74,7 +74,8 @@ package body NAT.GUI.Backend.Web.HTML is
 
    function Render
      (State : Native_State; Revision : Natural; Notice : String;
-      Stop_Requested : Boolean) return String is
+      Stop_Requested : Boolean; Confirmation : Boolean := False;
+      Dialog_Title, Dialog_Text : String := "") return String is
       HTML : Unbounded_String;
       procedure Add (Text : String) is
       begin
@@ -200,51 +201,51 @@ package body NAT.GUI.Backend.Web.HTML is
         ".selected{background:#dbeaf8}.menu-bar,.tabs{display:flex;gap:12px;padding:6px;flex-wrap:wrap;background:#f7f9fa}" &
         "details{position:relative}.menu-items{position:absolute;z-index:10;min-width:210px;background:white;padding:6px;box-shadow:0 4px 16px #bcc5cf}" &
         ".menu-items button{display:block;width:100%;text-align:left}.notice{padding:10px;background:#fff0d0}" &
+        "body.nat-modal{overflow:hidden}body.nat-modal::before{content:'';position:fixed;inset:0;background:rgba(17,29,44,.42);z-index:1000}" &
+        "#nat-confirm{position:fixed;inset:0;margin:auto;z-index:1001;width:min(440px,calc(100% - 32px));" &
+        "max-height:calc(100% - 32px);overflow:auto;padding:24px;color:inherit;background:white;" &
+        "border:1px solid #b7c1ca;border-radius:8px;box-shadow:0 12px 48px rgba(17,29,44,.25)}" &
+        "#nat-confirm::backdrop{background:transparent}#nat-confirm h2{font-size:20px;margin:0 0 16px}" &
+        "#nat-confirm p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}" &
+        "#nat-confirm .actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:24px}" &
+        "#nat-confirm button{padding:9px 16px}#nat-confirm button[value=accept]{background:#295a82;color:white;border-color:#295a82}" &
         "</style><script>let natPending=false;" &
-        "function natSend(h,r){if(natPending)return;natPending=true;let f=document.getElementById('nat');" &
+        "function natSend(h,r){let f=document.getElementById('nat');if(natPending||f.hasAttribute('inert'))return;natPending=true;" &
         "f.elements.event_target.value=h;f.elements.event_row.value=r;f.submit()}" &
+        "function natConfirm(){if(natPending)return false;natPending=true;return true}" &
         "window.addEventListener('pageshow',e=>{if(e.persisted)window.location.reload()})" &
-        "</script></head><body>");
+        "</script></head><body" & (if Confirmation then " class='nat-modal'" else "") & ">");
       if not Has_Window (State) or else Stop_Requested then
          Add ("<p class='notice'>NAT Web session ended.</p></body></html>");
          return To_String (HTML);
       end if;
-      Add ("<form id='nat' method='post' action='/event' onsubmit='return false'>" &
+      Add ("<form id='nat' method='post' action='/event' onsubmit='return false'" &
+        (if Confirmation then " inert aria-hidden='true'" else "") & ">" &
         "<input type='hidden' name='revision' value='" & Img (Revision) & "'>" &
         "<input type='hidden' name='event_target' value='0'><input type='hidden' name='event_row' value='0'>");
       if Notice'Length /= 0 then Add ("<div class='notice'>" & Escape (Notice) & "</div>"); end if;
       for C in State.Parents.Iterate loop
          if Parent_Maps.Element (C).Kind = Application then Node (Parent_Maps.Key (C)); end if;
       end loop;
-      Add ("<button type='button' onclick='natSend(0,0)'>NAT Web beenden</button></form></body></html>");
+      Add ("<button type='button' onclick='natSend(0,0)'>NAT Web beenden</button></form>");
+      if Confirmation then
+         -- Keep the application visible but inert. The dialog owns its own
+         -- form; only a decision can resume the suspended callback.
+         Add ("<dialog id='nat-confirm' open role='alertdialog' aria-modal='true' " &
+           "aria-labelledby='title' aria-describedby='message'>" &
+           "<form method='post' action='/confirm' onsubmit='return natConfirm()'>" &
+           "<input type='hidden' name='revision' value='" & Img (Revision) & "'>" &
+           "<h2 id='title'>" & Escape (Dialog_Title) & "</h2><p id='message'>" & Escape (Dialog_Text) & "</p>" &
+           "<div class='actions'><button type='submit' name='decision' value='cancel' autofocus>Abbrechen</button>" &
+           "<button type='submit' name='decision' value='accept'>Bestätigen</button></div></form></dialog>" &
+           "<script>const modal=document.getElementById('nat-confirm');" &
+           "if(typeof modal.showModal==='function'){modal.close();modal.showModal()}" &
+           "modal.addEventListener('cancel',e=>{e.preventDefault();modal.querySelector('button[value=cancel]').click()})" &
+           "</script>");
+      end if;
+      Add ("</body></html>");
       return To_String (HTML);
    end Render;
-
-   function Render_Confirmation
-     (Revision : Natural; Title, Text : String) return String is
-   begin
-      return "<!doctype html><html lang='de'><head><meta charset='utf-8'>" &
-        "<meta name='viewport' content='width=device-width,initial-scale=1'>" &
-        "<title>NAT Web</title><style>" &
-        "*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;" &
-        "background:#eaeff2;color:#223448;font:14px system-ui,sans-serif;padding:16px}" &
-        "form{width:min(100%,440px);padding:24px;background:white;border:1px solid #b7c1ca;border-radius:8px}" &
-        "h2{font-size:20px;margin:0 0 16px}p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}" &
-        ".actions{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}" &
-        "button{font:inherit;padding:9px 16px;border:1px solid #b7c1ca;border-radius:4px;background:white;cursor:pointer}" &
-        "button[value=accept]{background:#295a82;color:white;border-color:#295a82}" &
-        "</style><script>let natPending=false;" &
-        "function natConfirm(){if(natPending)return false;natPending=true;return true}" &
-        "window.addEventListener('pageshow',e=>{if(e.persisted)window.location.reload()})" &
-        "</script></head><body>" &
-        "<form method='post' action='/confirm' role='alertdialog' aria-modal='true' " &
-        "aria-labelledby='title' aria-describedby='message' onsubmit='return natConfirm()'>" &
-        "<input type='hidden' name='revision' value='" & Img (Revision) & "'>" &
-        "<h2 id='title'>" & Escape (Title) & "</h2><p id='message'>" & Escape (Text) & "</p>" &
-        "<div class='actions'><button type='submit' name='decision' value='cancel' autofocus>Abbrechen</button>" &
-        "<button type='submit' name='decision' value='accept'>Bestätigen</button></div>" &
-        "</form></body></html>";
-   end Render_Confirmation;
 
    procedure Check_PNG (Data : Ada.Streams.Stream_Element_Array) is
       use Ada.Streams;

@@ -5,8 +5,7 @@ with NAT.GUI.Backend.Web.Widgets;
 private package NAT.GUI.Backend.Web.HTML is
    function Render
      (State : Widgets.Native_State; Revision : Natural; Notice : String;
-      Stop_Requested : Boolean) return String;
-   function Render_Confirmation
-     (Revision : Natural; Title, Text : String) return String;
+      Stop_Requested : Boolean; Confirmation : Boolean := False;
+      Dialog_Title, Dialog_Text : String := "") return String;
    function Encode_Icon (Data : Ada.Streams.Stream_Element_Array) return String;
 end NAT.GUI.Backend.Web.HTML;

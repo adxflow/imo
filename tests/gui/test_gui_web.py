@@ -73,6 +73,19 @@ def check_confirmation(page):
     first = click(page, "Löschen", **{field: SECOND_NAME})
     assert "Datensatz löschen" in first and "wirklich löschen?" in first
     assert "value='cancel' autofocus" in first and "value='accept'" in first
+    # The current application is rendered beneath a separate, native modal.
+    background, dialog = first.split("<dialog id='nat-confirm'", 1)
+    assert "<body class='nat-modal'>" in background
+    assert "body.nat-modal::before" in background
+    assert "inert aria-hidden='true'>" in background
+    assert "Verwaltung der Liegenschaften" in background
+    assert f"<td>{SECOND_NAME}</td>" in background
+    assert background.endswith("</form>")
+    assert "open role='alertdialog' aria-modal='true'" in dialog
+    assert "action='/confirm'" in dialog and "action='/event'" not in dialog
+    assert "modal.showModal()" in dialog and "e.preventDefault()" in dialog
+    assert "modal.querySelector('button[value=cancel]').click()" in dialog
+    assert revision(background) == revision(dialog)
     assert request() == first
 
     # A modal owns the event loop: no other application action may dispatch.
@@ -80,6 +93,8 @@ def check_confirmation(page):
     assert answer(first, "invalid") == first
     page = answer(first, "cancel")
     assert f"<td>{SECOND_NAME}</td>" in page
+    assert "<dialog id='nat-confirm'" not in page
+    assert "inert aria-hidden='true'>" not in page
 
     second = click(page, "Löschen", **{field: SECOND_NAME})
     assert revision(second) != revision(first)

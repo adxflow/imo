@@ -60,7 +60,9 @@ runtime selector.
 
 The browser adapter is loopback-only by default, serves one application
 session and is not an authenticated or TLS-enabled Internet server.
-Native file selection is unavailable in this adapter. Platform-specific
+Standard confirmations use a dedicated browser dialog page while the
+application waits synchronously. Native file selection and custom modal
+dialogs are unavailable in this adapter. Platform-specific
 capabilities and native appearance can differ; verify the selected backend.
 
 ## Application and ownership
@@ -210,6 +212,16 @@ Standard dialogs are synchronous and take an explicit live window:
 Message, Confirm, Open_File, Save_File and Select_Directory. A canceled
 file selection returns an empty string. Save confirms an overwrite;
 the dialog itself does not write the file.
+
+For the browser adapter, Confirm works during the running application.
+The confirmation page provides explicit cancel and accept actions. While it
+is shown, application events are not dispatched. Only a response to the
+current dialog revision can accept; stale or malformed responses leave the
+dialog pending. Cancel returns False, accept returns True, and closing the
+browser without answering does not accept. Reopening the browser displays
+the pending dialog. A confirmation before the server runs cancels safely.
+Message remains a notice; custom modal dialogs and file selection are not
+implemented for the browser adapter.
 
 A Dialog_Type is a reusable controlled container. A modal return hides
 the dialog without destroying its children. Accepted and Cancelled are

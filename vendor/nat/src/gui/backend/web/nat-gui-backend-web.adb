@@ -40,13 +40,7 @@ package body NAT.GUI.Backend.Web is
    end Local_Dialog_Show_Message;
 
    function Local_Dialog_Confirm (Driver : in out Native_State; Parent : Object_Handle;
-      Title, Text : String) return Boolean is
-      pragma Unreferenced (Driver, Parent);
-   begin
-      Notice := To_Unbounded_String (Title & ": " & Text &
-        " (Confirmation dialogs are not implemented in the Web experiment; cancelled.)");
-      return False;
-   end Local_Dialog_Confirm;
+      Title, Text : String) return Boolean;
 
    function Local_Dialog_Select_File (Driver : in out Native_State; Parent : Object_Handle;
       Title : String) return String is
@@ -92,6 +86,7 @@ package body NAT.GUI.Backend.Web is
    end Local_Dialog_End_Modal;
 
    Instance : aliased Native_State;
+   Server : NAT.Web.Server.Server_Type;
 
    -- All HTML is generated from backend-owned controls, independent of application code.
    -- Only the owner task reads or updates this model.
@@ -100,6 +95,99 @@ package body NAT.GUI.Backend.Web is
 
    function Render return String is
      (HTML.Render (Instance, Revision, To_String (Notice), Stop_Requested));
+
+   procedure Reject
+     (Response : in out Responses.Response_Type; Status : NAT.Web.Status_Type; Message : String) is
+   begin
+      Responses.Set_Status (Response, Status);
+      Responses.Set_Content (Response, Message);
+   end Reject;
+
+   procedure Redirect (Response : in out Responses.Response_Type) is
+   begin
+      Responses.Set_Status (Response, 303);
+      Responses.Set_Header (Response, "Location", "/");
+   end Redirect;
+
+   function Valid_Post
+     (Request : Requests.Request_Type; Response : in out Responses.Response_Type)
+      return Boolean is
+   begin
+      if Requests.Get_Header (Request, "Origin") = "" then
+         Reject (Response, 403, "403 Forbidden");
+         return False;
+      end if;
+      if Requests.Get_Content_Type (Request) /= "application/x-www-form-urlencoded" then
+         Reject (Response, 415, "415 Unsupported Media Type");
+         return False;
+      end if;
+      return True;
+   end Valid_Post;
+
+   function Local_Dialog_Confirm (Driver : in out Native_State; Parent : Object_Handle;
+      Title, Text : String) return Boolean is
+      Reply : Responses.Response_Type;
+      Finished, Accepted : Boolean := False;
+
+      function Continue return Boolean is
+        (not Finished and then not Stop_Requested and then
+         Driver.Live.Contains (Parent) and then Widgets.Has_Window (Driver));
+
+      procedure Handle_Confirmation
+        (Request : Requests.Request_Type; Response : in out Responses.Response_Type) is
+         Target : constant String := Requests.Get_Target (Request);
+      begin
+         case Requests.Get_Method (Request) is
+            when NAT.Web.GET =>
+               if Target = "/" then
+                  Responses.Set_Content
+                    (Response, HTML.Render_Confirmation (Revision, Title, Text));
+               else
+                  Reject (Response, 404, "404 Not Found");
+               end if;
+            when NAT.Web.POST =>
+               if not Valid_Post (Request, Response) then return; end if;
+               if Target = "/confirm" then
+                  -- Only this dialog's explicit answer can resume the
+                  -- suspended event handler. Never replay application events.
+                  if Requests.Get_Parameter (Request, "revision") = Img (Revision) then
+                     declare
+                        Decision : constant String := Requests.Get_Parameter (Request, "decision");
+                     begin
+                        if Decision in "accept" | "cancel" then
+                           Accepted := Decision = "accept";
+                           Finished := True;
+                        end if;
+                     end;
+                  end if;
+               elsif Target /= "/event" then
+                  Reject (Response, 404, "404 Not Found");
+                  return;
+               end if;
+               -- Old application and confirmation forms return to the
+               -- current dialog without dispatching or changing its result.
+               Redirect (Response);
+            when others =>
+               Responses.Set_Header (Response, "Allow", "GET, POST");
+               Reject (Response, 405, "405 Method Not Allowed");
+         end case;
+      end Handle_Confirmation;
+   begin
+      if not Running then
+         -- No browser can answer a confirmation before the server runs.
+         Notice := To_Unbounded_String ("Confirmation requires a running browser session; cancelled.");
+         return False;
+      end if;
+      Revision := Revision + 1;
+      Redirect (Reply);
+      NAT.Web.Server.Run_Nested
+        (Server, Reply, Handle_Confirmation'Access, Continue'Access);
+      Revision := Revision + 1;
+      return Finished and Accepted and not Stop_Requested;
+   exception
+      when E : NAT.Web.Server_Error =>
+         raise Backend_Error with Ada.Exceptions.Exception_Message (E);
+   end Local_Dialog_Confirm;
 
    type Input_Update is record
       Handle : Object_Handle;
@@ -254,35 +342,24 @@ package body NAT.GUI.Backend.Web is
       Method : constant NAT.Web.Method_Type := Requests.Get_Method (Request);
       Target : constant String := Requests.Get_Target (Request);
 
-      procedure Reject (Status : NAT.Web.Status_Type; Message : String) is
-      begin
-         Responses.Set_Status (Response, Status);
-         Responses.Set_Content (Response, Message);
-      end Reject;
    begin
       if Method = NAT.Web.GET then
-         if Target /= "/" then Reject (404, "404 Not Found"); return; end if;
+         if Target /= "/" then Reject (Response, 404, "404 Not Found"); return; end if;
          Responses.Set_Content (Response, Render);
       elsif Method = NAT.Web.POST then
-         if Requests.Get_Header (Request, "Origin") = "" then
-            Reject (403, "403 Forbidden"); return;
-         end if;
-         if Requests.Get_Content_Type (Request) /= "application/x-www-form-urlencoded" then
-            Reject (415, "415 Unsupported Media Type"); return;
-         end if;
-         if Target /= "/event" then Reject (404, "404 Not Found"); return; end if;
+         if not Valid_Post (Request, Response) then return; end if;
+         if Target /= "/event" then Reject (Response, 404, "404 Not Found"); return; end if;
          Process_Event (Request);
          if Stop_Requested or else not Widgets.Has_Window (Instance) then
             -- The server is about to stop, so no follow-up GET is possible.
             Responses.Set_Content (Response, Render);
          else
             -- Refreshing the resulting GET must not resend a previous event.
-            Responses.Set_Status (Response, 303);
-            Responses.Set_Header (Response, "Location", "/");
+            Redirect (Response);
          end if;
       else
          Responses.Set_Header (Response, "Allow", "GET, POST");
-         Reject (405, "405 Method Not Allowed");
+         Reject (Response, 405, "405 Method Not Allowed");
          return;
       end if;
    end Handle_Request;
@@ -295,7 +372,7 @@ package body NAT.GUI.Backend.Web is
       Stop_Requested := False;
       Notice := Null_Unbounded_String;
       if Continue then
-         NAT.Web.Server.Run (Handler => Handle_Request'Access, Continue => Continue'Access);
+         NAT.Web.Server.Run (Server, Handler => Handle_Request'Access, Continue => Continue'Access);
       end if;
       Running := False;
       Stop_Requested := False;

@@ -107,6 +107,12 @@ gprbuild -p -P nat_web.gpr
 ./bin/web_server                       # http://127.0.0.1:8088/
 ```
 
+NAT.Web.Server.Run calls a request handler on the caller's task. Its
+explicit limited Server_Type overload additionally allows a handler to
+finish its pending response and enter Run_Nested on the same listener.
+The outer handler resumes afterward without sending its response twice.
+No additional task or socket listener is introduced for a nested loop.
+
 Application projects import only the modules they use. Native GPR clients
 provide the appropriate toolkit and linker flags (see the module documentation).
 

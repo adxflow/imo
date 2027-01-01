@@ -105,10 +105,35 @@ def main():
         request(8089, "/hello", headers={"Origin": "https://example.invalid"}, status=403)
         request(8089, "/hello?name=%ZZ", status=400)
         request(8089, "/hello?name=1&name=2", status=400)
+        # A handler replies before entering the nested loop, remains on
+        # the same listener, then resumes without a second outer response.
+        body, _ = request(8089, "/nested")
+        assert body == b"nested started"
+        request(8089, "/hello", status=404)
+        for expected in (b"1", b"2"):
+            body, _ = request(8089, "/nested-finish", "POST", body=b"")
+            assert body == expected
+        body, _ = request(8089, "/nested-count")
+        assert body == b"2"
+
         request(8089, "/stop", "POST", body=b"")
         assert proc.wait(timeout=5) == 0
 
-    print("PASS: standalone NAT.Web, optional Continue, custom port, headers, methods, forms, JSON, HEAD and shutdown")
+    # Failure inside a nested handler propagates and releases the listener.
+    with server("test_web_server", 8089) as proc:
+        assert request(8089, "/nested")[0] == b"nested started"
+        try:
+            request(8089, "/nested-raise")
+        except (http.client.RemoteDisconnected, ConnectionResetError):
+            pass
+        else:
+            raise AssertionError("Nested handler exception did not propagate")
+        assert proc.wait(timeout=5) != 0
+    with server("test_web_server", 8089) as proc:
+        request(8089, "/stop", "POST", body=b"")
+        assert proc.wait(timeout=5) == 0
+
+    print("PASS: standalone NAT.Web, optional Continue, custom port, headers, methods, forms, JSON, HEAD, nested event loops, exception cleanup and shutdown")
 
 
 if __name__ == "__main__":

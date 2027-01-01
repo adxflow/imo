@@ -10,6 +10,8 @@ with NAT.Web.Server;
 procedure Test_Web_Server is
    use type NAT.Web.Method_Type;
    Running : Boolean := True;
+   Server : NAT.Web.Server.Server_Type;
+   Nested_Count : Natural := 0;
    Load_Count : Natural := 0;
    Total_Count : Natural := 0;
    Idle_Stop : constant Boolean := Ada.Command_Line.Argument_Count = 1
@@ -79,6 +81,40 @@ procedure Test_Web_Server is
            Get_Body (Request), "application/octet-stream");
       elsif Path = "/load-count" then
          Set_Content (Response, Image (Load_Count), "text/plain");
+      elsif Path = "/nested" then
+         declare
+            Reply : Response_Type;
+            Finished : Boolean := False;
+            function Continue_Nested return Boolean is (not Finished);
+
+            procedure Handle_Nested
+              (Inner_Request : Request_Type; Inner_Response : in out Response_Type) is
+            begin
+               if Get_Path (Inner_Request) = "/nested-finish" then
+                  Nested_Count := Nested_Count + 1;
+                  Set_Content (Inner_Response, Image (Nested_Count), "text/plain");
+                  Finished := True;
+               elsif Get_Path (Inner_Request) = "/nested-raise" then
+                  raise Program_Error with "Expected nested callback failure";
+               else
+                  Set_Status (Inner_Response, 404);
+               end if;
+            end Handle_Nested;
+         begin
+            Set_Content (Reply, "nested started", "text/plain");
+            -- A handler may enter more than one nested loop after replying.
+            for I in 1 .. 2 loop
+               Finished := False;
+               NAT.Web.Server.Run_Nested
+                 (Server, Reply, Handle_Nested'Access, Continue_Nested'Access);
+               if Get_Path (Request) /= "/nested" then
+                  raise Program_Error with "Outer request was overwritten";
+               end if;
+            end loop;
+            Set_Content (Response, "must not be sent again");
+         end;
+      elsif Path = "/nested-count" then
+         Set_Content (Response, Image (Nested_Count), "text/plain");
       elsif Path = "/request-count" then
          Set_Content (Response, Image (Total_Count), "text/plain");
       elsif Path = "/raise" then
@@ -136,7 +172,7 @@ procedure Test_Web_Server is
 begin
    Check_Responses;
    NAT.Web.Server.Run
-     (Handler => Handle_Request'Access,
+     (Server, Handler => Handle_Request'Access,
       Continue => Continue'Access,
       Port => 8089);
 end Test_Web_Server;

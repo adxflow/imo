@@ -67,6 +67,14 @@ src/gui/
 Grid is a layout mode, not a separate public widget package. Core.Objects manages typed bindings and the ownership tree; Core.Events manages event identities, dispatch and modal scope; Core.Session manages the owner task.
 
 Public bodies depend on internal Core services. Core uses the abstract backend contract. Public package bodies use the build-selected driver accessor and typed backend interfaces, never a concrete backend implementation by name. Each concrete backend has its own package specification and body. `nat_gui.gpr` includes exactly one backend directory, whose spec-only `NAT.GUI.Backend.Selected` is an Ada package renaming of that implementation. The existing driver accessor returns that backend’s instance; it is not a runtime backend selector. Concrete backends depend on the single `nat-gui-backend.ads` contract, their own packages and standard/native libraries; they must never depend on Core, public widget packages or another concrete backend. The browser adapter alone uses NAT.Web for HTTP and is selected by nat_gui_web.gpr.
+The browser adapter implements standard synchronous confirmation by using
+NAT.Web.Server.Run_Nested on its existing listener and owner task. The
+initial POST receives a redirect before the handler waits; only the
+confirmation handler processes requests until an explicit, current-revision
+decision arrives. The suspended application callback then resumes once.
+There is no callback replay, independent GUI task or alternate application
+contract.
+
 That contract defines all backend-neutral values and the event callbacks. NAT.GUI.Application registers Core.Events callbacks before application creation; public package bodies translate public values and backend failures at the boundary. The public widget API remains unchanged. Avoid circular dependencies and exposure of native handles to application code.
 
 ## 3. Public — Simplicity

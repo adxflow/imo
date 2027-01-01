@@ -16,7 +16,7 @@ private package NAT.Web.HTTP is
 
    procedure Write_Response
      (Client   : in out NAT.Net.Connections.Connection_Type;
-      Request  : Request_Type;
+      Method   : Method_Type;
       Response : Response_Type);
 
 end NAT.Web.HTTP;

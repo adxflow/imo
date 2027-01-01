@@ -357,7 +357,7 @@ package body NAT.Web.HTTP is
 
    procedure Write_Response
      (Client   : in out NAT.Net.Connections.Connection_Type;
-      Request  : Request_Type;
+      Method   : Method_Type;
       Response : Response_Type) is
       Headers : String_Maps.Map := Response.Headers;
       Response_Head : Unbounded_String;
@@ -386,7 +386,7 @@ package body NAT.Web.HTTP is
       end loop;
       Append (Response_Head, CRLF);
       Send_All (Client, To_String (Response_Head));
-      if not No_Content and then Request.Method /= HEAD then
+      if not No_Content and then Method /= HEAD then
          Send_All (Client, To_String (Response.Content));
       end if;
    exception
@@ -413,7 +413,7 @@ package body NAT.Web.HTTP is
             if Response.Status = 405 then
                Response.Headers.Insert ("allow", "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS");
             end if;
-            Write_Response (Client, Request, Response);
+            Write_Response (Client, Request.Method, Response);
          end;
       when NAT.Net.Backend.Network_Error | NAT.Net.Backend.Timeout_Error | Peer_Closed => null;
    end Read_Request;

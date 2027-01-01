@@ -220,6 +220,32 @@ package body NAT.GUI.Backend.Web.HTML is
       return To_String (HTML);
    end Render;
 
+   function Render_Confirmation
+     (Revision : Natural; Title, Text : String) return String is
+   begin
+      return "<!doctype html><html lang='de'><head><meta charset='utf-8'>" &
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>" &
+        "<title>NAT Web</title><style>" &
+        "*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;" &
+        "background:#eaeff2;color:#223448;font:14px system-ui,sans-serif;padding:16px}" &
+        "form{width:min(100%,440px);padding:24px;background:white;border:1px solid #b7c1ca;border-radius:8px}" &
+        "h2{font-size:20px;margin:0 0 16px}p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}" &
+        ".actions{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}" &
+        "button{font:inherit;padding:9px 16px;border:1px solid #b7c1ca;border-radius:4px;background:white;cursor:pointer}" &
+        "button[value=accept]{background:#295a82;color:white;border-color:#295a82}" &
+        "</style><script>let natPending=false;" &
+        "function natConfirm(){if(natPending)return false;natPending=true;return true}" &
+        "window.addEventListener('pageshow',e=>{if(e.persisted)window.location.reload()})" &
+        "</script></head><body>" &
+        "<form method='post' action='/confirm' role='alertdialog' aria-modal='true' " &
+        "aria-labelledby='title' aria-describedby='message' onsubmit='return natConfirm()'>" &
+        "<input type='hidden' name='revision' value='" & Img (Revision) & "'>" &
+        "<h2 id='title'>" & Escape (Title) & "</h2><p id='message'>" & Escape (Text) & "</p>" &
+        "<div class='actions'><button type='submit' name='decision' value='cancel' autofocus>Abbrechen</button>" &
+        "<button type='submit' name='decision' value='accept'>Bestätigen</button></div>" &
+        "</form></body></html>";
+   end Render_Confirmation;
+
    procedure Check_PNG (Data : Ada.Streams.Stream_Element_Array) is
       use Ada.Streams;
       type U32 is mod 2 ** 32;

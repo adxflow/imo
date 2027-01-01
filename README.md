@@ -403,7 +403,7 @@ persistent SQLite, independently of `NAT_BACKEND` (`gtk`, `wxwidgets`,
 application and tests depend only on NAT.Database, not NAT.GUI, NAT.Net or NAT.Web.
 
 NAT is included as a full source snapshot under `vendor/nat` at upstream
-commit `51c4809f8ed62184d68977d25e6d1ecf6ec33326` (main, modular toolkit), without local patches. No separate checkout, submodule, `NAT_DIR` or external
+commit `0a8629ecfdc1c2cecc53b1f1c431d43e1201b234` (main, modular toolkit), without local patches. No separate checkout, submodule, `NAT_DIR` or external
 `GPR_PROJECT_PATH` is needed. See [vendor/README.md](vendor/README.md) for
 provenance and update policy. Native GTK or wxWidgets system libraries are
 still required for the corresponding real GUI backend.
@@ -463,14 +463,15 @@ The executable names are shared with the desktop builds; rebuilding for
 another backend replaces the corresponding executable, while object
 directories remain separate. The browser adapter is a loopback-only,
 single-user experiment, not an authenticated or TLS-enabled Internet
-server. Confirmation dialogs currently cancel, so deletion is unavailable;
-native file dialogs and custom modal dialogs are not implemented.
+server. Standard confirmation dialogs support explicit cancel and accept,
+including deletion through the existing IMO business API. Native file
+dialogs and custom modal dialogs are not implemented.
 Use the browser's **NAT Web beenden** button to shut down normally.
 Refreshing the page does not repeat the last submitted event; older tabs
 and replayed forms are rejected without dispatch and show the current view.
 
 Run `./tests/run-gui-web.sh` to build both storage modes and test actual
-HTTP navigation, safe refresh and replay, unselected selectors, invalid request diagnostics, saving, reopening and shutdown using temporary data
+HTTP navigation, safe refresh and replay, unselected selectors, invalid request diagnostics, saving, modal confirmation and replay protection, reopening and shutdown using temporary data
 (Python 3 required; port 8088 must be free).
 For GNAT Studio, open `gui.gpr` and choose the
 `IMO_STORAGE` and `NAT_BACKEND` scenarios, or open `gui_web.gpr` and choose `IMO_STORAGE` for the browser.

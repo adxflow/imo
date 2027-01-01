@@ -13,13 +13,13 @@ NAME = "Web smoke property"
 SECOND_NAME = "Second web smoke property"
 
 
-def request(data=None):
+def request(data=None, path="/event", expected_status=None):
     connection = http.client.HTTPConnection(HOST, timeout=5)
     try:
         if data is None:
             connection.request("GET", "/")
         else:
-            connection.request("POST", "/event", urlencode(data), {
+            connection.request("POST", path, urlencode(data), {
                 "Origin": "http://" + HOST,
                 "Content-Type": "application/x-www-form-urlencoded",
             })
@@ -31,6 +31,9 @@ def request(data=None):
     finally:
         connection.close()
 
+    if expected_status is not None:
+        assert status == expected_status, status
+        return html
     if data is not None and "NAT Web session ended." not in html:
         assert status == 303 and location == "/" and html == ""
         return request()
@@ -38,14 +41,55 @@ def request(data=None):
     return html
 
 
+def revision(html):
+    return re.search(r"name='revision' value='(\d+)'", html).group(1)
+
+
 def click(html, caption, **fields):
-    revision = re.search(r"name='revision' value='(\d+)'", html).group(1)
     for target, content in re.findall(
             r"onclick='natSend\((\d+),0\)'[^>]*>(.*?)</button>", html, re.S):
         if re.sub(r"<[^>]+>", "", content) == caption:
-            return request(dict(revision=revision, event_target=target,
+            return request(dict(revision=revision(html), event_target=target,
                                 event_row=0, **fields))
     raise AssertionError(f"Missing button: {caption}")
+
+
+def select_row(html, name):
+    for target, row, cells in re.findall(
+            r"<tr[^>]*onclick='natSend\((\d+),(\d+)\)'[^>]*>(.*?)</tr>", html, re.S):
+        if f"<td>{name}</td>" in cells:
+            return request(dict(revision=revision(html), event_target=target, event_row=row))
+    raise AssertionError(f"Missing row: {name}")
+
+
+def answer(html, decision, expected_status=None):
+    return request(dict(revision=revision(html), decision=decision),
+                   path="/confirm", expected_status=expected_status)
+
+
+def check_confirmation(page):
+    page = select_row(page, SECOND_NAME)
+    field = re.search(r"<input type='text' name='(v\d+)'", page).group(1)
+    first = click(page, "Löschen", **{field: SECOND_NAME})
+    assert "Datensatz löschen" in first and "wirklich löschen?" in first
+    assert "value='cancel' autofocus" in first and "value='accept'" in first
+    assert request() == first
+
+    # A modal owns the event loop: no other application action may dispatch.
+    assert click(page, "Liegenschaften", **{field: SECOND_NAME}) == first
+    assert answer(first, "invalid") == first
+    page = answer(first, "cancel")
+    assert f"<td>{SECOND_NAME}</td>" in page
+
+    second = click(page, "Löschen", **{field: SECOND_NAME})
+    assert revision(second) != revision(first)
+    assert answer(first, "accept") == second
+    page = answer(second, "accept")
+    assert f"<td>{SECOND_NAME}</td>" not in page
+    assert f"<td>{NAME}</td>" in page and "Gelöscht." in page
+    answer(second, "accept", expected_status=404)
+    assert request() == page
+    return page
 
 
 def check_session(executable, work, create, persisted):
@@ -61,7 +105,7 @@ def check_session(executable, work, create, persisted):
             assert "Verwaltung der Liegenschaften" in page
             row = f"<td>{NAME}</td>"
             assert (row in page) == persisted
-            assert (f"<td>{SECOND_NAME}</td>" in page) == persisted
+            assert f"<td>{SECOND_NAME}</td>" not in page
             if create:
                 for name in (NAME, SECOND_NAME):
                     field = re.search(r"<input type='text' name='(v\d+)'", page).group(1)
@@ -92,6 +136,7 @@ def check_session(executable, work, create, persisted):
                 page = click(page, "Liegenschaften", **{field: "0"})
                 assert "Invalid browser request" not in page
                 assert "Verwaltung der Liegenschaften" in page and row in page
+                page = check_confirmation(page)
 
             ended = click(page, "NAT Web beenden")
             assert "NAT Web session ended." in ended
@@ -112,4 +157,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         check_session(executable, work, create=True, persisted=False)
         check_session(executable, work, create=False, persisted=persistent)
-    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, reopen and shutdown")
+    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, modal cancel/accept/replay, reopen and shutdown")

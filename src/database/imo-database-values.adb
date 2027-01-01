@@ -1,4 +1,3 @@
-with Ada.Calendar.Formatting;
 with Ada.Strings; use Ada.Strings;
 with Ada.Strings.Fixed; use Ada.Strings.Fixed;
 with NAT.Database.Backend;
@@ -42,23 +41,7 @@ package body IMO.Database.Values is
    end Bind;
 
    procedure Bind (DB : in out Statement_Type'Class; Index : Positive; Value : Time_Type) is
-      package F renames Ada.Calendar.Formatting;
-      Y : Ada.Calendar.Year_Number;
-      M : Ada.Calendar.Month_Number;
-      D : Ada.Calendar.Day_Number;
-      H : F.Hour_Number;
-      Min : F.Minute_Number;
-      Sec : F.Second_Number;
-      Fraction : F.Second_Duration;
-      Leap : Boolean;
    begin
-      -- Preserve IMO's exact timestamp format: the SQLite representation
-      -- has no leap-second flag. Reject rather than silently lose it.
-      F.Split (NAT.Database.Backend.Time_Type (Value), Y, M, D, H, Min, Sec, Fraction, Leap, Time_Zone => 0);
-      if Leap then
-         raise NAT.Database.Backend.Statement_Error with
-           "SQLite timestamps cannot represent leap seconds";
-      end if;
       DB.Set (Index, NAT.Database.Backend.Time_Type (Value));
    end Bind;
 

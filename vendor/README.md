@@ -17,8 +17,8 @@ IMO imports `nat_database.gpr` for its SQLite storage and `nat_gui.gpr`
 only for its optional desktop frontend. Both import the empty NAT root.
 NAT.Net and NAT.Web are present in the snapshot but are not linked by IMO.
 The former separate NATDB snapshot and duplicated source-only GPR project
-have been removed. The previous explicit leap-second rejection is retained
-in IMO.Database.Values, not as a local patch to NAT.
+have been removed. Time values are passed directly to NAT.Database's
+typed interface.
 
 Storage selection remains independent of the GUI backend. Both temporary
 and persistent modes use SQLite through NAT.Database. The version-14 schema,

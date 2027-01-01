@@ -1,5 +1,20 @@
 # SQLite migrations
 
+## Version 14 to 15: banking
+
+Close all IMO processes. Run from the repository root:
+
+```sh
+python3 migration/sqlite/015_bank.py demo.db
+```
+
+Adds `bank_accounts` and `bank_transactions` (native table-local IDs,
+unique account IBAN, restricted foreign key, exact text amounts).
+The migration leaves existing tables, values, identities and sequences
+unchanged. It creates a consistent `demo.db.v14.bak` including committed WAL
+data, refuses to overwrite a backup, and rolls back on failure. Re-running on
+version 15 is a no-op. Test: `python3 tests/sqlite/test_bank_migration.py`.
+
 ## Version 13 to 14: simplified decimal definitions
 
 Close all IMO processes. Run from the repository root:

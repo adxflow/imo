@@ -34,7 +34,7 @@ def run():
     for sql in commands:
         db.execute(sql)
     db.commit()
-    assert db.execute("PRAGMA user_version").fetchone() == (14,)
+    assert db.execute("PRAGMA user_version").fetchone() == (15,)
     assert db.execute("PRAGMA application_id").fetchone() == (0x494D4F31,)
     assert db.execute("PRAGMA foreign_keys").fetchone() == (1,)
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -77,12 +77,12 @@ def run():
                              for part in insert_parts.split("&"))
         db.execute("EXPLAIN " + insert_sql, (None,) * count).fetchall()
         tables.add(table)
-    assert len(tables) == 15 and matched == set(records) and field_count == 91
+    assert len(tables) == 17 and matched == set(records) and field_count == 114
     for table in tables:
         ddl = db.execute("SELECT sql FROM sqlite_master WHERE name=?", (table,)).fetchone()[0]
         assert "INTEGER PRIMARY KEY AUTOINCREMENT" in ddl, table
         assert "GLOB" not in ddl and "instr(" not in ddl, table
-        assert ddl.count("CHECK(") == (2 if table == "invoices" else 1), table
+        assert ddl.count("CHECK(") == (2 if table in ("invoices", "bank_transactions") else 1), table
     assert {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")} == tables | {"sqlite_sequence"}
     db.execute("BEGIN IMMEDIATE")
     db.execute("INSERT INTO properties (name) VALUES (?)", ("rollback",))
@@ -96,7 +96,7 @@ def run():
     else:
         raise AssertionError("foreign key accepted")
     db.close()
-    print("PASS: initial SQLite schema, 15 typed mappings, all 91 XML field names, one-based columns, INSERT placeholders, rollback and foreign keys")
+    print("PASS: initial SQLite schema, 17 typed mappings, all 114 XML field names, one-based columns, INSERT placeholders, rollback and foreign keys")
 
 
 if __name__ == "__main__":

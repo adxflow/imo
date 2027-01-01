@@ -23,6 +23,11 @@ with IMO.Deposits;
 with IMO.GUI.Deposits;
 with IMO.Billing;
 with IMO.GUI.Billing;
+with IMO.Bank_Accounts;
+with IMO.Bank_Transactions;
+with IMO.GUI.Bank_Accounts;
+with IMO.GUI.Bank_Transactions;
+with IMO.GUI.Bank_Import;
 with NAT.GUI.Application;
 with NAT.GUI.Checkboxes;
 with NAT.GUI.Layout;
@@ -75,6 +80,8 @@ procedure Test_GUI_Pages is
       Payment : IMO.Payments.Payment_Type;
       Deposit : IMO.Deposits.Deposit_Type;
       Bill : IMO.Billing.Billing_Type;
+      Bank : IMO.Bank_Accounts.Bank_Account_Type;
+      Transaction : IMO.Bank_Transactions.Bank_Transaction_Type;
       Date : constant Time_Type :=
         Time_Type (Ada.Calendar.Formatting.Value
           ("2026-01-01 00:00:00", Time_Zone => 0));
@@ -124,6 +131,9 @@ procedure Test_GUI_Pages is
       Deposit.Create (Lease); Deposit.Set_Date (Date); Deposit.Set_Amount (850.00); Deposit.Save;
       Bill.Create (Lease); Bill.Set_Start_Date (Date); Bill.Set_End_Date (Date);
       Bill.Set_Costs (100.00); Bill.Set_Prepayments (200.00); Bill.Save;
+      Bank.Create; Bank.Set_Name ("Test bank"); Bank.Set_IBAN ("DE89370400440532013000"); Bank.Save;
+      Transaction.Create (Bank); Transaction.Set_Booking_Date (Date); Transaction.Set_Value_Date (Date);
+      Transaction.Set_Amount (-123.45); Transaction.Save;
    end Seed;
 
    procedure Check_Page
@@ -252,6 +262,9 @@ begin
    Check_Page (IMO.GUI.Payments.Build'Access, IMO.GUI.Payments.Refresh'Access);
    Check_Page (IMO.GUI.Deposits.Build'Access, IMO.GUI.Deposits.Refresh'Access);
    Check_Page (IMO.GUI.Billing.Build'Access, IMO.GUI.Billing.Refresh'Access);
+   Check_Page (IMO.GUI.Bank_Accounts.Build'Access, IMO.GUI.Bank_Accounts.Refresh'Access);
+   Check_Page (IMO.GUI.Bank_Transactions.Build'Access, IMO.GUI.Bank_Transactions.Refresh'Access);
+   Check_Page (IMO.GUI.Bank_Import.Build'Access, IMO.GUI.Bank_Import.Refresh'Access);
    Window.Destroy;
 exception
    when others =>

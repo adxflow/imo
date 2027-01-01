@@ -31,4 +31,9 @@
     <group name="Billing" label="Abrechnung">
         <item name="Billing" label="Nebenkostenabrechnungen" page="IMO.GUI.Billing" icon="▤" description="Erfassung der Abrechnungsergebnisse" />
     </group>
+    <group name="Bank" label="Bankwesen">
+        <item name="Bank_Account" label="Bankkonten" page="IMO.GUI.Bank_Accounts" icon="▤" description="Verwaltung der Bankkonten" />
+        <item name="Bank_Transaction" label="Kontoumsätze" page="IMO.GUI.Bank_Transactions" icon="▤" description="Gebuchte Kontoumsätze" />
+        <item name="Bank_Import" label="Umsatzimport" page="IMO.GUI.Bank_Import" icon="▤" description="Import von Kontoumsätzen" />
+    </group>
 </menu>

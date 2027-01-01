@@ -85,6 +85,63 @@ package body IMO.Database.Storage is
          raise State_Error with Ada.Exceptions.Exception_Message (E);
    end Save;
 
+   procedure Insert_Batch (Items : Vectors.Vector; Inserted, Skipped : out Natural) is
+      DB : NAT.Database.Backend.Connection_Type'Class renames Connection.all;
+      Added, Existing_Count : Natural := 0;
+   begin
+      Begin_Write;
+      begin
+         declare
+            Unmatched : Vectors.Vector := Get_List;
+         begin
+            for Item of Items loop
+               if Get_Id (Item) /= No_Id then
+                  raise Data_Error with "Batch insert requires new records";
+               end if;
+               declare
+                  Match : Boolean := False;
+               begin
+                  for I in Unmatched.First_Index .. Unmatched.Last_Index loop
+                     declare
+                        Candidate : Record_Type := Unmatched.Element (I);
+                     begin
+                        Set_Id (Candidate, No_Id);
+                        if Candidate = Item then
+                           Unmatched.Delete (I);
+                           Match := True;
+                           exit;
+                        end if;
+                     end;
+                  end loop;
+                  if Match then
+                     Existing_Count := Existing_Count + 1;
+                  else
+                     declare
+                        Stmt : Statement_Type'Class := DB.Prepare (Insert_SQL);
+                     begin
+                        Bind_Record (Stmt, Item);
+                        Finish_Write (Stmt, Inserting => True);
+                     end;
+                     Added := Added + 1;
+                  end if;
+               end;
+            end loop;
+         end;
+         DB.Commit;
+      exception
+         when others =>
+            DB.Rollback;
+            raise;
+      end;
+      Inserted := Added;
+      Skipped := Existing_Count;
+   exception
+      when E : NAT.Database.Backend.Database_Error | NAT.Database.Backend.Statement_Error =>
+         raise Data_Error with Ada.Exceptions.Exception_Message (E);
+      when E : NAT.Database.Backend.Connection_Error =>
+         raise State_Error with Ada.Exceptions.Exception_Message (E);
+   end Insert_Batch;
+
    function Get (Id : Id_Type) return Record_Type is
       DB : NAT.Database.Backend.Connection_Type'Class renames Connection.all;
       Stmt : Statement_Type'Class := DB.Prepare (Select_SQL & " WHERE id = ?");

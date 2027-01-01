@@ -250,6 +250,37 @@ Run `./bin/rental` after building for a small example. See
 `tests/test_rental.adb`, `tests/rental_test_data.adb` and
 `tests/sqlite/test_rental_sqlite.adb`.
 
+## Banking
+
+`IMO.Bank_Accounts` and `IMO.Bank_Transactions` follow the typed object/list API.
+The account is identified by its normalized, checksum-validated IBAN. Its
+IBAN and currency cannot change while transactions exist. Deleting a bank
+account with transactions is prohibited.
+
+`IMO.Bank_Import.Import_CSV (Filename, Result)` reads the Sparkasse CSV-CAMT V8
+export (17 columns, semicolon, quoted fields, Windows-1252 or UTF-8).
+Create the bank account first. The importer identifies it by the source IBAN
+and verifies the currency, preserves signed amounts including zero at exact
+cent precision, and imports only booked rows. Pending rows are counted and
+skipped. Two-digit bank dates refer to 2000–2099; unrecognized headers, malformed
+rows and nonempty unsupported collector/reversal details are rejected.
+The entire booked batch is atomic. Repeated exports match all stored fields
+except the database ID, consuming identical occurrences one at a time; this
+preserves multiplicity within an export. No unique bank transaction identifier
+is provided, so partial exports containing indistinguishable transactions
+cannot always be resolved automatically.
+
+The GUI menu **Bankwesen** contains **Bankkonten**, **Kontoumsätze** (read-only
+table, account/year filters), and **Umsatzimport** (file selection on native
+backends or path on the local IMO host in the experimental browser frontend).
+Browser file upload is not implemented by NAT. Importing bank transactions
+does not yet create rental payments or link them to leases.
+
+```sh
+./build.sh
+./bin/bank tests/fixtures/bank_camt_v8.csv
+```
+
 ## Planned capabilities
 
 - Properties, buildings and usage units (initial implementation)
@@ -262,7 +293,7 @@ Run `./bin/rental` after building for a small example. See
 
 ## Project status
 
-The fifteen typed entities and NAT desktop frontend use the same public APIs as before. IMO.Database uses the SQLite backend from the vendored NAT.Database snapshot. MySQL, Oracle and NAT.Database Native are future work (dialect/schema and composition). The prior native IMO Memory backend and old SQL driver layer have been removed.
+The seventeen typed entities and NAT desktop frontend use the same public APIs as before. IMO.Database uses the SQLite backend from the vendored NAT.Database snapshot. MySQL, Oracle and NAT.Database Native are future work (dialect/schema and composition). The prior native IMO Memory backend and old SQL driver layer have been removed.
 
 ### Build and run
 
@@ -293,8 +324,8 @@ IMO.Application.SQLite.Initialize ("demo.imo");
 IMO.Application.Shutdown;
 ```
 
-The complete initial schema is embedded, with version 14 and the existing
-application ID, relational constraints and indexes. All 91 business column names match
+The complete initial schema is embedded, with version 15 and the existing
+application ID, relational constraints and indexes. All 114 business column names match
 the lowercased fields in schema.xml. Area, money and meter readings use
 NAT.Database's Text_Type with exactly 2, 2 and 4 decimal places respectively (e.g.
 `85.50`, `-50.25`, `12345.6789`). No floating-point conversion is used.
@@ -347,8 +378,15 @@ python3 migration/sqlite/014_decimal_constraints.py demo.db
 This creates `demo.db.v13.bak` and removes the thirteen verbose decimal
 CHECK expressions in nine tables, without changing any stored data, IDs,
 identity sequences, column types, foreign keys, indexes or other constraints.
-All migration
-scripts refuse to overwrite backups. Keep the backups
+For version 14, run:
+
+```sh
+python3 migration/sqlite/015_bank.py demo.db
+```
+
+This creates `demo.db.v14.bak` and adds the banking tables without altering
+existing rows or identity sequences.
+All migration scripts refuse to overwrite backups. Keep the backups
 until the new executable and your data have been verified. See
 [migration/README.md](migration/README.md). There is no automatic migration
 at application startup.
@@ -564,7 +602,7 @@ The mock backend can be used to compile without native GUI libraries:
 ```
 
 A separate mock-backend smoke test exercises the field/selector components,
-identity mapping, and rebuilding and refreshing the overview and all fifteen populated entity pages.
+identity mapping, and rebuilding and refreshing the overview and all populated entity pages and the banking import page.
 It does not run the native desktop event loop.
 
 ```sh

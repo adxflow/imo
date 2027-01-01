@@ -7,7 +7,7 @@ package body IMO.Database is
    Owner : Task_Id := Null_Task_Id;
 
    Application_Id : constant NAT.Database.Backend.Integer_Type := 16#494D4F31#;
-   Schema_Version : constant NAT.Database.Backend.Integer_Type := 14;
+   Schema_Version : constant NAT.Database.Backend.Integer_Type := 15;
 
    function Read_Number (DB : in out NAT.Database.Backend.Connection_Type'Class; SQL : String) return NAT.Database.Backend.Integer_Type is
       Stmt : Statement_Type'Class := DB.Prepare (SQL);
@@ -98,8 +98,21 @@ package body IMO.Database is
          "REFERENCES leases(id) ON DELETE RESTRICT, start_date TEXT NOT NULL, end_date TEXT NOT NULL, costs TEXT " &
          "NOT NULL, prepayments TEXT NOT NULL, info TEXT NOT NULL)");
       DB.Execute ("CREATE INDEX billing_lease ON billing(lease_id)");
+      DB.Execute
+        ("CREATE TABLE bank_accounts ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), name TEXT NOT NULL, " &
+         "bank_name TEXT NOT NULL, account_holder TEXT NOT NULL, iban TEXT NOT NULL UNIQUE, bic TEXT NOT NULL, " &
+         "currency TEXT NOT NULL, info TEXT NOT NULL)");
+      DB.Execute
+        ("CREATE TABLE bank_transactions ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), " &
+         "bank_account_id INTEGER NOT NULL REFERENCES bank_accounts(id) ON DELETE RESTRICT, " &
+         "booking_date TEXT NOT NULL, value_date TEXT NOT NULL, booking_text TEXT NOT NULL, purpose TEXT NOT NULL, " &
+         "creditor_id TEXT NOT NULL, mandate_reference TEXT NOT NULL, end_to_end_reference TEXT NOT NULL, " &
+         "counterparty_name TEXT NOT NULL, counterparty_iban TEXT NOT NULL, counterparty_bic TEXT NOT NULL, " &
+         "amount TEXT NOT NULL, currency TEXT NOT NULL, booked INTEGER NOT NULL " &
+         "CHECK(typeof(booked) = 'integer' AND booked IN (0, 1)))");
+      DB.Execute ("CREATE INDEX bank_transactions_account ON bank_transactions(bank_account_id)");
       DB.Execute ("PRAGMA application_id = 1229803313");
-      DB.Execute ("PRAGMA user_version = 14");
+      DB.Execute ("PRAGMA user_version = 15");
    end Create_Schema;
 
    procedure Initialize_Schema (DB : in out NAT.Database.Backend.Connection_Type'Class) is
@@ -132,6 +145,9 @@ package body IMO.Database is
          elsif File_Id = Application_Id and then Version = 13 then
             raise Data_Error with
               "IMO schema 13 requires migration/sqlite/014_decimal_constraints.py";
+         elsif File_Id = Application_Id and then Version = 14 then
+            raise Data_Error with
+              "IMO schema 14 requires migration/sqlite/015_bank.py";
          elsif File_Id /= Application_Id or else Version /= Schema_Version then
             raise Data_Error with "Unsupported IMO database schema (no automatic migration)";
          end if;

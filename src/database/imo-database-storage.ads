@@ -18,5 +18,8 @@ package IMO.Database.Storage is
    procedure Save (Item : in out Record_Type);
    function Get (Id : Id_Type) return Record_Type;
    procedure Delete (Id : Id_Type);
+   -- Import a complete snapshot of new records in one write transaction.
+   -- Existing equal records (ignoring ID) are consumed once per occurrence.
+   procedure Insert_Batch (Items : Vectors.Vector; Inserted, Skipped : out Natural);
    function Get_List return Vectors.Vector;
 end IMO.Database.Storage;

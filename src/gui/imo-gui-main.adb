@@ -26,6 +26,9 @@ with IMO.GUI.Leases;
 with IMO.GUI.Rents;
 with IMO.GUI.Payments;
 with IMO.GUI.Billing;
+with IMO.GUI.Bank_Accounts;
+with IMO.GUI.Bank_Transactions;
+with IMO.GUI.Bank_Import;
 
 package body IMO.GUI.Main is
    Window : aliased NAT.GUI.Windows.Window_Type;
@@ -35,8 +38,8 @@ package body IMO.GUI.Main is
         (Overview_Page, Property_Page, Building_Page, Unit_Page,
          Metertype_Page, Building_Meter_Page, Building_Meter_Reading_Page,
          Unit_Meter_Page, Unit_Meter_Reading_Page, Invoice_Page, Tenant_Page, Lease_Page,
-         Rent_Page, Payment_Page, Billing_Page);
-      type Section_Kind is (General_Section, Data_Section, Rental_Section, Consumption_Section, Finance_Section, Billing_Section);
+         Rent_Page, Payment_Page, Billing_Page, Bank_Accounts_Page, Bank_Transactions_Page, Bank_Import_Page);
+      type Section_Kind is (General_Section, Data_Section, Rental_Section, Consumption_Section, Finance_Section, Billing_Section, Bank_Section);
 
       function Section_Title (Section : Section_Kind) return String is
         (case Section is
@@ -45,7 +48,8 @@ package body IMO.GUI.Main is
             when Rental_Section      => "Mietverwaltung",
             when Consumption_Section => "Verbrauchserfassung",
             when Finance_Section     => "Finanzen",
-            when Billing_Section     => "Abrechnung");
+            when Billing_Section     => "Abrechnung",
+            when Bank_Section        => "Bankwesen");
 
       type Build_Handler is not null access procedure (Parent : in out NAT.GUI.Panels.Panel_Type);
       type Refresh_Handler is not null access procedure;
@@ -122,7 +126,16 @@ package body IMO.GUI.Main is
                      IMO.GUI.Payments.Build'Access, IMO.GUI.Payments.Refresh'Access),
          Billing_Page =>
            Describe (Billing_Section, "Nebenkostenabrechnungen", "Erfassung der Abrechnungsergebnisse", "calculator",
-                     IMO.GUI.Billing.Build'Access, IMO.GUI.Billing.Refresh'Access));
+                     IMO.GUI.Billing.Build'Access, IMO.GUI.Billing.Refresh'Access),
+         Bank_Accounts_Page =>
+           Describe (Bank_Section, "Bankkonten", "Verwaltung der Bankkonten", "wallet",
+                     IMO.GUI.Bank_Accounts.Build'Access, IMO.GUI.Bank_Accounts.Refresh'Access),
+         Bank_Transactions_Page =>
+           Describe (Bank_Section, "Kontoumsätze", "Gebuchte Kontoumsätze", "list",
+                     IMO.GUI.Bank_Transactions.Build'Access, IMO.GUI.Bank_Transactions.Refresh'Access),
+         Bank_Import_Page =>
+           Describe (Bank_Section, "Umsatzimport", "Import von Kontoumsätzen", "file-check",
+                     IMO.GUI.Bank_Import.Build'Access, IMO.GUI.Bank_Import.Refresh'Access));
 
       App : NAT.GUI.Application.Application_Type;
       Header, Header_Spacer, Body_Panel, Sidebar, Page, Footer : NAT.GUI.Panels.Panel_Type;

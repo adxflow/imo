@@ -121,4 +121,31 @@
         <field name="Prepayments" type="Amount_Type" label="Geleistete Vorauszahlungen (€)" />
         <field name="Info" type="Unbounded_String" label="Info" />
     </record>
+    <record name="Bank_Account" label="Bankkonten" new_label="Neu" description="Verwaltung der Bankkonten">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Name" type="Unbounded_String" label="Bezeichnung" />
+        <field name="Bank_Name" type="Unbounded_String" label="Bank" />
+        <field name="Account_Holder" type="Unbounded_String" label="Kontoinhaber" />
+        <field name="IBAN" type="Unbounded_String" label="IBAN" />
+        <field name="BIC" type="Unbounded_String" label="BIC" />
+        <field name="Currency" type="Unbounded_String" label="Währung" />
+        <field name="Info" type="Unbounded_String" label="Info" />
+    </record>
+    <record name="Bank_Transaction" label="Kontoumsätze" new_label="Neu" description="Verwaltung der Kontoumsätze">
+        <id name="Id" type="Id_Type" label="ID" />
+        <field name="Bank_Account_Id" type="Id_Type" label="Bankkonto" />
+        <field name="Booking_Date" type="Time_Type" label="Buchungstag" />
+        <field name="Value_Date" type="Time_Type" label="Wertstellung" />
+        <field name="Booking_Text" type="Unbounded_String" label="Buchungstext" />
+        <field name="Purpose" type="Unbounded_String" label="Verwendungszweck" />
+        <field name="Creditor_Id" type="Unbounded_String" label="Gläubiger-ID" />
+        <field name="Mandate_Reference" type="Unbounded_String" label="Mandatsreferenz" />
+        <field name="End_To_End_Reference" type="Unbounded_String" label="Kundenreferenz" />
+        <field name="Counterparty_Name" type="Unbounded_String" label="Zahlungspartner" />
+        <field name="Counterparty_IBAN" type="Unbounded_String" label="Kontonummer / IBAN" />
+        <field name="Counterparty_BIC" type="Unbounded_String" label="BIC (Zahlungspartner)" />
+        <field name="Amount" type="Amount_Type" label="Betrag" />
+        <field name="Currency" type="Unbounded_String" label="Währung" />
+        <field name="Booked" type="Boolean" label="Gebucht" />
+    </record>
 </schema>

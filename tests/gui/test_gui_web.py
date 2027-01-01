@@ -107,6 +107,30 @@ def check_confirmation(page):
     return page
 
 
+def check_banking(page, create, persisted):
+    page = click(page, "Bankkonten")
+    account = "Synthetic bank account"
+    assert (f"<td>{account}</td>" in page) == persisted
+    if create:
+        fields = re.findall(r"<input type='text' name='(v\d+)'", page)
+        assert len(fields) == 7, fields
+        page = click(page, "Speichern", **dict(zip(fields, (
+            account, "Example bank", "Example holder", "DE89370400440532013000", "", "EUR", ""))))
+        assert f"<td>{account}</td>" in page
+        page = click(page, "Umsatzimport")
+        field = re.search(r"<input type='text' name='(v\d+)'", page).group(1)
+        filename = str(Path(__file__).resolve().parents[1] / "fixtures" / "bank_camt_v8.csv")
+        page = click(page, "Importieren", **{field: filename})
+        assert "4 neu, 0 bereits vorhanden, 1 vorgemerkt" in page
+        page = click(page, "Importieren", **{field: filename})
+        assert "0 neu, 4 bereits vorhanden, 1 vorgemerkt" in page
+    page = click(page, "Kontoumsätze")
+    expected = 4 if create or persisted else 0
+    assert f"{expected} Kontoumsätze" in page
+    assert (page.count("<td>Müller</td>") == 4) == (expected == 4)
+    return page
+
+
 def check_session(executable, work, create, persisted):
     with subprocess.Popen([executable], cwd=work, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True) as process:
@@ -153,6 +177,7 @@ def check_session(executable, work, create, persisted):
                 assert "Verwaltung der Liegenschaften" in page and row in page
                 page = check_confirmation(page)
 
+            page = check_banking(page, create, persisted)
             ended = click(page, "NAT Web beenden")
             assert "NAT Web session ended." in ended
             assert process.wait(timeout=5) == 0

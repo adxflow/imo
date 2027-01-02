@@ -294,7 +294,7 @@ def check_assignment(page, create, persisted):
     if create:
         page = check_payment_filters(page)
         page = check_invoice_from_bank(page)
-        page = check_bank_delete(page)
+        page = check_bank_delete_disabled(page)
     return page
 
 
@@ -465,7 +465,7 @@ def check_bank_sorting(page):
     return page
 
 
-def check_bank_delete(page):
+def check_bank_delete_disabled(page):
     before = transaction_rows(page)
     assert len(before) == 2 and all(row[-1] for row in before)
     # A second, empty account makes the active filter hide all transactions.
@@ -477,46 +477,18 @@ def check_bank_delete(page):
     page = click(page, "Kontoumsätze")
     page = choose(page, 0, 3)
     assert "0 Kontoumsätze" in page and "Gesamt: 0,00 €" in page
-    dialog = click(page, "Alle löschen")
-    assert "Alle 6 Kontoumsätze wirklich löschen?" in dialog
-    assert "alle Bankkonten und Jahre" in dialog and "Umsatzverknüpfungen werden entfernt" in dialog
-    page = answer(dialog, "cancel")
+    assert "Alle löschen (deaktiviert)" in page
+    assert not re.search(r"<button[^>]*>Alle löschen(?: \(deaktiviert\))?</button>", page)
     page = choose(page, 0, 1)
     assert "6 Kontoumsätze" in page and "Gesamt: 452,44 €" in page
-    page = choose(page, 0, 3)
-    dialog = click(page, "Alle löschen")
-    page = answer(dialog, "accept")
-    assert "6 Kontoumsätze gelöscht. Zahlungen und Rechnungen bleiben erhalten." in page
-    assert "0 Kontoumsätze" in page
-    answer(dialog, "accept", expected_status=404)
-    page = choose(page, 0, 1)
-    assert "0 Kontoumsätze" in page and "Gesamt: 0,00 €" in page
-    page = click(page, "Alle löschen")
-    assert "Keine Kontoumsätze vorhanden." in page and "<dialog id='nat-confirm'" not in page
-    page = click(page, "Bankkonten")
-    assert "<td>Synthetic bank account</td>" in page and "<td>Other deletion filter</td>" in page
+    assert "Alle löschen (deaktiviert)" in page
+    assert not re.search(r"<button[^>]*>Alle löschen(?: \(deaktiviert\))?</button>", page)
+    assert len(highlighted_transactions(page)) == 2
+    assert "1 Rechnung (braun)" in page
     page = click(page, "Rechnungen")
-    assert any(row[1] == "INV-BANK-1" and row[-1] == "" for row in transaction_rows(page))
+    assert any(row[1] == "INV-BANK-1" and row[-1] for row in transaction_rows(page))
     page = click(page, "Zahlungen")
-    assert transaction_rows(page) == [row[:-1] + [""] for row in before]
-    # Reimport with unchanged detached payments: do not duplicate them.
-    page = click(page, "Umsatzimport")
-    field = re.search(r"<input type='text' name='(v\d+)'", page).group(1)
-    for filename, count in (("bank_camt_v8.csv", 4), ("bank_camt_v8_sorting.csv", 2)):
-        path = str(Path(__file__).resolve().parents[1] / "fixtures" / filename)
-        page = click(page, "Importieren", **{field: path})
-        assert f"{count} neu, 0 bereits vorhanden" in page
-    page = click(page, "Zahlungen")
-    assert page.count("<td>850,50</td>") == 2 and "Gesamt: 1701,00 €" in page
-    assert all(not row[-1] for row in transaction_rows(page))
-    # Reimport itself creates no payments. Remove the two detached records
-    # individually, then explicitly recreate their links using the dialogs.
-    for row in transaction_rows(page):
-        page = select_row(page, row[0])
-        page = answer(click(page, "Löschen"), "accept")
-    assert "Gesamt: 0,00 €" in page
-    page = create_matching_payments(page)
-    assert "Gesamt: 1701,00 €" in page
+    assert transaction_rows(page) == before
     return page
 
 

@@ -306,9 +306,9 @@ or changing the order of the transaction table. The **Kontoumsatz**
 invoice column shows its source ID. **Abbrechen** or closing the dialog returns
 to the same bank view without changing any records. Deleting the invoice
 releases its source and removes the brown marking.
-**Alle löschen** confirms the total count and deletes the complete bank
-transaction snapshot across every account and year, regardless of filters.
-It clears linked payments' and invoices' source references (`No_Id` / SQL NULL) in the
+**Alle löschen** is disabled in the bank transactions GUI. The existing
+programmatic bulk bank-deletion API still supports removing an explicitly
+supplied transaction snapshot. It clears linked payments' and invoices' source references (`No_Id` / SQL NULL) in the
 same write transaction, retaining all payment and invoice data, bank accounts and ID
 sequences. If any record is stale or deletion fails, both the source rows
 and the links are restored. Individual source deletion remains restricted.

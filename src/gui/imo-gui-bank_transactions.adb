@@ -2,6 +2,7 @@ with Ada.Calendar;
 with Ada.Calendar.Formatting;
 with Ada.Containers.Vectors;
 with Ada.Containers.Ordered_Sets;
+with Ada.Containers.Ordered_Maps;
 with Ada.Exceptions;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
@@ -12,6 +13,7 @@ with IMO.Bank_Transactions; use IMO.Bank_Transactions;
 with IMO.Payments;
 with IMO.Invoices;
 with NAT.GUI.Layout;
+with NAT.GUI.Styles;
 with NAT.GUI.Buttons;
 with NAT.GUI.Labels;
 with NAT.GUI.Selectors;
@@ -25,7 +27,7 @@ package body IMO.GUI.Bank_Transactions is
    type Filter_Type is new NAT.GUI.Selectors.Selector_Type with null record;
    overriding procedure On_Change (Item : in out Filter_Type);
    Card, Filter_Row, Account_Panel, Year_Panel : NAT.GUI.Panels.Panel_Type;
-   Account_Label, Year_Label, Status, Delete_Status : NAT.GUI.Labels.Label_Type;
+   Account_Label, Year_Label, Total_Label, Status, Delete_Status : NAT.GUI.Labels.Label_Type;
    type Delete_All_Button_Type is new NAT.GUI.Buttons.Button_Type with null record;
    overriding procedure On_Click (Item : in out Delete_All_Button_Type);
    Delete_Row : NAT.GUI.Panels.Panel_Type;
@@ -200,6 +202,45 @@ package body IMO.GUI.Bank_Transactions is
       Update_Copy_Value;
    end Assignment_Saved;
 
+   procedure Update_Total is
+      package Currency_Totals is new Ada.Containers.Ordered_Maps
+        (Key_Type => Unbounded_String, Element_Type => Amount_Type);
+      Totals : Currency_Totals.Map;
+      Caption : Unbounded_String := To_Unbounded_String ("Gesamt: ");
+      Account_Id : constant Id_Type := Selected_Account;
+      Currency : Unbounded_String := To_Unbounded_String ("EUR");
+      First : Boolean := True;
+
+      function Total_Image (Amount : Amount_Type; Code : Unbounded_String) return String is
+        (Money_Image (Amount) & " " & (if Code = "EUR" then "€" else To_String (Code)));
+   begin
+      -- Sum signed amounts exactly, but never combine different currencies.
+      for Item of Visible_Items loop
+         if Totals.Contains (Item.Currency) then
+            Totals.Replace (Item.Currency, Totals.Element (Item.Currency) + Item.Amount);
+         else
+            Totals.Insert (Item.Currency, Item.Amount);
+         end if;
+      end loop;
+      if Totals.Is_Empty then
+         for Account of Accounts loop
+            if Account.Id = Account_Id then
+               Currency := Account.Currency;
+               exit;
+            end if;
+         end loop;
+         Append (Caption, Total_Image (0.0, Currency));
+      else
+         for Cursor in Totals.Iterate loop
+            if not First then Append (Caption, " | "); end if;
+            Append (Caption, Total_Image
+              (Currency_Totals.Element (Cursor), Currency_Totals.Key (Cursor)));
+            First := False;
+         end loop;
+      end if;
+      Total_Label.Set_Text (To_String (Caption));
+   end Update_Total;
+
    procedure Refresh_Table is
       Account_Id : constant Id_Type := Selected_Account;
       Filter_Year : constant Natural := Selected_Year;
@@ -221,6 +262,7 @@ package body IMO.GUI.Bank_Transactions is
             Visible_Items.Append (Item);
          end if;
       end loop;
+      Update_Total;
       Update_Link_Markings;
       Delete_Status.Set_Text ("");
       Update_Copy_Value;
@@ -372,6 +414,11 @@ package body IMO.GUI.Bank_Transactions is
       Style_Label (Year_Label, Muted);
       Year_Filter.Create (Year_Panel);
       Year_Filter.Set_Minimum_Size (100);
+      Total_Label.Create (Filter_Row, "Gesamt: 0,00 €");
+      Total_Label.Set_Expansion (Horizontal => True, Vertical => False);
+      Total_Label.Set_Text_Alignment (NAT.GUI.Styles.Right);
+      Total_Label.Set_Font_Weight (NAT.GUI.Styles.Bold);
+      Total_Label.Set_Foreground (Navy);
       Table.Set_Handler (Update_Copy_Value'Access);
       Table.Create (Card);
       Style_Table (Table);

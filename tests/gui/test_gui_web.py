@@ -406,10 +406,12 @@ def column_click(page, column, target=None, **fields):
 def check_bank_sorting(page):
     rows = transaction_rows(page)
     assert len(rows) == 6 and "Buchungstag ↑" in page
+    assert "Gesamt: 452,44 €" in page
     assert [row[2] for row in rows] == sorted(row[2] for row in rows)
     previous = page
     page = column_click(page, 3)
     assert "Buchungstag ↓" in page and transaction_rows(page) == rows[::-1]
+    assert "Gesamt: 452,44 €" in page
     replay = column_click(previous, 3)
     assert "Previous view expired" in replay and transaction_rows(replay) == rows[::-1]
     page = column_click(replay, 4)
@@ -452,13 +454,13 @@ def check_bank_delete(page):
     assert "<td>Other deletion filter</td>" in page
     page = click(page, "Kontoumsätze")
     page = choose(page, 0, 3)
-    assert "0 Kontoumsätze" in page
+    assert "0 Kontoumsätze" in page and "Gesamt: 0,00 €" in page
     dialog = click(page, "Alle löschen")
     assert "Alle 6 Kontoumsätze wirklich löschen?" in dialog
     assert "alle Bankkonten und Jahre" in dialog and "Umsatzverknüpfungen werden entfernt" in dialog
     page = answer(dialog, "cancel")
     page = choose(page, 0, 1)
-    assert "6 Kontoumsätze" in page
+    assert "6 Kontoumsätze" in page and "Gesamt: 452,44 €" in page
     page = choose(page, 0, 3)
     dialog = click(page, "Alle löschen")
     page = answer(dialog, "accept")
@@ -466,7 +468,7 @@ def check_bank_delete(page):
     assert "0 Kontoumsätze" in page
     answer(dialog, "accept", expected_status=404)
     page = choose(page, 0, 1)
-    assert "0 Kontoumsätze" in page
+    assert "0 Kontoumsätze" in page and "Gesamt: 0,00 €" in page
     page = click(page, "Alle löschen")
     assert "Keine Kontoumsätze vorhanden." in page and "<dialog id='nat-confirm'" not in page
     page = click(page, "Bankkonten")

@@ -284,7 +284,9 @@ backends or path on the local IMO host in the experimental browser frontend).
 Browser file upload is not implemented by NAT. Select a transaction row and
 the desired column in **Feld zum Kopieren** to select and copy its detached
 cell value (Ctrl+C); local edits to that entry do not modify the bank data.
-Bank transactions initially show the oldest booking date first. Click **ID**,
+The total at the top right sums signed amounts of the visible transactions
+(income minus expenses); currencies are totaled separately. It is not the
+account balance. Bank transactions initially show the oldest booking date first. Click **ID**,
 **Buchungstag**, **Zahlungspartner**, **Betrag**, or **Wertstellung** to sort
 ascending, and click again to reverse the direction. The active heading
 shows an arrow. IMO compares the typed dates and amounts, and uses

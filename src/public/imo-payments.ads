@@ -37,6 +37,11 @@ package IMO.Payments is
 
    type Payment_List_Type is new Payment_Vectors.Vector with null record;
 
+   -- Explicitly delete exactly these saved payments in one transaction.
+   -- Reject missing, duplicate or changed records; leave the snapshot and
+   -- originating bank transactions unchanged. Clear remains local only.
+   procedure Delete_Payments (Items : Payment_List_Type);
+
    procedure Load (Item : in out Payment_List_Type);
    procedure Load (Item : in out Payment_List_Type; Lease : Lease_Type);
    procedure Load (Item : in out Payment_List_Type; Lease : Lease_Record_Type);

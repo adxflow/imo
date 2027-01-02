@@ -156,15 +156,72 @@ begin
       Check (Result.Created = 1 and then Result.Already_Linked = 2, "explicit reassignment after delete");
    end;
    Verify_Payments;
-   IMO.Application.Shutdown;
+
+   -- Bulk deletion uses the exact selected snapshot. A failure on the
+   -- second record must restore the first one, including its source link.
+   declare
+      Selected : Payment_List_Type;
+      Changed : Payment_Record_Type := Payments.Element (3);
+      Bank_Count : constant Natural := Transactions.Count;
+   begin
+      Selected.Append (Payments.Element (2));
+      Changed.Info := To_Unbounded_String ("Stale snapshot");
+      Selected.Append (Changed);
+      begin
+         Delete_Payments (Selected);
+         raise Program_Error with "changed snapshot accepted";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      Verify_Payments;
+      Selected.Replace_Element (2, Selected.Element (1));
+      begin
+         Delete_Payments (Selected);
+         raise Program_Error with "duplicate snapshot accepted";
+      exception
+         when IMO.Not_Found => null;
+      end;
+      Verify_Payments;
+      Selected.Replace_Element (2, Payments.Element (3));
+      Delete_Payments (Selected);
+      Check (Selected.Count = 2, "snapshot unchanged");
+      Payments.Load;
+      Transactions.Load;
+      Check (Payments.Count = 2 and then Payments.Element (1).Id = Manual.Get_Id,
+             "unselected manual and linked payments preserved");
+      Check (Transactions.Count = Bank_Count, "bank statement unchanged");
+      Assign_Bank_Transactions (Result);
+      Check (Result.Created = 2 and then Result.Already_Linked = 1,
+             "deleted bank payments can be reassigned");
+      Verify_Payments;
+   end;
    if Persistent then
+      IMO.Application.Shutdown;
       IMO.Application.SQLite.Initialize (Ada.Command_Line.Argument (1));
       Verify_Payments;
       Assign_Bank_Transactions (Result);
       Check (Result.Created = 0 and then Result.Already_Linked = 3, "idempotent after reopen");
+   end if;
+   declare
+      Bank_Count : Natural;
+   begin
+      Transactions.Load;
+      Bank_Count := Transactions.Count;
+      Delete_Payments (Payments);
+      Payments.Load;
+      Transactions.Load;
+      Check (Payments.Is_Empty and then Transactions.Count = Bank_Count,
+             "delete all leaves bank transactions intact");
+      Delete_Payments (Payments); -- empty explicit selection is a no-op
+   end;
+   IMO.Application.Shutdown;
+   if Persistent then
+      IMO.Application.SQLite.Initialize (Ada.Command_Line.Argument (1));
+      Payments.Load;
+      Check (Payments.Is_Empty, "bulk deletion persists after reopen");
       IMO.Application.Shutdown;
    end if;
-   Put_Line ("PASS: bank payment assignment, normalized IBAN, dates, partial payments, manual matches, ambiguity, unique provenance, correction, deletion and repeat");
+   Put_Line ("PASS: bank payment assignment, normalized IBAN, dates, partial payments, manual matches, ambiguity, unique provenance, correction, deletion, repeat and atomic bulk deletion");
 exception
    when others =>
       IMO.Application.Shutdown;

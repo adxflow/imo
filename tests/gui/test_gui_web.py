@@ -132,6 +132,58 @@ def save_fields(page, entries, selectors=()):
     return page
 
 
+def choose(page, index, value):
+    selector = re.findall(r"<select name='(v\d+)'", page)[index]
+    return request(dict(form_values(page) | {selector: str(value)}, revision=revision(page),
+                        event_target=selector[1:], event_row=0))
+
+
+def check_payment_filters(page):
+    # Two lease IDs and three distinct years, including the already imported
+    # 2026 bank payments. The filter selects the editor's default lease too.
+    page = save_fields(page, ("2027-01-04", "33", "Year 2027", ""), ("1", "1", "1"))
+    page = save_fields(page, ("2025-01-04", "44", "Year 2025", ""), ("1", "1", "2"))
+    assert "4 Zahlungen" in page
+    assert page.index("<td>2027-01-04</td>") < page.index("<td>2026-01-02</td>") < page.index("<td>2025-01-04</td>")
+    year = re.findall(r"<select[^>]*>(.*?)</select>", page, re.S)[1]
+    assert re.findall(r">(20\d\d)</option>", year) == ["2027", "2026", "2025"]
+    page = choose(page, 0, 3)  # second lease
+    assert "1 Zahlung" in page and "<td>44,00</td>" in page
+    page = choose(page, 1, 3)  # 2026
+    assert "0 Zahlungen" in page and "<td>44,00</td>" not in page
+    page = click(page, "Alle löschen")
+    assert "Keine Zahlungen in der aktuellen Auswahl." in page
+    assert "<dialog id='nat-confirm'" not in page
+    page = choose(page, 0, 2)  # first lease, 2026 retained
+    assert "2 Zahlungen" in page and page.count("<td>850,50</td>") == 2
+    page = select_row(page, "850,50")
+    assert re.search(r"<input type='text'[^>]*value='850,50'", page)
+    dialog = click(page, "Alle löschen")
+    assert "Alle 2 angezeigten Zahlungen wirklich löschen?" in dialog
+    assert "Jahr: 2026" in dialog and "Die Bankumsätze bleiben erhalten." in dialog
+    page = answer(dialog, "cancel")
+    assert page.count("<td>850,50</td>") == 2
+    dialog = click(page, "Alle löschen")
+    page = answer(dialog, "accept")
+    assert "2 Zahlungen gelöscht." in page and "0 Zahlungen" in page
+    assert "<option value='3' selected>2026</option>" in page
+    answer(dialog, "accept", expected_status=404)
+    page = choose(page, 1, 1)  # all years, first lease retained
+    assert "1 Zahlung" in page and "<td>33,00</td>" in page
+    page = choose(page, 0, 1)  # all leases
+    assert "2 Zahlungen" in page and "<td>44,00</td>" in page
+    dialog = click(page, "Alle löschen")
+    assert "Mietvertrag: Alle; Jahr: Alle" in dialog
+    page = answer(dialog, "accept")
+    assert "2 Zahlungen gelöscht." in page and "0 Zahlungen" in page
+    page = click(page, "Kontoumsätze")
+    assert "4 Kontoumsätze" in page
+    page = click(page, "Zahlungen")
+    page = click(page, "Bankumsätze zuordnen")
+    assert "2 neu, 0 zugeordnet" in page and page.count("<td>850,50</td>") == 2
+    return page
+
+
 def check_assignment(page, create, persisted):
     if create:
         page = click(page, "Gebäude")
@@ -143,6 +195,7 @@ def check_assignment(page, create, persisted):
                                   "de12 5001 0517 0648 4898 90", "", ""))
         page = click(page, "Mietverträge")
         page = save_fields(page, ("2026-01-01", "", "850", "0", "0", ""), ("1", "1"))
+        page = save_fields(page, ("2025-01-01", "2025-12-31", "850", "0", "0", ""), ("1", "1"))
     page = click(page, "Zahlungen")
     if create:
         page = click(page, "Bankumsätze zuordnen")
@@ -152,6 +205,8 @@ def check_assignment(page, create, persisted):
     expected = 2 if create or persisted else 0
     assert f"0 neu, {expected} zugeordnet" in page
     assert page.count("<td>850,50</td>") == expected
+    if create:
+        page = check_payment_filters(page)
     return page
 
 
@@ -256,4 +311,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         check_session(executable, work, create=True, persisted=False)
         check_session(executable, work, create=False, persisted=persistent)
-    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, modal cancel/accept/replay, bank import, cell copy, payment assignment, reopen and shutdown")
+    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, modal cancel/accept/replay, bank import, cell copy, payment assignment, lease/year filters, scoped deletion and reassignment, reopen and shutdown")

@@ -21,5 +21,7 @@ package IMO.Database.Storage is
    -- Import a complete snapshot of new records in one write transaction.
    -- Existing equal records (ignoring ID) are consumed once per occurrence.
    procedure Insert_Batch (Items : Vectors.Vector; Inserted, Skipped : out Natural);
+   -- Delete only the saved records in this exact snapshot, atomically.
+   procedure Delete_Batch (Items : Vectors.Vector);
    function Get_List return Vectors.Vector;
 end IMO.Database.Storage;

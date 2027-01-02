@@ -142,6 +142,16 @@ package body IMO.Core.Payments is
       IMO.Database.Payment.Delete (Id);
    end Delete_Payment;
 
+   procedure Delete_Payments (Items : Payment_Vectors.Vector) is
+   begin
+      for Item of Items loop
+         if Item.Id = No_Id then
+            raise Data_Error with "Payment must be saved first";
+         end if;
+      end loop;
+      IMO.Database.Payment.Delete_Batch (Items);
+   end Delete_Payments;
+
    function Get_Payment_List return Payment_Vectors.Vector is
      (IMO.Database.Payment.Get_List);
 

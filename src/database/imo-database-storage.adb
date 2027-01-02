@@ -183,6 +183,40 @@ package body IMO.Database.Storage is
          raise State_Error with Ada.Exceptions.Exception_Message (E);
    end Delete;
 
+   procedure Delete_Batch (Items : Vectors.Vector) is
+      DB : NAT.Database.Backend.Connection_Type'Class renames Connection.all;
+   begin
+      if Items.Is_Empty then return; end if;
+      Begin_Write;
+      begin
+         for Item of Items loop
+            declare
+               Id : constant Id_Type := Get_Id (Item);
+            begin
+               if Id = No_Id or else Get (Id) /= Item then
+                  raise Data_Error with "Batch delete requires unchanged saved records";
+               end if;
+               declare
+                  Stmt : Statement_Type'Class := DB.Prepare (Delete_SQL);
+               begin
+                  Stmt.Set (1, NAT.Database.Backend.Integer_Type (Id));
+                  Finish_Write (Stmt, Inserting => False);
+               end;
+            end;
+         end loop;
+         DB.Commit;
+      exception
+         when others =>
+            DB.Rollback;
+            raise;
+      end;
+   exception
+      when E : NAT.Database.Backend.Database_Error | NAT.Database.Backend.Statement_Error =>
+         raise Data_Error with Ada.Exceptions.Exception_Message (E);
+      when E : NAT.Database.Backend.Connection_Error =>
+         raise State_Error with Ada.Exceptions.Exception_Message (E);
+   end Delete_Batch;
+
    function Get_List return Vectors.Vector is
       DB : NAT.Database.Backend.Connection_Type'Class renames Connection.all;
       Stmt : Statement_Type'Class := DB.Prepare (Select_SQL & " ORDER BY id");

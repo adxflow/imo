@@ -5,5 +5,6 @@ package IMO.Database.Payment is
    function Get (Id : Id_Type) return Payment_Record_Type;
    procedure Delete (Id : Id_Type);
    procedure Insert_Assignments (Items : Payment_Vectors.Vector; Inserted, Skipped : out Natural);
+   procedure Delete_Batch (Items : Payment_Vectors.Vector);
    function Get_List return Payment_Vectors.Vector;
 end IMO.Database.Payment;

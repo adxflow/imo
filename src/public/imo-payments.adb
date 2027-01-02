@@ -77,6 +77,11 @@ package body IMO.Payments is
       Item.Data.Info := To_Unbounded_String (Value);
    end Set_Info;
 
+   procedure Delete_Payments (Items : Payment_List_Type) is
+   begin
+      Core.Payments.Delete_Payments (Payment_Vectors.Vector (Items));
+   end Delete_Payments;
+
    procedure Load (Item : in out Payment_List_Type) is
       Data : Payment_Vectors.Vector := Core.Payments.Get_Payment_List;
    begin

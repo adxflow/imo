@@ -48,6 +48,8 @@ package body IMO.Database.Payment is
    procedure Delete (Id : Id_Type) renames Storage.Delete;
    procedure Insert_Assignments (Items : Payment_Vectors.Vector; Inserted, Skipped : out Natural)
      renames Storage.Insert_Batch;
+   procedure Delete_Batch (Items : Payment_Vectors.Vector)
+     renames Storage.Delete_Batch;
    function Get_List return Payment_Vectors.Vector
      renames Storage.Get_List;
 end IMO.Database.Payment;

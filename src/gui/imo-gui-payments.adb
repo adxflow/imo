@@ -38,7 +38,11 @@ package body IMO.GUI.Payments is
    type Assignment_Button_Type is new NAT.GUI.Buttons.Button_Type with null record;
    overriding procedure On_Click (Item : in out Assignment_Button_Type);
    Assignment_Button : Assignment_Button_Type;
-   Table : IMO.GUI.Components.Table.Table_Type;
+   type Payment_Table_Type is new IMO.GUI.Components.Table.Table_Type with null record;
+   overriding procedure On_Column_Click (Item : in out Payment_Table_Type; Column : Positive);
+   Table : Payment_Table_Type;
+   Date_Column : constant Positive := 3;
+   Ascending : Boolean := True;
    Editor : Editor_Type;
    Lease_Field : Selector_Field_Type;
    Date_Field : Entry_Field_Type;
@@ -64,9 +68,15 @@ package body IMO.GUI.Payments is
       return Filter_Years.Element (Positive (Row - 1));
    end Selected_Year;
 
-   function Newer (Left, Right : IMO.Payments.Payment_Record_Type) return Boolean is
-     (Left.Date > Right.Date or else (Left.Date = Right.Date and then Left.Id > Right.Id));
-   package Sorting is new IMO.Payments.Payment_Vectors.Generic_Sorting ("<" => Newer);
+   function Before (Left, Right : IMO.Payments.Payment_Record_Type) return Boolean is
+     (if Left.Date = Right.Date then
+         (if Ascending then Left.Id < Right.Id else Left.Id > Right.Id)
+      else
+         (if Ascending then Left.Date < Right.Date else Left.Date > Right.Date));
+   package Sorting is new IMO.Payments.Payment_Vectors.Generic_Sorting ("<" => Before);
+
+   function Date_Header return String is
+     ("Datum" & (if Ascending then " ↑" else " ↓"));
 
    function Payment_Count (Count : Natural) return String is
      (Image (Count) & (if Count = 1 then " Zahlung" else " Zahlungen"));
@@ -121,6 +131,34 @@ package body IMO.GUI.Payments is
       end;
    end Load_Form;
 
+   procedure Render_Table (Select_Id : Id_Type := No_Id) is
+      Selected : Natural := 0;
+   begin
+      Sorting.Sort (IMO.Payments.Payment_Vectors.Vector (Items));
+      Table.Clear;
+      for Item of Items loop
+         Table.Add_Row ((Text (Image (Item.Id)),
+                         Text (Lease_Field.Get_Caption (Item.Lease_Id)),
+                         Text (Date_Image (Item.Date)),
+                         Text (Money_Image (Item.Amount)),
+                         Item.Reference,
+                         Item.Info,
+                         Text (if Item.Bank_Transaction_Id = No_Id then "" else Image (Item.Bank_Transaction_Id))));
+         if Item.Id = Select_Id then Selected := Table.Row_Count; end if;
+      end loop;
+      Table.Select_Row (Selected);
+   end Render_Table;
+
+   overriding procedure On_Column_Click (Item : in out Payment_Table_Type; Column : Positive) is
+      pragma Unreferenced (Item);
+   begin
+      if Column /= Date_Column then return; end if;
+      Ascending := not Ascending;
+      Table.Set_Column_Title (Date_Column, Date_Header);
+      -- Reorder the same snapshot, keeping the editor and its unsaved values.
+      Render_Table (Editor_Id);
+   end On_Column_Click;
+
    procedure Refresh_Table is
       Lease_Id : constant Id_Type := Selected_Lease_Id;
       Year : constant Natural := Selected_Year;
@@ -135,17 +173,7 @@ package body IMO.GUI.Payments is
             Items.Append (Item);
          end if;
       end loop;
-      Sorting.Sort (IMO.Payments.Payment_Vectors.Vector (Items));
-      Table.Clear;
-      for Item of Items loop
-         Table.Add_Row ((Text (Image (Item.Id)),
-                         Text (Lease_Field.Get_Caption (Item.Lease_Id)),
-                         Text (Date_Image (Item.Date)),
-                         Text (Money_Image (Item.Amount)),
-                         Item.Reference,
-                         Item.Info,
-                         Text (if Item.Bank_Transaction_Id = No_Id then "" else Image (Item.Bank_Transaction_Id))));
-      end loop;
+      Render_Table;
       Reset_Form;
       Count_Label.Set_Text (Payment_Count (Items.Count));
       Action_Status.Set_Text ("");
@@ -340,9 +368,10 @@ package body IMO.GUI.Payments is
       Year_Filter.Set_Minimum_Size (100);
       Table.Create (Table_Card);
       Style_Table (Table);
+      Ascending := True;
       Table.Add_Column ("ID", 55);
       Table.Add_Column ("Mietvertrag", 140);
-      Table.Add_Column ("Datum", 120);
+      Table.Add_Column (Date_Header, 120, Clickable => True);
       Table.Add_Column ("Betrag (€)", 120);
       Table.Add_Column ("Verwendungszweck", 140);
       Table.Add_Column ("Info", 140);

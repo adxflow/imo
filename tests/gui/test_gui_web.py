@@ -144,11 +144,27 @@ def check_payment_filters(page):
     page = save_fields(page, ("2027-01-04", "33", "Year 2027", ""), ("1", "1", "1"))
     page = save_fields(page, ("2025-01-04", "44", "Year 2025", ""), ("1", "1", "2"))
     assert "4 Zahlungen" in page
-    assert page.index("<td>2027-01-04</td>") < page.index("<td>2026-01-02</td>") < page.index("<td>2025-01-04</td>")
+    rows = transaction_rows(page)
+    assert "Datum ↑" in page
+    assert [row[2] for row in rows] == ["2025-01-04", "2026-01-02", "2026-01-02", "2027-01-04"]
+    assert int(rows[1][0]) < int(rows[2][0])  # deterministic equal-date ordering
+    page = select_row(page, "Year 2025")
+    previous = page
+    info = re.findall(r"<input type='text' name='(v\d+)'", page)[-1]
+    page = column_click(page, 3, **{info: "Unsaved editor value"})
+    assert "Datum ↓" in page and transaction_rows(page) == rows[::-1]
+    selected = re.search(r"<tr class='selected'[^>]*>(.*?)</tr>", page, re.S)
+    assert selected and "<td>Year 2025</td>" in selected.group(1)
+    assert form_values(page)[info] == "Unsaved editor value"
+    page = column_click(previous, 3)
+    assert "Previous view expired" in page and transaction_rows(page) == rows[::-1]
+    target = re.search(r"onclick='natSend\((\d+),0,3\)'", page).group(1)
+    page = column_click(page, 4, target)  # amount is not clickable
+    assert "Datum ↓" in page and transaction_rows(page) == rows[::-1]
     year = re.findall(r"<select[^>]*>(.*?)</select>", page, re.S)[1]
     assert re.findall(r">(20\d\d)</option>", year) == ["2027", "2026", "2025"]
     page = choose(page, 0, 3)  # second lease
-    assert "1 Zahlung" in page and "<td>44,00</td>" in page
+    assert "1 Zahlung" in page and "<td>44,00</td>" in page and "Datum ↓" in page
     page = choose(page, 1, 3)  # 2026
     assert "0 Zahlungen" in page and "<td>44,00</td>" not in page
     page = click(page, "Alle löschen")
@@ -156,6 +172,9 @@ def check_payment_filters(page):
     assert "<dialog id='nat-confirm'" not in page
     page = choose(page, 0, 2)  # first lease, 2026 retained
     assert "2 Zahlungen" in page and page.count("<td>850,50</td>") == 2
+    assert "Datum ↓" in page and transaction_rows(page) == rows[1:3][::-1]
+    page = column_click(page, 3)
+    assert "Datum ↑" in page and transaction_rows(page) == rows[1:3]
     page = select_row(page, "850,50")
     assert re.search(r"<input type='text'[^>]*value='850,50'", page)
     dialog = click(page, "Alle löschen")
@@ -218,10 +237,10 @@ def transaction_rows(page):
             for row in re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S)]
 
 
-def column_click(page, column, target=None):
+def column_click(page, column, target=None, **fields):
     if target is None:
         target = re.search(rf"onclick='natSend\((\d+),0,{column}\)'", page).group(1)
-    return request(dict(form_values(page), revision=revision(page), event_target=target,
+    return request(dict(form_values(page) | fields, revision=revision(page), event_target=target,
                         event_row=0, event_column=column))
 
 
@@ -418,4 +437,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         check_session(executable, work, create=True, persisted=False)
         check_session(executable, work, create=False, persisted=persistent)
-    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, modal cancel/accept/replay, bank import, cell copy, typed bank column sorting, complete bank deletion and payment unlinking, payment assignment, lease/year filters, scoped deletion and reassignment, reopen and shutdown")
+    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, modal cancel/accept/replay, bank import, cell copy, typed bank and payment date sorting, complete bank deletion and payment unlinking, payment assignment, lease/year filters, scoped deletion and reassignment, reopen and shutdown")

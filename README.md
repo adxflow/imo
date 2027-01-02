@@ -305,8 +305,11 @@ Deleting an assigned payment allows its bank transaction to be assigned again
 on the next explicit run. Review the generated payments, as an IBAN match
 alone does not distinguish rent from other incoming transfers.
 
-Filter the payments table by **Mietvertrag** and **Jahr** (newest year and
-payment date first). **Alle löschen** confirms the displayed count and filter
+Filter the payments table by **Mietvertrag** and **Jahr** (newest year first).
+Payments initially show the oldest date first, as in the bank transactions
+table. Click **Datum ↑/↓** to reverse the typed date/ID order. Filters retain
+the active sort direction; sorting preserves the selected payment and editor
+contents. **Alle löschen** confirms the displayed count and filter
 scope and deletes exactly the visible snapshot in one transaction. With both
 filters set to **Alle**, it deletes all payments. The bank transactions,
 leases and other records are retained. The selected year remains selected

@@ -391,6 +391,13 @@ private package NAT.GUI.Backend is
      (Item : in out Table_Type;
       Cells : Cell_Array) is abstract;
 
+   -- Set one existing row's background silently. Newly added rows use the
+   -- default table background. Removing/clearing rows discards their styling.
+   procedure Table_Set_Row_Background
+     (Item : in out Table_Type;
+      Row : Row_Index;
+      Color : Color_Type) is abstract;
+
    -- Preserve a surviving selection, or clear it if the selected row
    -- is removed. Remaining row indices follow their new positions.
    procedure Table_Remove_Row

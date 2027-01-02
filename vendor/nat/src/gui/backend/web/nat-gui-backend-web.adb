@@ -516,6 +516,10 @@ package body NAT.GUI.Backend.Web is
    overriding procedure Table_Add_Row
      (Item : in out Native_Table;
       Cells : Cell_Array);
+   overriding procedure Table_Set_Row_Background
+     (Item : in out Native_Table;
+      Row : Row_Index;
+      Color : Color_Type);
    overriding procedure Table_Remove_Row
      (Item : in out Native_Table;
       Row : Row_Index);
@@ -857,6 +861,18 @@ package body NAT.GUI.Backend.Web is
       end loop;
       Widgets.Table_Add_Row (Instance, H, Cells);
    end Table_Add_Row;
+
+   overriding procedure Table_Set_Row_Background
+     (Item : in out Native_Table;
+      Row : Row_Index;
+      Color : Color_Type) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      if Row > Widgets.Table_Row_Count (Instance, H) then
+         raise Backend_Error with "Invalid table row";
+      end if;
+      Widgets.Table_Set_Row_Background (Instance, H, Row, Color);
+   end Table_Set_Row_Background;
 
    overriding procedure Table_Remove_Row
      (Item : in out Native_Table;

@@ -91,8 +91,12 @@ package body NAT.GUI.Backend.Mock is
    package Tab_Values is new Ada.Containers.Ordered_Maps (Handle_Type, Tab_Data);
    package Selector_Values is new Ada.Containers.Ordered_Maps (Handle_Type, Selector_Data);
    -- Only the mock needs an Ada representation of table cells.
-   package Rows is new Ada.Containers.Vectors
-     (Positive, Item_Lists.Vector, Item_Lists."=");
+   type Row_Data is record
+      Values : Item_Lists.Vector;
+      Background : Color_Type := (others => 0);
+      Has_Background : Boolean := False;
+   end record;
+   package Rows is new Ada.Containers.Vectors (Positive, Row_Data);
    type Table_Data is record
       Columns : Natural := 0;
       Titles : Item_Lists.Vector;
@@ -434,13 +438,20 @@ package body NAT.GUI.Backend.Mock is
       null;
    end Local_Table_Set_Column_Width;
    procedure Local_Table_Add_Row (Driver : in out Native_State; Handle : Object_Handle; Cells : Cell_Array) is
-      Row : Item_Lists.Vector;
+      Row : Row_Data;
    begin
       for Cell of Cells loop
-         Row.Append (Cell);
+         Row.Values.Append (Cell);
       end loop;
       Driver.Tables_Data (Handle).Cells.Append (Row);
    end Local_Table_Add_Row;
+   procedure Local_Table_Set_Row_Background (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index; Color : Color_Type) is
+      T : constant Table_Values.Reference_Type := Driver.Tables_Data.Reference (Handle);
+      R : constant Rows.Reference_Type := T.Cells.Reference (Row);
+   begin
+      R.Background := Color;
+      R.Has_Background := True;
+   end Local_Table_Set_Row_Background;
    procedure Local_Table_Remove_Row (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index) is
       T : constant Table_Values.Reference_Type := Driver.Tables_Data.Reference (Handle);
    begin
@@ -452,13 +463,13 @@ package body NAT.GUI.Backend.Mock is
       T : constant Table_Values.Reference_Type := Driver.Tables_Data.Reference (Handle);
       R : constant Rows.Reference_Type := T.Cells.Reference (Row);
    begin
-      Item_Lists.Replace_Element (R.Element.all, Column, To_Unbounded_String (Text));
+      Item_Lists.Replace_Element (R.Values, Column, To_Unbounded_String (Text));
    end Local_Table_Set_Cell;
    function Local_Table_Get_Cell (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index; Column : Column_Index) return String is
       T : constant Table_Values.Constant_Reference_Type := Driver.Tables_Data.Constant_Reference (Handle);
       R : constant Rows.Constant_Reference_Type := T.Cells.Constant_Reference (Row);
    begin
-      return To_String (Item_Lists.Element (R.Element.all, Column));
+      return To_String (Item_Lists.Element (R.Values, Column));
    end Local_Table_Get_Cell;
    procedure Local_Table_Clear_Rows (Driver : in out Native_State; Handle : Object_Handle) is
    begin
@@ -743,6 +754,10 @@ package body NAT.GUI.Backend.Mock is
    overriding procedure Table_Add_Row
      (Item : in out Native_Table;
       Cells : Cell_Array);
+   overriding procedure Table_Set_Row_Background
+     (Item : in out Native_Table;
+      Row : Row_Index;
+      Color : Color_Type);
    overriding procedure Table_Remove_Row
      (Item : in out Native_Table;
       Row : Row_Index);
@@ -1154,6 +1169,18 @@ package body NAT.GUI.Backend.Mock is
       end loop;
       Local_Table_Add_Row (Instance, H, Cells);
    end Table_Add_Row;
+
+   overriding procedure Table_Set_Row_Background
+     (Item : in out Native_Table;
+      Row : Row_Index;
+      Color : Color_Type) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      if Row > Local_Table_Row_Count (Instance, H) then
+         raise Backend_Error with "Invalid table row";
+      end if;
+      Local_Table_Set_Row_Background (Instance, H, Row, Color);
+   end Table_Set_Row_Background;
 
    overriding procedure Table_Remove_Row
      (Item : in out Native_Table;

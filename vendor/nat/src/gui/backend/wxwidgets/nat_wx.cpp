@@ -1183,6 +1183,15 @@ extern "C" int nat_wx_table_remove(int handle, int row) {
         return 1;
     } catch (...) { return 0; }
 }
+extern "C" int nat_wx_table_row_background(int handle, int row, int red, int green, int blue) {
+    try {
+        auto table = table_control(handle);
+        if (!table || row < 0 || row >= table->GetItemCount()) return 0;
+        Table_Update guard(nodes.at(handle).updating);
+        table->SetItemBackgroundColour(row, wxColour(red, green, blue));
+        return 1;
+    } catch (...) { return 0; }
+}
 extern "C" int nat_wx_table_set_cell(int handle, int row, int column, const char* text) {
     try {
         auto table = table_control(handle);

@@ -31,8 +31,12 @@ private package NAT.GUI.Backend.Web.Widgets is
    package Tab_Values is new Ada.Containers.Ordered_Maps (Handle_Type, Tab_Data);
    package Selector_Values is new Ada.Containers.Ordered_Maps (Handle_Type, Selector_Data);
    -- Browser controls are represented on the application owner task.
-   package Rows is new Ada.Containers.Vectors
-     (Positive, Item_Lists.Vector, Item_Lists."=");
+   type Row_Data is record
+      Values : Item_Lists.Vector;
+      Background : Color_Type := (others => 0);
+      Has_Background : Boolean := False;
+   end record;
+   package Rows is new Ada.Containers.Vectors (Positive, Row_Data);
    package Width_Lists is new Ada.Containers.Vectors (Positive, Positive);
    package Column_Events is new Ada.Containers.Vectors (Positive, Event_Id);
    type Table_Data is record
@@ -129,6 +133,8 @@ private package NAT.GUI.Backend.Web.Widgets is
    procedure Table_Set_Column_Width (Driver : in out Native_State; Handle : Object_Handle; Column : Column_Index; Width : Positive);
 
    procedure Table_Add_Row (Driver : in out Native_State; Handle : Object_Handle; Cells : Cell_Array);
+
+   procedure Table_Set_Row_Background (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index; Color : Color_Type);
 
    procedure Table_Remove_Row (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index);
 

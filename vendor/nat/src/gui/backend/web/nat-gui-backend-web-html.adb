@@ -157,10 +157,12 @@ package body NAT.GUI.Backend.Web.HTML is
                   end loop;
                   Add ("</tr></thead><tbody>");
                   for I in T.Cells.First_Index .. T.Cells.Last_Index loop
-                     Add ("<tr class='" & (if T.Selected = I then "selected" else "") &
-                       "' tabindex='0' onclick='natSend(" & Id & "," & Img (I) & ")'" &
+                     Add ("<tr class='" & (if T.Selected = I then "selected" else "") & "'" &
+                       (if T.Selected /= I and then T.Cells (I).Has_Background then
+                          " style='background-color:" & CSS_Color (T.Cells (I).Background) & "'" else "") &
+                       " tabindex='0' onclick='natSend(" & Id & "," & Img (I) & ")'" &
                        " onkeydown=""if(event.key==='Enter'){event.preventDefault();natSend(" & Id & "," & Img (I) & ")}"">");
-                     for Value of T.Cells.Element (I) loop
+                     for Value of T.Cells.Element (I).Values loop
                         Add ("<td>" & Escape (To_String (Value)) & "</td>");
                      end loop;
                      Add ("</tr>");

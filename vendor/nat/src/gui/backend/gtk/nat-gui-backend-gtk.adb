@@ -1111,12 +1111,13 @@ package body NAT.GUI.Backend.GTK is
       pragma Unreferenced (Driver);
       N : constant Node := Table_Node (Handle);
       Count : constant Positive := Natural (View_Column_Count (N.Box)) + 1;
-      Types : Type_Array (1 .. Count) := (others => G_Type_String);
+      -- The first model column is the optional row background.
+      Types : Type_Array (1 .. Count + 1) := (others => G_Type_String);
       Store, Col, Renderer : Pointer := Null_Pointer;
       Status : C.int;
       Added_Event : Boolean := False;
    begin
-      Store := New_Store (C.int (Count), Types (1)'Address);
+      Store := New_Store (C.int (Count + 1), Types (1)'Address);
       if Store = Null_Pointer then raise Backend_Error with "GTK: Table_Add_Column failed"; end if;
       Col := New_Column;
       if Col = Null_Pointer then raise Backend_Error with "GTK: Table_Add_Column failed"; end if;
@@ -1124,7 +1125,8 @@ package body NAT.GUI.Backend.GTK is
       Renderer := New_Renderer;
       if Renderer = Null_Pointer then raise Backend_Error with "GTK: Table_Add_Column failed"; end if;
       Column_Pack (Col, Renderer, 1);
-      Column_Attribute (Col, Renderer, C.To_C ("text"), C.int (Count - 1));
+      Column_Attribute (Col, Renderer, C.To_C ("text"), C.int (Count));
+      Column_Attribute (Col, Renderer, C.To_C ("cell-background"), 0);
       Column_Title (Col, C.To_C (Title));
       Column_Sizing (Col, 2); -- GTK_TREE_VIEW_COLUMN_FIXED
       Column_Width (Col, C.int (Width));
@@ -1196,7 +1198,7 @@ package body NAT.GUI.Backend.GTK is
          Store_Append (Model, Iter'Access);
          Added := True;
          for I in Cells'Range loop
-            Put_Cell (Model, Iter'Access, C.int (I - Cells'First), To_String (Cells (I)));
+            Put_Cell (Model, Iter'Access, C.int (I - Cells'First + 1), To_String (Cells (I)));
          end loop;
       exception
          when others =>
@@ -1212,6 +1214,24 @@ package body NAT.GUI.Backend.GTK is
          raise Backend_Error with "GTK table row missing";
       end if;
    end Find_Row;
+   procedure Local_Table_Set_Row_Background
+     (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index; Color : Color_Type) is
+      pragma Unreferenced (Driver);
+      Model : constant Pointer := View_Model (Table_Node (Handle).Box);
+      Iter : aliased Tree_Iter;
+      Hex : constant String := "0123456789ABCDEF";
+      function Component (Value : Color_Component) return String is
+        (Hex (Natural (Value) / 16 + 1) & Hex (Natural (Value) mod 16 + 1));
+   begin
+      Find_Row (Model, Row, Iter'Access);
+      Updating_Text := True;
+      Put_Cell (Model, Iter'Access, 0,
+                "#" & Component (Color.Red) & Component (Color.Green) & Component (Color.Blue));
+      Updating_Text := False;
+   exception
+      when others => Updating_Text := False; raise;
+   end Local_Table_Set_Row_Background;
+
    function Local_Table_Get_Selected_Row
      (Driver : in out Native_State; Handle : Object_Handle) return Row_Selection;
 
@@ -1240,7 +1260,7 @@ package body NAT.GUI.Backend.GTK is
    begin
       Find_Row (Model, Row, Iter'Access);
       Updating_Text := True;
-      Put_Cell (Model, Iter'Access, C.int (Column - 1), Text);
+      Put_Cell (Model, Iter'Access, C.int (Column), Text);
       Updating_Text := False;
    exception
       when others => Updating_Text := False; raise;
@@ -1253,7 +1273,7 @@ package body NAT.GUI.Backend.GTK is
       S : C.Strings.chars_ptr;
    begin
       Find_Row (Model, Row, Iter'Access);
-      Model_Get (Model, Iter'Access, C.int (Column - 1), Value'Access);
+      Model_Get (Model, Iter'Access, C.int (Column), Value'Access);
       begin
          S := Value_Get_String (Value'Access);
          declare
@@ -1769,6 +1789,10 @@ package body NAT.GUI.Backend.GTK is
    overriding procedure Table_Add_Row
      (Item : in out Native_Table;
       Cells : Cell_Array);
+   overriding procedure Table_Set_Row_Background
+     (Item : in out Native_Table;
+      Row : Row_Index;
+      Color : Color_Type);
    overriding procedure Table_Remove_Row
      (Item : in out Native_Table;
       Row : Row_Index);
@@ -2104,6 +2128,18 @@ package body NAT.GUI.Backend.GTK is
       end loop;
       Local_Table_Add_Row (Instance, H, Cells);
    end Table_Add_Row;
+
+   overriding procedure Table_Set_Row_Background
+     (Item : in out Native_Table;
+      Row : Row_Index;
+      Color : Color_Type) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      if Row > Local_Table_Row_Count (Instance, H) then
+         raise Backend_Error with "Invalid table row";
+      end if;
+      Local_Table_Set_Row_Background (Instance, H, Row, Color);
+   end Table_Set_Row_Background;
 
    overriding procedure Table_Remove_Row
      (Item : in out Native_Table;

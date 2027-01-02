@@ -101,6 +101,8 @@ package body NAT.GUI.Backend.WxWidgets is
      with Import, Convention => C, External_Name => "nat_wx_table_select";
    function Native_Table_Selected (Handle : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_table_selected";
+   function Native_Table_Row_Background (Handle, Row, Red, Green, Blue : C.int) return C.int
+     with Import, Convention => C, External_Name => "nat_wx_table_row_background";
    function Native_Table_Remove (Handle, Row : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_table_remove";
    function Native_Table_Set_Cell (Handle, Row, Column : C.int; Text : C.Strings.chars_ptr) return C.int
@@ -404,6 +406,15 @@ package body NAT.GUI.Backend.WxWidgets is
    exception
       when others => Free_Args; raise;
    end Local_Table_Add_Row;
+   procedure Local_Table_Set_Row_Background
+     (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index; Color : Color_Type) is
+      pragma Unreferenced (Driver);
+   begin
+      if Native_Table_Row_Background (C.int (Handle), C.int (Row - 1),
+           C.int (Color.Red), C.int (Color.Green), C.int (Color.Blue)) = 0 then
+         raise Backend_Error with "wxWidgets: Table_Set_Row_Background failed";
+      end if;
+   end Local_Table_Set_Row_Background;
    procedure Local_Table_Remove_Row (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index) is
       pragma Unreferenced (Driver);
    begin
@@ -723,6 +734,10 @@ package body NAT.GUI.Backend.WxWidgets is
    overriding procedure Table_Add_Row
      (Item : in out Native_Table;
       Cells : Cell_Array);
+   overriding procedure Table_Set_Row_Background
+     (Item : in out Native_Table;
+      Row : Row_Index;
+      Color : Color_Type);
    overriding procedure Table_Remove_Row
      (Item : in out Native_Table;
       Row : Row_Index);
@@ -1071,6 +1086,18 @@ package body NAT.GUI.Backend.WxWidgets is
       end loop;
       Local_Table_Add_Row (Instance, H, Cells);
    end Table_Add_Row;
+
+   overriding procedure Table_Set_Row_Background
+     (Item : in out Native_Table;
+      Row : Row_Index;
+      Color : Color_Type) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      if Row > Local_Table_Row_Count (Instance, H) then
+         raise Backend_Error with "Invalid table row";
+      end if;
+      Local_Table_Set_Row_Background (Instance, H, Row, Color);
+   end Table_Set_Row_Background;
 
    overriding procedure Table_Remove_Row
      (Item : in out Native_Table;

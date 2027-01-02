@@ -257,13 +257,20 @@ package body NAT.GUI.Backend.Web.Widgets is
       Driver.Tables_Data (Handle).Widths.Replace_Element (Column, Width);
    end Table_Set_Column_Width;
    procedure Table_Add_Row (Driver : in out Native_State; Handle : Object_Handle; Cells : Cell_Array) is
-      Row : Item_Lists.Vector;
+      Row : Row_Data;
    begin
       for Cell of Cells loop
-         Row.Append (Cell);
+         Row.Values.Append (Cell);
       end loop;
       Driver.Tables_Data (Handle).Cells.Append (Row);
    end Table_Add_Row;
+   procedure Table_Set_Row_Background (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index; Color : Color_Type) is
+      T : constant Table_Values.Reference_Type := Driver.Tables_Data.Reference (Handle);
+      R : constant Rows.Reference_Type := T.Cells.Reference (Row);
+   begin
+      R.Background := Color;
+      R.Has_Background := True;
+   end Table_Set_Row_Background;
    procedure Table_Remove_Row (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index) is
       T : constant Table_Values.Reference_Type := Driver.Tables_Data.Reference (Handle);
    begin
@@ -273,7 +280,7 @@ package body NAT.GUI.Backend.Web.Widgets is
    end Table_Remove_Row;
    procedure Table_Set_Cell (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index; Column : Column_Index; Text : String) is
    begin
-      Driver.Tables_Data (Handle).Cells (Row).Replace_Element (Column, To_Unbounded_String (Text));
+      Driver.Tables_Data (Handle).Cells (Row).Values.Replace_Element (Column, To_Unbounded_String (Text));
    end Table_Set_Cell;
    function Table_Get_Cell (Driver : in out Native_State; Handle : Object_Handle; Row : Row_Index; Column : Column_Index) return String is
       T : constant Table_Values.Constant_Reference_Type :=
@@ -281,7 +288,7 @@ package body NAT.GUI.Backend.Web.Widgets is
       R : constant Rows.Constant_Reference_Type :=
         Rows.Constant_Reference (T.Element.all.Cells, Row);
    begin
-      return To_String (Item_Lists.Element (R.Element.all, Column));
+      return To_String (Item_Lists.Element (R.Values, Column));
    end Table_Get_Cell;
    procedure Table_Clear_Rows (Driver : in out Native_State; Handle : Object_Handle) is
    begin

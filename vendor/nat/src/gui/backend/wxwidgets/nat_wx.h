@@ -24,6 +24,7 @@ int nat_wx_table_title(int handle, int column, const char* title);
 int nat_wx_table_width(int handle, int column, int width);
 int nat_wx_table_add(int handle, int count, const char* const* cells);
 int nat_wx_table_remove(int handle, int row);
+int nat_wx_table_row_background(int handle, int row, int red, int green, int blue);
 int nat_wx_table_set_cell(int handle, int row, int column, const char* text);
 const char* nat_wx_table_get_cell(int handle, int row, int column);
 int nat_wx_table_row_count(int handle);

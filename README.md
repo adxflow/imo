@@ -282,7 +282,9 @@ ascending, and click again to reverse the direction. The active heading
 shows an arrow. IMO compares the typed dates and amounts, and uses
 case-insensitive Unicode name ordering with booking date/ID as tie-breakers;
 it clears row selection when the order changes. Account and year filters
-retain the active sort order. NAT only reports the header click.
+retain the active sort order. NAT only reports the header click. Rows with an actual linked payment are highlighted
+in pale yellow, and the status line shows the number assigned in the current selection.
+Deleting a payment removes its marking on refresh.
 **Alle löschen** confirms the total count and deletes the complete bank
 transaction snapshot across every account and year, regardless of filters.
 It clears linked payments' source references (`No_Id` / SQL NULL) in the

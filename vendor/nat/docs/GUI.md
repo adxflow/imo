@@ -179,6 +179,7 @@ Table.Add_Column ("Country", 150);
 Table.Add_Row ((U ("Berlin"), U ("Germany")));
 Table.Add_Row ((U ("Paris"), U ("France")));
 Table.Set_Cell (2, 1, "Lyon");
+Table.Set_Row_Background (1, (255, 242, 170));
 Table.Select_Row (2);
 ```
 

@@ -143,6 +143,22 @@ package body NAT.GUI.Backend.Win32 is
    package Header_Access is new System.Address_To_Access_Conversions (Notify_Header);
    package List_Access is new System.Address_To_Access_Conversions (List_Notification);
 
+   -- Native NMCUSTOMDRAW and the prefix of NMLVCUSTOMDRAW, through clrTextBk.
+   type Custom_Draw is record
+      Header : Notify_Header;
+      Stage : C.unsigned;
+      DC : System.Address;
+      Area : Rect;
+      Item_Spec : Word;
+      Item_State : C.unsigned;
+      Item_Param : Word;
+   end record with Convention => C;
+   type List_Custom_Draw is record
+      Draw : Custom_Draw;
+      Text_Color, Background_Color : C.unsigned;
+   end record with Convention => C;
+   package List_Draw_Access is new System.Address_To_Access_Conversions (List_Custom_Draw);
+
    function Init_Controls (Item : access Common_Controls) return C.int
      with Import, Convention => C, External_Name => "InitCommonControlsEx";
    function Native_Create_Menu return System.Address
@@ -507,12 +523,14 @@ package body NAT.GUI.Backend.Win32 is
    LVM_Deleteitem : constant C.unsigned := LVM_First + 8;
    LVM_Deleteallitems : constant C.unsigned := LVM_First + 9;
    LVM_Getnextitem : constant C.unsigned := LVM_First + 12;
+   LVM_Redrawitems : constant C.unsigned := LVM_First + 21;
    LVM_Setcolumnwidth : constant C.unsigned := LVM_First + 30;
    LVM_Getheader : constant C.unsigned := LVM_First + 31;
    LVM_Settextcolor : constant C.unsigned := LVM_First + 36;
    LVM_Settextbkcolor : constant C.unsigned := LVM_First + 38;
    LVM_Setitemstate : constant C.unsigned := LVM_First + 43;
    LVM_Setextendedstyle : constant C.unsigned := LVM_First + 54;
+   LVM_Setitem : constant C.unsigned := LVM_First + 76;
    LVM_Insertitem : constant C.unsigned := LVM_First + 77;
    LVM_Setcolumn : constant C.unsigned := LVM_First + 96;
    LVM_Insertcolumn : constant C.unsigned := LVM_First + 97;
@@ -520,6 +538,7 @@ package body NAT.GUI.Backend.Win32 is
    LVM_Setitemtext : constant C.unsigned := LVM_First + 116;
    HDM_Getitemcount : constant C.unsigned := 16#1200#;
    LVIF_Text : constant C.unsigned := 1;
+   LVIF_Param : constant C.unsigned := 4;
    LVIF_State : constant C.unsigned := 8;
    LVIS_Focused : constant C.unsigned := 1;
    LVIS_Selected : constant C.unsigned := 2;
@@ -529,6 +548,12 @@ package body NAT.GUI.Backend.Win32 is
    LVN_Columnclick : constant C.unsigned := 16#FFFF_FF94#; -- -108
    LVN_Itemchanged : constant C.unsigned := 16#FFFF_FF9B#; -- -101
    LVN_Itemactivate : constant C.unsigned := 16#FFFF_FF8E#; -- -114
+   NM_Customdraw : constant C.unsigned := 16#FFFF_FFF4#; -- -12
+   CDDS_Prepaint : constant C.unsigned := 1;
+   CDDS_Itemprepaint : constant C.unsigned := 16#0001_0001#;
+   CDIS_Selected : constant C.unsigned := 1;
+   CDRF_Newfont : constant Word := 2;
+   CDRF_Notifyitemdraw : constant Word := 32;
    TCM_First : constant C.unsigned := 16#1300#;
    TCM_Getitemcount : constant C.unsigned := TCM_First + 4;
    TCM_Deleteitem : constant C.unsigned := TCM_First + 8;
@@ -1520,6 +1545,35 @@ package body NAT.GUI.Backend.Win32 is
             end if;
             return 0;
          when WM_Notify =>
+            -- Painting is independent of queued input and silent setters.
+            if L_Param /= 0 then
+               declare
+                  Header : constant Notify_Header :=
+                    Header_Access.To_Pointer (SSE.To_Address (L_Param)).all;
+               begin
+                  if Header.Code = NM_Customdraw then
+                     I := Find_Native (Header.Source);
+                     if I /= 0 and then Nodes (I).Kind = Table then
+                        declare
+                           Data : constant List_Draw_Access.Object_Pointer :=
+                             List_Draw_Access.To_Pointer (SSE.To_Address (L_Param));
+                        begin
+                           if Data.Draw.Stage = CDDS_Prepaint then
+                              return CDRF_Notifyitemdraw;
+                           elsif Data.Draw.Stage = CDDS_Itemprepaint
+                             and then Data.Draw.Item_Param /= 0
+                             and then (Data.Draw.Item_State and CDIS_Selected) = 0
+                           then
+                              -- Zero is the native default; other values encode RGB + 1.
+                              Data.Background_Color := C.unsigned (Data.Draw.Item_Param - 1);
+                              return CDRF_Newfont;
+                           end if;
+                        end;
+                     end if;
+                     return 0;
+                  end if;
+               end;
+            end if;
             if (Running or else Active_Dialog /= No_Handle) and then not Stop_Requested
               and then not Modal_Done and then not Silent and then L_Param /= 0 then
                declare
@@ -2517,6 +2571,22 @@ package body NAT.GUI.Backend.Win32 is
          raise;
    end Local_Table_Add_Row;
 
+   procedure Local_Table_Set_Row_Background
+     (Driver : in out Native_State; Handle : Handle_Type; Row : Row_Index; Color : Color_Type) is
+      pragma Unreferenced (Driver);
+      Target : constant HWND := Get_Node (Handle).Native;
+      RGB : constant Word := Word (Color.Red) + 256 * Word (Color.Green) + 65_536 * Word (Color.Blue);
+      Data : aliased LV_Item := (Mask => LVIF_Param, Index => C.int (Row - 1),
+                                Param => RGB + 1, others => <>);
+      Ignored : Word;
+      pragma Unreferenced (Ignored);
+   begin
+      if Silent_Message (Target, LVM_Setitem, 0, SSE.To_Integer (Data'Address)) = 0 then
+         raise Backend_Error with "LVM_SETITEMW failed";
+      end if;
+      Ignored := Send_Message (Target, LVM_Redrawitems, Word (Row - 1), Word (Row - 1));
+   end Local_Table_Set_Row_Background;
+
    procedure Local_Table_Remove_Row (Driver : in out Native_State; Handle : Handle_Type; Row : Positive) is
       pragma Unreferenced (Driver);
       Target : constant HWND := Get_Node (Handle).Native;
@@ -3165,6 +3235,10 @@ package body NAT.GUI.Backend.Win32 is
    overriding procedure Table_Add_Row
      (Item : in out Native_Table;
       Cells : Cell_Array);
+   overriding procedure Table_Set_Row_Background
+     (Item : in out Native_Table;
+      Row : Row_Index;
+      Color : Color_Type);
    overriding procedure Table_Remove_Row
      (Item : in out Native_Table;
       Row : Row_Index);
@@ -3510,6 +3584,18 @@ package body NAT.GUI.Backend.Win32 is
       end loop;
       Local_Table_Add_Row (Backend_State, H, Cells);
    end Table_Add_Row;
+
+   overriding procedure Table_Set_Row_Background
+     (Item : in out Native_Table;
+      Row : Row_Index;
+      Color : Color_Type) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      if Row > Local_Table_Row_Count (Backend_State, H) then
+         raise Backend_Error with "Invalid table row";
+      end if;
+      Local_Table_Set_Row_Background (Backend_State, H, Row, Color);
+   end Table_Set_Row_Background;
 
    overriding procedure Table_Remove_Row
      (Item : in out Native_Table;

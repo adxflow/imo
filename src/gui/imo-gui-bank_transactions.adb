@@ -1,6 +1,7 @@
 with Ada.Calendar;
 with Ada.Calendar.Formatting;
 with Ada.Containers.Vectors;
+with Ada.Containers.Ordered_Sets;
 with Ada.Exceptions;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
@@ -8,6 +9,7 @@ with Ada.Wide_Wide_Characters.Handling;
 with IMO.Types; use IMO.Types;
 with IMO.Bank_Accounts;
 with IMO.Bank_Transactions; use IMO.Bank_Transactions;
+with IMO.Payments;
 with NAT.GUI.Layout;
 with NAT.GUI.Buttons;
 with NAT.GUI.Labels;
@@ -149,8 +151,18 @@ package body IMO.GUI.Bank_Transactions is
    procedure Refresh_Table is
       Account_Id : constant Id_Type := Selected_Account;
       Filter_Year : constant Natural := Selected_Year;
-      Count : Natural := 0;
+      package Transaction_Id_Sets is new Ada.Containers.Ordered_Sets (Id_Type);
+      Linked : Transaction_Id_Sets.Set;
+      Payments : IMO.Payments.Payment_List_Type;
+      Count, Assigned_Count : Natural := 0;
    begin
+      -- Only an actual persisted payment-source link marks a transaction.
+      Payments.Load;
+      for Payment of Payments loop
+         if Payment.Bank_Transaction_Id /= No_Id then
+            Linked.Include (Payment.Bank_Transaction_Id);
+         end if;
+      end loop;
       Sorting.Sort (Bank_Transaction_Vectors.Vector (Items));
       Table.Clear;
       for Item of Items loop
@@ -165,9 +177,13 @@ package body IMO.GUI.Bank_Transactions is
                             Item.Mandate_Reference, Item.End_To_End_Reference,
                             Text (if Item.Booked then "Ja" else "Nein")));
             Count := Count + 1;
+            if Linked.Contains (Item.Id) then
+               Table.Set_Row_Background (Count, (255, 242, 170));
+               Assigned_Count := Assigned_Count + 1;
+            end if;
          end if;
       end loop;
-      Status.Set_Text (Image (Count) & " Kontoumsätze");
+      Status.Set_Text (Image (Count) & " Kontoumsätze – " & Image (Assigned_Count) & " zugeordnet (gelb)");
       Delete_Status.Set_Text ("");
       Update_Copy_Value;
    end Refresh_Table;

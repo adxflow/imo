@@ -3,8 +3,8 @@
 ## NAT — Native Ada Toolkit
 
 - Upstream: https://github.com/adxflow/nat
-- Snapshot: `a6ae4830cdffe3f8501e2250cb47b0b6d433979e` (upstream main)
-- Upstream source tree SHA: `778384439d082372e5de2bdd39719655aa21f089`
+- Snapshot: `f957a6bec2396f00dadf00df704dac15bbeb054e` (upstream main)
+- Upstream source tree SHA: `f0725705595dd22dfd0fbe6a6d640a2733a7201d`
 - Source tree: `vendor/nat/`
 - Local patches: none
 
@@ -38,7 +38,8 @@ Run the IMO suites from the repository root:
 ./tests/run-gui-web.sh
 ```
 
-For this snapshot, the IMO business, Mock GUI and Web GUI suites passed,
+The current row-background update has not been built or tested, by request.
+For the preceding snapshot, the IMO business, Mock GUI and Web GUI suites passed,
 including the typed bank-table column sorting and the new NAT mock event and
 backend-contract tests. GTK/SQLite compiled and linked against installed GTK
 runtime libraries; no native display was available. The wxWidgets Ada adapter

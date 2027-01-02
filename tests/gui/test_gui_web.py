@@ -197,6 +197,7 @@ def check_payment_filters(page):
     assert "2 Zahlungen gelöscht." in page and "0 Zahlungen" in page
     page = click(page, "Kontoumsätze")
     assert "6 Kontoumsätze" in page
+    assert highlighted_transactions(page) == set()
     page = click(page, "Zahlungen")
     page = click(page, "Bankumsätze zuordnen")
     assert "2 neu, 0 zugeordnet" in page and page.count("<td>850,50</td>") == 2
@@ -224,6 +225,13 @@ def check_assignment(page, create, persisted):
     expected = 2 if create or persisted else 0
     assert f"0 neu, {expected} zugeordnet" in page
     assert page.count("<td>850,50</td>") == expected
+    linked_ids = {row[-1] for row in transaction_rows(page) if row[-1]}
+    page = click(page, "Kontoumsätze")
+    assert highlighted_transactions(page) == linked_ids
+    assert f"{expected} zugeordnet (gelb)" in page
+    page = column_click(page, 4)
+    assert highlighted_transactions(page) == linked_ids
+    page = click(page, "Zahlungen")
     if create:
         page = check_payment_filters(page)
         page = check_bank_delete(page)
@@ -235,6 +243,13 @@ def transaction_rows(page):
     body = re.search(r"<tbody>(.*?)</tbody>", page, re.S).group(1)
     return [[unescape(cell) for cell in re.findall(r"<td>(.*?)</td>", row, re.S)]
             for row in re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S)]
+
+
+def highlighted_transactions(page):
+    body = re.search(r"<tbody>(.*?)</tbody>", page, re.S).group(1)
+    return {re.search(r"<td>(\d+)</td>", cells).group(1)
+            for attrs, cells in re.findall(r"<tr([^>]*)>(.*?)</tr>", body, re.S)
+            if "background-color:rgb(255,242,170)" in attrs}
 
 
 def column_click(page, column, target=None, **fields):

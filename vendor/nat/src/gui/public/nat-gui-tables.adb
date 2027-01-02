@@ -91,6 +91,16 @@ package body NAT.GUI.Tables is
       when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Add_Row;
 
+   procedure Set_Row_Background (Item : in out Table_Type; Row : Positive; Color : Styles.Color_Type) is
+   begin
+      Native (Item).Table_Set_Row_Background
+        (Row, (Backend.Color_Component (Color.Red),
+               Backend.Color_Component (Color.Green),
+               Backend.Color_Component (Color.Blue)));
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
+   end Set_Row_Background;
+
    procedure Remove_Row (Item : in out Table_Type; Row : Positive) is
    begin
       Native (Item).Table_Remove_Row (Row);

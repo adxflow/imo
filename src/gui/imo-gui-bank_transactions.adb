@@ -149,16 +149,17 @@ package body IMO.GUI.Bank_Transactions is
       Update_Copy_Value;
    end On_Change;
 
-   procedure Refresh_Table is
-      Account_Id : constant Id_Type := Selected_Account;
-      Filter_Year : constant Natural := Selected_Year;
+   -- Apply persisted links to the rows already displayed, in their current
+   -- order. Use after creating an invoice (which only adds a link), or after
+   -- rebuilding the table when links may also have been removed.
+   procedure Update_Link_Markings is
       package Transaction_Id_Sets is new Ada.Containers.Ordered_Sets (Id_Type);
       Linked, Invoice_Links : Transaction_Id_Sets.Set;
       Payments : IMO.Payments.Payment_List_Type;
       Invoices : IMO.Invoices.Invoice_List_Type;
-      Count, Assigned_Count, Invoice_Count : Natural := 0;
+      Assigned_Count, Invoice_Count : Natural := 0;
    begin
-      -- Only an actual persisted payment-source link marks a transaction.
+      -- Only an actual persisted link marks a transaction.
       Payments.Load;
       for Payment of Payments loop
          if Payment.Bank_Transaction_Id /= No_Id then
@@ -171,6 +172,38 @@ package body IMO.GUI.Bank_Transactions is
             Invoice_Links.Include (Invoice.Bank_Transaction_Id);
          end if;
       end loop;
+      for Row in Visible_Items.First_Index .. Visible_Items.Last_Index loop
+         declare
+            Id : constant Id_Type := Visible_Items.Element (Row).Id;
+         begin
+            if Invoice_Links.Contains (Id) then
+               Table.Set_Row_Background (Row, (224, 194, 158));
+               Invoice_Count := Invoice_Count + 1;
+            elsif Linked.Contains (Id) then
+               Table.Set_Row_Background (Row, (255, 242, 170));
+               Assigned_Count := Assigned_Count + 1;
+            end if;
+         end;
+      end loop;
+      Status.Set_Text (Image (Visible_Items.Count) & " Kontoumsätze – " & Image (Assigned_Count) &
+                       " zugeordnet (gelb) – " & Image (Invoice_Count) &
+                       (if Invoice_Count = 1 then " Rechnung (braun)" else " Rechnungen (braun)"));
+   end Update_Link_Markings;
+
+   procedure Invoice_Saved is
+   begin
+      -- No bank data changed. Do not clear, reload or re-sort the table.
+      -- Deselect the saved row so the brown background is visible.
+      Update_Link_Markings;
+      Table.Select_Row (0);
+      Delete_Status.Set_Text ("");
+      Update_Copy_Value;
+   end Invoice_Saved;
+
+   procedure Refresh_Table is
+      Account_Id : constant Id_Type := Selected_Account;
+      Filter_Year : constant Natural := Selected_Year;
+   begin
       Sorting.Sort (Bank_Transaction_Vectors.Vector (Items));
       Table.Clear;
       Visible_Items.Clear;
@@ -185,20 +218,10 @@ package body IMO.GUI.Bank_Transactions is
                             Item.Counterparty_IBAN, Item.Counterparty_BIC, Item.Creditor_Id,
                             Item.Mandate_Reference, Item.End_To_End_Reference,
                             Text (if Item.Booked then "Ja" else "Nein")));
-            Count := Count + 1;
             Visible_Items.Append (Item);
-            if Invoice_Links.Contains (Item.Id) then
-               Table.Set_Row_Background (Count, (224, 194, 158));
-               Invoice_Count := Invoice_Count + 1;
-            elsif Linked.Contains (Item.Id) then
-               Table.Set_Row_Background (Count, (255, 242, 170));
-               Assigned_Count := Assigned_Count + 1;
-            end if;
          end if;
       end loop;
-      Status.Set_Text (Image (Count) & " Kontoumsätze – " & Image (Assigned_Count) &
-                       " zugeordnet (gelb) – " & Image (Invoice_Count) &
-                       (if Invoice_Count = 1 then " Rechnung (braun)" else " Rechnungen (braun)"));
+      Update_Link_Markings;
       Delete_Status.Set_Text ("");
       Update_Copy_Value;
    end Refresh_Table;
@@ -342,8 +365,7 @@ package body IMO.GUI.Bank_Transactions is
       Table.Set_Handler (Update_Copy_Value'Access);
       Table.Create (Card);
       Style_Table (Table);
-      Sort_Column := 3;
-      Ascending := True;
+      -- Preserve the last sort column and direction when reopening the page.
       for I in Columns'Range loop
          Table.Add_Column (Header (I), Columns (I).Width, Clickable => Sortable (I));
       end loop;

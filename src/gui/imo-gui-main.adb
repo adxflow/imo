@@ -248,7 +248,7 @@ package body IMO.GUI.Main is
                return;
          end;
          if IMO.GUI.Invoices.Create_From_Bank_Transaction (Window, Source) then
-            IMO.GUI.Bank_Transactions.Refresh;
+            IMO.GUI.Bank_Transactions.Invoice_Saved;
          end if;
       end On_Click;
 

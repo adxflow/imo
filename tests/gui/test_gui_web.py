@@ -257,6 +257,9 @@ def check_invoice_from_bank(page):
     page = click(page, "Kontoumsätze")
     page = click(page, "Neue Rechnung erstellen")
     assert "Bitte zuerst einen Kontoumsatz auswählen." in page
+    page = column_click(page, 6)
+    page = column_click(page, 6)
+    assert "Betrag ↓" in page
     page = select_row(page, "Gebühr")
     source_id = next(row[0] for row in transaction_rows(page) if row[4] == "Gebühr")
     original = page
@@ -285,9 +288,13 @@ def check_invoice_from_bank(page):
     page = click(dialog, "Speichern", path="/dialog-event", **{fields[0]: "INV-BANK-1"})
     assert "<dialog id='nat-custom'" not in page
     assert "1 Rechnung (braun)" in page and "background-color:rgb(224,194,158)" in page
+    assert "Betrag ↓" in page and transaction_rows(page) == transaction_rows(original)
+    filters = re.findall(r"<select name='(v\d+)'", original)
+    assert [form_values(page)[name] for name in filters] == [form_values(original)[name] for name in filters]
     page = click(page, "Rechnungen")
     assert any(row[1] == "INV-BANK-1" and row[-1] == source_id for row in transaction_rows(page))
     page = click(page, "Kontoumsätze")
+    assert "Betrag ↓" in page and transaction_rows(page) == transaction_rows(original)
     assert len(highlighted_transactions(page)) == 2
     page = select_row(page, "Gebühr")
     page = click(page, "Neue Rechnung erstellen")

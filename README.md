@@ -282,7 +282,8 @@ ascending, and click again to reverse the direction. The active heading
 shows an arrow. IMO compares the typed dates and amounts, and uses
 case-insensitive Unicode name ordering with booking date/ID as tie-breakers;
 it clears row selection when the order changes. Account and year filters
-retain the active sort order. NAT only reports the header click. Rows with an actual linked payment are highlighted
+retain the active sort order, as does leaving and reopening the page within
+the same session. NAT only reports the header click. Rows with an actual linked payment are highlighted
 in pale yellow, and the status line shows the number assigned in the current selection.
 Deleting a payment removes its marking on refresh.
 Select an unassigned booked EUR expense and click **Neue Rechnung erstellen**
@@ -290,7 +291,8 @@ to open a modal invoice form above the bank transactions. The counterparty, abso
 booking date (a provisional invoice date) and purpose are prefilled; select
 a building, enter the actual invoice number and review the fields before saving.
 A unique optional source ID is saved with the invoice; the transaction then
-appears in brown when the dialog closes after **Speichern**. The **Kontoumsatz**
+appears in brown when the dialog closes after **Speichern**, without rebuilding
+or changing the order of the transaction table. The **Kontoumsatz**
 invoice column shows its source ID. **Abbrechen** or closing the dialog returns
 to the same bank view without changing any records. Deleting the invoice
 releases its source and removes the brown marking.

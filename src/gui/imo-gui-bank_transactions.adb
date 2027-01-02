@@ -150,7 +150,7 @@ package body IMO.GUI.Bank_Transactions is
    end On_Change;
 
    -- Apply persisted links to the rows already displayed, in their current
-   -- order. Use after creating an invoice (which only adds a link), or after
+   -- order. Use after creating a payment or invoice (which only adds a link), or after
    -- rebuilding the table when links may also have been removed.
    procedure Update_Link_Markings is
       package Transaction_Id_Sets is new Ada.Containers.Ordered_Sets (Id_Type);
@@ -190,15 +190,15 @@ package body IMO.GUI.Bank_Transactions is
                        (if Invoice_Count = 1 then " Rechnung (braun)" else " Rechnungen (braun)"));
    end Update_Link_Markings;
 
-   procedure Invoice_Saved is
+   procedure Assignment_Saved is
    begin
       -- No bank data changed. Do not clear, reload or re-sort the table.
-      -- Deselect the saved row so the brown background is visible.
+      -- Deselect the saved row so the linked background color is visible.
       Update_Link_Markings;
       Table.Select_Row (0);
       Delete_Status.Set_Text ("");
       Update_Copy_Value;
-   end Invoice_Saved;
+   end Assignment_Saved;
 
    procedure Refresh_Table is
       Account_Id : constant Id_Type := Selected_Account;
@@ -278,7 +278,7 @@ package body IMO.GUI.Bank_Transactions is
       Refresh_Table;
    end Refresh;
 
-   function Selected_Invoice_Source return Bank_Transaction_Record_Type is
+   function Selected_Source (For_Payment : Boolean) return Bank_Transaction_Record_Type is
       Row : constant Natural := Table.Selected_Row;
       Invoices : IMO.Invoices.Invoice_List_Type;
       Payments : IMO.Payments.Payment_List_Type;
@@ -289,8 +289,12 @@ package body IMO.GUI.Bank_Transactions is
       declare
          Tx : constant Bank_Transaction_Record_Type := Visible_Items.Element (Positive (Row));
       begin
-         if not Tx.Booked or else Tx.Amount >= 0.0 or else To_String (Tx.Currency) /= "EUR" then
-            raise Data_Error with "Bitte eine gebuchte EUR-Ausgabe auswählen.";
+         if not Tx.Booked or else To_String (Tx.Currency) /= "EUR"
+           or else (if For_Payment then Tx.Amount <= 0.0 else Tx.Amount >= 0.0)
+         then
+            raise Data_Error with
+              (if For_Payment then "Bitte eine gebuchte EUR-Einnahme auswählen."
+               else "Bitte eine gebuchte EUR-Ausgabe auswählen.");
          end if;
          Invoices.Load;
          for Invoice of Invoices loop
@@ -306,13 +310,19 @@ package body IMO.GUI.Bank_Transactions is
          end loop;
          return Tx;
       end;
-   end Selected_Invoice_Source;
+   end Selected_Source;
 
-   procedure Show_Invoice_Error (Message : String) is
+   function Selected_Invoice_Source return Bank_Transaction_Record_Type is
+     (Selected_Source (For_Payment => False));
+
+   function Selected_Payment_Source return Bank_Transaction_Record_Type is
+     (Selected_Source (For_Payment => True));
+
+   procedure Show_Assignment_Error (Message : String) is
    begin
       Delete_Status.Set_Foreground ((180, 35, 35));
       Delete_Status.Set_Text (Message);
-   end Show_Invoice_Error;
+   end Show_Assignment_Error;
 
    overriding procedure On_Click (Item : in out Delete_All_Button_Type) is
       pragma Unreferenced (Item);
@@ -343,7 +353,7 @@ package body IMO.GUI.Bank_Transactions is
    end On_Click;
 
    procedure Build (Parent : in out NAT.GUI.Panels.Panel_Type;
-                    New_Invoice_Button : in out NAT.GUI.Buttons.Button_Type'Class) is
+                    New_Invoice_Button, New_Payment_Button : in out NAT.GUI.Buttons.Button_Type'Class) is
    begin
       Card.Create (Parent);
       Card.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 16, Spacing => 8);
@@ -391,6 +401,10 @@ package body IMO.GUI.Bank_Transactions is
       Copy_Value.Set_Expansion (Horizontal => True, Vertical => False);
       Delete_Row.Create (Card, Expand => False);
       Delete_Row.Set_Layout (NAT.GUI.Layout.Horizontal, Padding => 0, Spacing => 8);
+      New_Payment_Button.Create (Delete_Row, "Neue Zahlung erstellen");
+      New_Payment_Button.Set_Expansion (Horizontal => False, Vertical => False);
+      New_Payment_Button.Set_Background ((41, 90, 130));
+      New_Payment_Button.Set_Foreground (White);
       New_Invoice_Button.Create (Delete_Row, "Neue Rechnung erstellen");
       New_Invoice_Button.Set_Expansion (Horizontal => False, Vertical => False);
       New_Invoice_Button.Set_Background ((41, 90, 130));

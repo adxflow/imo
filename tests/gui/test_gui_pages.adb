@@ -57,11 +57,11 @@ procedure Test_GUI_Pages is
    Field : IMO.GUI.Components.Field.Entry_Field_Type;
    Choice : IMO.GUI.Components.Selector.Selector_Field_Type;
    Allocatable : NAT.GUI.Checkboxes.Checkbox_Type;
-   New_Invoice_Button : NAT.GUI.Buttons.Button_Type;
+   New_Invoice_Button, New_Payment_Button : NAT.GUI.Buttons.Button_Type;
 
    procedure Build_Bank_Page (Parent : in out NAT.GUI.Panels.Panel_Type) is
    begin
-      IMO.GUI.Bank_Transactions.Build (Parent, New_Invoice_Button);
+      IMO.GUI.Bank_Transactions.Build (Parent, New_Invoice_Button, New_Payment_Button);
    end Build_Bank_Page;
 
    procedure Check (Condition : Boolean; Message : String) is

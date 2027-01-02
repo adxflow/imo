@@ -122,6 +122,62 @@ begin
    Add_Transaction (Day ("2026-02-10"), 200.00); -- two active leases
    Add_Transaction (Day ("2026-07-01"), 100.00); -- no active lease
 
+   -- The new user-confirmed single-payment path shares the same eligibility
+   -- and matching rules. Drafts are not persisted until Save.
+   Transactions.Load;
+   for Record_Item of Transactions loop
+      if Record_Item.Amount = 850.50 and then Record_Item.Booked then
+         declare
+            Tx : Bank_Transaction_Type;
+            Draft, Duplicate : Payment_Type;
+         begin
+            Tx.Open (Record_Item.Id);
+            Check (Suggested_Lease_Id (Tx) = First_Lease.Get_Id, "unique lease suggestion");
+            Draft.Create (First_Lease, Tx);
+            Duplicate.Create (First_Lease, Tx);
+            Check (Draft.Get_Id = No_Id and then Draft.Get_Bank_Transaction_Id = Tx.Get_Id
+                   and then Draft.Get_Date = Tx.Get_Booking_Date
+                   and then Draft.Get_Amount = Tx.Get_Amount, "linked unsaved draft populated");
+            Payments.Load;
+            Check (Payments.Count = 1, "two drafts did not insert payments");
+            Draft.Save;
+            begin
+               Duplicate.Save;
+               raise Program_Error with "duplicate draft persisted";
+            exception
+               when IMO.Data_Error => null;
+            end;
+            Draft.Delete;
+            Duplicate.Save;
+            Duplicate.Delete;
+         end;
+         exit;
+      end if;
+   end loop;
+   for Record_Item of Transactions loop
+      if Record_Item.Amount in 200.00 | 900.00 then
+         declare
+            Tx : Bank_Transaction_Type;
+         begin
+            Tx.Open (Record_Item.Id);
+            Check (Suggested_Lease_Id (Tx) = No_Id, "ambiguous or unknown source needs manual lease");
+         end;
+      elsif Record_Item.Amount < 0.0 then
+         declare
+            Tx : Bank_Transaction_Type;
+            Draft : Payment_Type;
+         begin
+            Tx.Open (Record_Item.Id);
+            begin
+               Draft.Create (First_Lease, Tx);
+               raise Program_Error with "expense accepted as payment";
+            exception
+               when IMO.Data_Error => null;
+            end;
+         end;
+      end if;
+   end loop;
+
    Assign_Bank_Transactions (Result);
    Check (Result.Created = 3 and then Result.Already_Linked = 0 and then Result.Manual_Match = 1
           and then Result.Unmatched = 2 and then Result.Ambiguous = 1 and then Result.Ineligible = 3,

@@ -56,15 +56,18 @@ package body IMO.GUI.Main is
       type Build_Handler is not null access procedure (Parent : in out NAT.GUI.Panels.Panel_Type);
       type Refresh_Handler is not null access procedure;
 
-      -- Cross-page navigation remains the shell's responsibility. The bank
-      -- page owns the selected source and renders this shell-owned button.
-      type Invoice_Request_Button is new NAT.GUI.Buttons.Button_Type with null record;
-      overriding procedure On_Click (Item : in out Invoice_Request_Button);
-      New_Invoice_Button : Invoice_Request_Button;
+      -- The shell owns the window and modal requests. The bank page owns
+      -- the selected source, table and button placement.
+      type Bank_Request_Button is new NAT.GUI.Buttons.Button_Type with record
+         For_Payment : Boolean := False;
+      end record;
+      overriding procedure On_Click (Item : in out Bank_Request_Button);
+      New_Invoice_Button, New_Payment_Button : Bank_Request_Button;
 
       procedure Build_Bank_Transactions (Parent : in out NAT.GUI.Panels.Panel_Type) is
       begin
-         IMO.GUI.Bank_Transactions.Build (Parent, New_Invoice_Button);
+         New_Payment_Button.For_Payment := True;
+         IMO.GUI.Bank_Transactions.Build (Parent, New_Invoice_Button, New_Payment_Button);
       end Build_Bank_Transactions;
 
       type Page_Descriptor is record
@@ -236,20 +239,22 @@ package body IMO.GUI.Main is
          Window.End_Update;
       end Navigate;
 
-      overriding procedure On_Click (Item : in out Invoice_Request_Button) is
-         pragma Unreferenced (Item);
+      overriding procedure On_Click (Item : in out Bank_Request_Button) is
          Source : IMO.Bank_Transactions.Bank_Transaction_Record_Type;
+         Saved : Boolean;
       begin
-         begin
-            Source := IMO.GUI.Bank_Transactions.Selected_Invoice_Source;
-         exception
-            when E : others =>
-               IMO.GUI.Bank_Transactions.Show_Invoice_Error (Ada.Exceptions.Exception_Message (E));
-               return;
-         end;
-         if IMO.GUI.Invoices.Create_From_Bank_Transaction (Window, Source) then
-            IMO.GUI.Bank_Transactions.Invoice_Saved;
+         Source :=
+           (if Item.For_Payment then IMO.GUI.Bank_Transactions.Selected_Payment_Source
+            else IMO.GUI.Bank_Transactions.Selected_Invoice_Source);
+         Saved :=
+           (if Item.For_Payment then IMO.GUI.Payments.Create_From_Bank_Transaction (Window, Source)
+            else IMO.GUI.Invoices.Create_From_Bank_Transaction (Window, Source));
+         if Saved then
+            IMO.GUI.Bank_Transactions.Assignment_Saved;
          end if;
+      exception
+         when E : others =>
+            IMO.GUI.Bank_Transactions.Show_Assignment_Error (Ada.Exceptions.Exception_Message (E));
       end On_Click;
 
       procedure Add_Navigation (Kind : Page_Kind) is

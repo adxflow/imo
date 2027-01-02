@@ -1,6 +1,7 @@
 with IMO.Types; use IMO.Types;
 with IMO.Model.Payments; use IMO.Model.Payments;
 with IMO.Leases; use IMO.Leases;
+with IMO.Bank_Transactions;
 
 package IMO.Payments is
    subtype Payment_Record_Type is Model.Payments.Payment_Record_Type;
@@ -17,6 +18,18 @@ package IMO.Payments is
    type Payment_Type is new Object_Type with private;
 
    procedure Create (Item : in out Payment_Type; Lease : Lease_Type)
+     with Pre'Class  => Is_Unbound (Item) or else
+                       raise State_Error with "Object is already bound",
+          Post'Class => Is_Current (Item) and then Get_Id (Object_Type'Class (Item)) = No_Id;
+
+   -- Suggest a lease only when the source IBAN identifies exactly one
+   -- lease active on the booking day. An explicit selection is still allowed.
+   function Suggested_Lease_Id (Transaction : IMO.Bank_Transactions.Bank_Transaction_Type)
+     return Id_Type;
+
+   -- Prepare an unsaved linked payment from a saved, unassigned EUR income.
+   procedure Create (Item : in out Payment_Type; Lease : Lease_Type;
+                     Transaction : IMO.Bank_Transactions.Bank_Transaction_Type)
      with Pre'Class  => Is_Unbound (Item) or else
                        raise State_Error with "Object is already bound",
           Post'Class => Is_Current (Item) and then Get_Id (Object_Type'Class (Item)) = No_Id;

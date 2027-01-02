@@ -5,15 +5,16 @@ with Ada.Calendar.Formatting;
 with Ada.Containers.Vectors;
 with Ada.Exceptions;
 with NAT.GUI.Buttons;
+with NAT.GUI.Dialogs;
 with NAT.GUI.Labels;
 with NAT.GUI.Layout;
 with NAT.GUI.Selectors;
 with NAT.GUI.Styles;
 with IMO.Payments;
+with IMO.Bank_Transactions;
 with IMO.Leases;
 with IMO.GUI.Components.Selector; use IMO.GUI.Components.Selector;
 with IMO.GUI.Components.Lease_Selector;
-with IMO.GUI.Components.Dialog;
 with IMO.GUI.Components.Field; use IMO.GUI.Components.Field;
 with IMO.GUI.Components.Editor; use IMO.GUI.Components.Editor;
 with IMO.GUI.Components.Table;
@@ -22,22 +23,15 @@ with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
 package body IMO.GUI.Payments is
    Items : IMO.Payments.Payment_List_Type;
-   Table_Card, Assignment_Row : NAT.GUI.Panels.Panel_Type;
+   Table_Card : NAT.GUI.Panels.Panel_Type;
    Filter_Row, Lease_Filter_Panel, Year_Filter_Panel : NAT.GUI.Panels.Panel_Type;
-   Filter_Label, Year_Label, Count_Label : NAT.GUI.Labels.Label_Type;
+   Filter_Label, Year_Label, Count_Label, Total_Label : NAT.GUI.Labels.Label_Type;
    type Filter_Type is new NAT.GUI.Selectors.Selector_Type with null record;
    overriding procedure On_Change (Item : in out Filter_Type);
    Lease_Filter, Year_Filter : Filter_Type;
    Filter_Leases : IMO.Leases.Lease_List_Type;
    package Year_Vectors is new Ada.Containers.Vectors (Positive, Ada.Calendar.Year_Number);
    Filter_Years : Year_Vectors.Vector;
-   type Delete_All_Button_Type is new NAT.GUI.Buttons.Button_Type with null record;
-   overriding procedure On_Click (Item : in out Delete_All_Button_Type);
-   Delete_All_Button : Delete_All_Button_Type;
-   Action_Status : NAT.GUI.Labels.Label_Type;
-   type Assignment_Button_Type is new NAT.GUI.Buttons.Button_Type with null record;
-   overriding procedure On_Click (Item : in out Assignment_Button_Type);
-   Assignment_Button : Assignment_Button_Type;
    type Payment_Table_Type is new IMO.GUI.Components.Table.Table_Type with null record;
    overriding procedure On_Column_Click (Item : in out Payment_Table_Type; Column : Positive);
    Table : Payment_Table_Type;
@@ -133,6 +127,7 @@ package body IMO.GUI.Payments is
 
    procedure Render_Table (Select_Id : Id_Type := No_Id) is
       Selected : Natural := 0;
+      Total : Amount_Type := 0.0;
    begin
       Sorting.Sort (IMO.Payments.Payment_Vectors.Vector (Items));
       Table.Clear;
@@ -144,9 +139,11 @@ package body IMO.GUI.Payments is
                          Item.Reference,
                          Item.Info,
                          Text (if Item.Bank_Transaction_Id = No_Id then "" else Image (Item.Bank_Transaction_Id))));
+         Total := Total + Item.Amount;
          if Item.Id = Select_Id then Selected := Table.Row_Count; end if;
       end loop;
       Table.Select_Row (Selected);
+      Total_Label.Set_Text ("Gesamt: " & Money_Image (Total) & " €");
    end Render_Table;
 
    overriding procedure On_Column_Click (Item : in out Payment_Table_Type; Column : Positive) is
@@ -176,7 +173,6 @@ package body IMO.GUI.Payments is
       Render_Table;
       Reset_Form;
       Count_Label.Set_Text (Payment_Count (Items.Count));
-      Action_Status.Set_Text ("");
    end Refresh_Table;
 
    overriding procedure On_Change (Item : in out Filter_Type) is
@@ -224,66 +220,23 @@ package body IMO.GUI.Payments is
       Refresh_Table;
    end Refresh;
 
-   overriding procedure On_Click (Item : in out Delete_All_Button_Type) is
-      pragma Unreferenced (Item);
-      Visible : constant IMO.Payments.Payment_List_Type := Items;
-      Lease_Id : constant Id_Type := Selected_Lease_Id;
-      Year : constant Natural := Selected_Year;
-      Scope : constant String :=
-        "Mietvertrag: " & (if Lease_Id = No_Id then "Alle" else Lease_Field.Get_Caption (Lease_Id)) &
-        "; Jahr: " & (if Year = 0 then "Alle" else Image (Year));
-   begin
-      Action_Status.Set_Text ("");
-      if Visible.Is_Empty then
-         Action_Status.Set_Foreground (Muted);
-         Action_Status.Set_Text ("Keine Zahlungen in der aktuellen Auswahl.");
-         return;
-      end if;
-      if not IMO.GUI.Components.Dialog.Confirm_Delete
-        ((if Visible.Count = 1 then "Die angezeigte Zahlung wirklich löschen? "
-          else "Alle " & Image (Visible.Count) & " angezeigten Zahlungen wirklich löschen? ") &
-         Scope & ". Die Bankumsätze bleiben erhalten.")
-      then
-         return;
-      end if;
-      IMO.Payments.Delete_Payments (Visible);
-      Refresh;
-      Action_Status.Set_Foreground (Green);
-      Action_Status.Set_Text (Payment_Count (Visible.Count) & " gelöscht.");
-   exception
-      when E : others =>
-         Action_Status.Set_Foreground ((180, 35, 35));
-         Action_Status.Set_Text (Ada.Exceptions.Exception_Message (E));
-   end On_Click;
-
-   overriding procedure On_Click (Item : in out Assignment_Button_Type) is
-      pragma Unreferenced (Item);
-      Result : IMO.Payments.Assignment_Result_Type;
-   begin
-      Action_Status.Set_Text ("");
-      IMO.Payments.Assign_Bank_Transactions (Result);
-      Refresh;
-      Action_Status.Set_Foreground (Green);
-      Action_Status.Set_Text
-        (Image (Result.Created) & " neu, " & Image (Result.Already_Linked) & " zugeordnet, " &
-         Image (Result.Manual_Match) & " möglicherweise manuell, " &
-         Image (Result.Unmatched) & " ohne Treffer, " & Image (Result.Ambiguous) &
-         " mehrdeutig, " & Image (Result.Ineligible) & " nicht relevant.");
-   exception
-      when E : others =>
-         Action_Status.Set_Foreground ((180, 35, 35));
-         Action_Status.Set_Text (Ada.Exceptions.Exception_Message (E));
-   end On_Click;
-
-   function Save_Entity return Boolean is
+   -- Both the ordinary editor and the modal bank draft use this path.
+   function Save_Payment
+     (Lease_Field : in out Selector_Field_Type;
+      Date_Field, Amount_Field, Reference_Field, Info_Field : in out Entry_Field_Type;
+      Editor_Id : Id_Type := No_Id; Source_Id : Id_Type := No_Id)
+      return Boolean is
       Item : IMO.Payments.Payment_Type;
       Lease : IMO.Leases.Lease_Type;
       Lease_Id : constant Id_Type := Lease_Field.Get_Id;
       Date_Value : Time_Type := No_Time;
       Amount_Value : Amount_Type := 0.0;
    begin
-      Clear_Errors;
-      Editor.Set_Status ("");
+      Lease_Field.Clear_Error;
+      Date_Field.Clear_Error;
+      Amount_Field.Clear_Error;
+      Reference_Field.Clear_Error;
+      Info_Field.Clear_Error;
       if Lease_Id = No_Id then
          Lease_Field.Set_Error ("Bitte auswählen");
       end if;
@@ -316,7 +269,16 @@ package body IMO.GUI.Payments is
 
       if Editor_Id = No_Id then
          Lease.Open (Lease_Id);
-         Item.Create (Lease);
+         if Source_Id = No_Id then
+            Item.Create (Lease);
+         else
+            declare
+               Source : IMO.Bank_Transactions.Bank_Transaction_Type;
+            begin
+               Source.Open (Source_Id);
+               Item.Create (Lease, Source);
+            end;
+         end if;
       else
          Item.Open (Editor_Id);
          if Item.Get_Lease_Id /= Lease_Id then
@@ -330,7 +292,95 @@ package body IMO.GUI.Payments is
       Item.Set_Info (Info_Field.Get_Text);
       Item.Save;
       return True;
+   end Save_Payment;
+
+   function Save_Entity return Boolean is
+   begin
+      Editor.Set_Status ("");
+      return Save_Payment
+        (Lease_Field, Date_Field, Amount_Field, Reference_Field, Info_Field, Editor_Id);
    end Save_Entity;
+
+   function Create_From_Bank_Transaction
+     (Parent : in out NAT.GUI.Windows.Window_Type'Class;
+      Transaction : IMO.Bank_Transactions.Bank_Transaction_Record_Type)
+      return Boolean is
+      use NAT.GUI.Dialogs;
+      Dialog : Dialog_Type;
+      Body_Panel, Fields, Actions, Spacer : NAT.GUI.Panels.Panel_Type;
+      Lease : Selector_Field_Type;
+      Date_Field, Amount, Reference, Info : Entry_Field_Type;
+      Status : NAT.GUI.Labels.Label_Type;
+      Source : IMO.Bank_Transactions.Bank_Transaction_Type;
+      Suggested_Id : Id_Type;
+
+      type Save_Button_Type is new NAT.GUI.Buttons.Button_Type with null record;
+      overriding procedure On_Click (Item : in out Save_Button_Type);
+      type Cancel_Button_Type is new NAT.GUI.Buttons.Button_Type with null record;
+      overriding procedure On_Click (Item : in out Cancel_Button_Type);
+      Save_Button : Save_Button_Type;
+      Cancel_Button : Cancel_Button_Type;
+
+      overriding procedure On_Click (Item : in out Save_Button_Type) is
+         pragma Unreferenced (Item);
+      begin
+         Status.Set_Text ("");
+         if Save_Payment
+           (Lease, Date_Field, Amount, Reference, Info, Source_Id => Transaction.Id)
+         then
+            Dialog.End_Modal (Accepted);
+         else
+            Status.Set_Text ("Bitte die markierten Felder prüfen.");
+         end if;
+      exception
+         when E : IMO.Data_Error | IMO.Not_Found | IMO.State_Error =>
+            Status.Set_Text (Ada.Exceptions.Exception_Message (E));
+         when Constraint_Error =>
+            Status.Set_Text ("Bitte gültige Eingabewerte verwenden.");
+      end On_Click;
+
+      overriding procedure On_Click (Item : in out Cancel_Button_Type) is
+         pragma Unreferenced (Item);
+      begin
+         Dialog.End_Modal (Cancelled);
+      end On_Click;
+   begin
+      Source.Open (Transaction.Id);
+      Suggested_Id := IMO.Payments.Suggested_Lease_Id (Source);
+      Dialog.Create (Parent,
+        "Neue Zahlung aus Kontoumsatz #" & Image (Transaction.Id), 640, 480);
+      Body_Panel.Create (Dialog);
+      Body_Panel.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 16, Spacing => 12);
+      Fields.Create (Body_Panel, Expand => False);
+      Fields.Set_Expansion (Horizontal => True, Vertical => False);
+      Fields.Set_Layout (NAT.GUI.Layout.Grid, Padding => 0, Spacing => 10, Columns => 2);
+
+      Lease.Create (Fields, "Mietvertrag");
+      IMO.GUI.Components.Lease_Selector.Load (Lease);
+      Lease.Set_Id (Suggested_Id);
+      Date_Field.Create (Fields, "Datum (JJJJ-MM-TT)");
+      Amount.Create (Fields, "Betrag (€)");
+      Reference.Create (Fields, "Verwendungszweck");
+      Info.Create (Fields, "Info");
+      Date_Field.Set_Text (Date_Image (Source.Get_Booking_Date));
+      Amount.Set_Text (Money_Image (Source.Get_Amount));
+      Reference.Set_Text (Source.Get_Purpose);
+
+      Status.Create (Body_Panel,
+        (if Suggested_Id = No_Id then
+           "Kein eindeutiger Mietvertrag gefunden. Bitte manuell auswählen."
+         else "Mietvertrag anhand der IBAN und des Buchungstags vorgeschlagen. Bitte prüfen."));
+      Style_Label (Status, Muted);
+      Actions.Create (Body_Panel, Expand => False);
+      Actions.Set_Layout (NAT.GUI.Layout.Horizontal, Padding => 0, Spacing => 8);
+      Spacer.Create (Actions);
+      Cancel_Button.Create (Actions, "Abbrechen");
+      Save_Button.Create (Actions, "Speichern");
+      Save_Button.Set_Background ((41, 90, 130));
+      Save_Button.Set_Foreground (White);
+      Save_Button.Set_Font_Weight (NAT.GUI.Styles.Bold);
+      return Dialog.Show_Modal = Accepted;
+   end Create_From_Bank_Transaction;
 
    procedure Delete_Entity is
       Item : IMO.Payments.Payment_Type;
@@ -366,9 +416,13 @@ package body IMO.GUI.Payments is
       Style_Label (Year_Label, Muted);
       Year_Filter.Create (Year_Filter_Panel);
       Year_Filter.Set_Minimum_Size (100);
+      Total_Label.Create (Filter_Row, "Gesamt: 0,00 €");
+      Total_Label.Set_Expansion (Horizontal => True, Vertical => False);
+      Total_Label.Set_Text_Alignment (NAT.GUI.Styles.Right);
+      Total_Label.Set_Font_Weight (NAT.GUI.Styles.Bold);
+      Total_Label.Set_Foreground (Navy);
       Table.Create (Table_Card);
       Style_Table (Table);
-      Ascending := True;
       Table.Add_Column ("ID", 55);
       Table.Add_Column ("Mietvertrag", 140);
       Table.Add_Column (Date_Header, 120, Clickable => True);
@@ -376,21 +430,8 @@ package body IMO.GUI.Payments is
       Table.Add_Column ("Verwendungszweck", 140);
       Table.Add_Column ("Info", 140);
       Table.Add_Column ("Kontoumsatz", 110);
-      Assignment_Row.Create (Table_Card, Expand => False);
-      Assignment_Row.Set_Layout (NAT.GUI.Layout.Horizontal, Padding => 0, Spacing => 8);
-      Assignment_Button.Create (Assignment_Row, "Bankumsätze zuordnen");
-      Assignment_Button.Set_Expansion (Horizontal => False, Vertical => False);
-      Assignment_Button.Set_Background ((41, 90, 130));
-      Assignment_Button.Set_Foreground (White);
-      Assignment_Button.Set_Font_Weight (NAT.GUI.Styles.Bold);
-      Delete_All_Button.Create (Assignment_Row, "Alle löschen");
-      Delete_All_Button.Set_Expansion (Horizontal => False, Vertical => False);
-      Delete_All_Button.Set_Background ((180, 35, 35));
-      Delete_All_Button.Set_Foreground (White);
       Count_Label.Create (Table_Card, "");
       Style_Label (Count_Label, Muted);
-      Action_Status.Create (Table_Card, "");
-      Style_Label (Action_Status, Muted);
       Editor.Create (Parent, "Neue Zahlung", Perform'Access);
       Editor.Add_Selector (Lease_Field, "Mietvertrag");
       Editor.Add_Field (Date_Field, "Datum (JJJJ-MM-TT)");

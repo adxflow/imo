@@ -314,29 +314,29 @@ Reimport is possible; detached payments participate in the existing
 conservative manual-match rule, so review assignments after reimport. Do not
 create duplicate invoices for detached expenses after reimport.
 
-On the existing **Zahlungen** page, **Bankumsätze zuordnen** creates payments
-for positive booked EUR transactions with a valid payer IBAN matching exactly
-one lease active on the booking date. Potential manual duplicates (same
-lease, amount, and booking or value month) and ambiguous matches are skipped
-and counted. The amount is not compared with the rent demand. Payments use
-the booking date and purpose; a nullable unique foreign key to the source
-transaction prevents duplicate assignment. The button can safely be run
-again, including after a restart. Manual payments remain editable/deletable
-and carry no source ID; edits to linked payments preserve their source.
-Deleting an assigned payment allows its bank transaction to be assigned again
-on the next explicit run. Review the generated payments, as an IBAN match
-alone does not distinguish rent from other incoming transfers.
+Select an unassigned positive booked EUR transaction and click **Neue Zahlung
+erstellen** in **Kontoumsätze** to open a modal payment form. The booking date,
+amount and purpose are prefilled. The payer IBAN and booking day suggest a lease
+only when exactly one active lease matches; otherwise select it manually.
+Review the fields and the lease before saving. Saving creates one payment
+with the unique optional source ID, closes the dialog and highlights that
+transaction in yellow without rebuilding or re-sorting the bank table.
+Cancelling makes no changes. The typed `Payment.Create (Lease, Transaction)`
+overload and Save validate eligibility and prevent duplicate or conflicting
+source links; manual payments remain editable/deletable with no source ID.
+Deleting a linked payment releases its source.
 
 Filter the payments table by **Mietvertrag** and **Jahr** (newest year first).
-Payments initially show the oldest date first, as in the bank transactions
-table. Click **Datum ↑/↓** to reverse the typed date/ID order. Filters retain
-the active sort direction; sorting preserves the selected payment and editor
-contents. **Alle löschen** confirms the displayed count and filter
-scope and deletes exactly the visible snapshot in one transaction. With both
-filters set to **Alle**, it deletes all payments. The bank transactions,
-leases and other records are retained. The selected year remains selected
-even after its last payment is deleted. Missing or changed snapshot records
-abort the entire deletion; reassigning bank transactions remains explicit.
+Both filters initially show **Alle**. The total at the top right sums the
+visible payments exactly. Payments initially show the oldest date first;
+click **Datum ↑/↓** to reverse the typed date/ID order. Sorting preserves the
+selected payment and unsaved editor contents; filters and sort direction are
+retained on refresh. Individual edits and deletion remain available.
+The old GUI batch assignment and batch deletion buttons have been removed.
+The existing programmatic batch APIs remain available for compatibility,
+including their conservative manual-duplicate checks and atomic deletion.
+Reimport alone never creates or re-links a payment; review detached payments
+before creating another payment from a reimported transaction.
 
 ```sh
 ./build.sh

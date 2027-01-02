@@ -143,7 +143,7 @@ def check_payment_filters(page):
     # 2026 bank payments. The filter selects the editor's default lease too.
     page = save_fields(page, ("2027-01-04", "33", "Year 2027", ""), ("1", "1", "1"))
     page = save_fields(page, ("2025-01-04", "44", "Year 2025", ""), ("1", "1", "2"))
-    assert "4 Zahlungen" in page
+    assert "4 Zahlungen" in page and "Gesamt: 1778,00 €" in page
     rows = transaction_rows(page)
     assert "Datum ↑" in page
     assert [row[2] for row in rows] == ["2025-01-04", "2026-01-02", "2026-01-02", "2027-01-04"]
@@ -167,41 +167,79 @@ def check_payment_filters(page):
     assert "1 Zahlung" in page and "<td>44,00</td>" in page and "Datum ↓" in page
     page = choose(page, 1, 3)  # 2026
     assert "0 Zahlungen" in page and "<td>44,00</td>" not in page
-    page = click(page, "Alle löschen")
-    assert "Keine Zahlungen in der aktuellen Auswahl." in page
-    assert "<dialog id='nat-confirm'" not in page
+    assert "Gesamt: 0,00 €" in page
+    assert ">Alle löschen</button>" not in page and ">Bankumsätze zuordnen</button>" not in page
     page = choose(page, 0, 2)  # first lease, 2026 retained
     assert "2 Zahlungen" in page and page.count("<td>850,50</td>") == 2
+    assert "Gesamt: 1701,00 €" in page
     assert "Datum ↓" in page and transaction_rows(page) == rows[1:3][::-1]
     page = column_click(page, 3)
     assert "Datum ↑" in page and transaction_rows(page) == rows[1:3]
-    page = select_row(page, "850,50")
-    assert re.search(r"<input type='text'[^>]*value='850,50'", page)
-    dialog = click(page, "Alle löschen")
-    assert "Alle 2 angezeigten Zahlungen wirklich löschen?" in dialog
-    assert "Jahr: 2026" in dialog and "Die Bankumsätze bleiben erhalten." in dialog
+    # The single-record editor still supports manual deletion.
+    page = choose(page, 1, 1)
+    page = select_row(page, "Year 2027")
+    dialog = click(page, "Löschen")
     page = answer(dialog, "cancel")
-    assert page.count("<td>850,50</td>") == 2
-    dialog = click(page, "Alle löschen")
-    page = answer(dialog, "accept")
-    assert "2 Zahlungen gelöscht." in page and "0 Zahlungen" in page
-    assert "<option value='3' selected>2026</option>" in page
-    answer(dialog, "accept", expected_status=404)
-    page = choose(page, 1, 1)  # all years, first lease retained
-    assert "1 Zahlung" in page and "<td>33,00</td>" in page
-    page = choose(page, 0, 1)  # all leases
-    assert "2 Zahlungen" in page and "<td>44,00</td>" in page
-    dialog = click(page, "Alle löschen")
-    assert "Mietvertrag: Alle; Jahr: Alle" in dialog
-    page = answer(dialog, "accept")
-    assert "2 Zahlungen gelöscht." in page and "0 Zahlungen" in page
-    page = click(page, "Kontoumsätze")
-    assert "6 Kontoumsätze" in page
-    assert highlighted_transactions(page) == set()
-    page = click(page, "Zahlungen")
-    page = click(page, "Bankumsätze zuordnen")
-    assert "2 neu, 0 zugeordnet" in page and page.count("<td>850,50</td>") == 2
+    assert "Gesamt: 1734,00 €" in page
+    page = answer(click(page, "Löschen"), "accept")
+    assert "Gesamt: 1701,00 €" in page
+    page = choose(page, 0, 3)
+    page = select_row(page, "Year 2025")
+    page = answer(click(page, "Löschen"), "accept")
+    assert "0 Zahlungen" in page and "Gesamt: 0,00 €" in page
+    page = choose(page, 0, 1)
+    assert "2 Zahlungen" in page and "Gesamt: 1701,00 €" in page
     return page
+
+
+def create_matching_payments(page, check_cancel=False):
+    page = click(page, "Kontoumsätze")
+    if check_cancel:
+        page = click(page, "Neue Zahlung erstellen")
+        assert "Bitte zuerst einen Kontoumsatz auswählen." in page
+        page = select_row(page, "Gebühr")
+        page = click(page, "Neue Zahlung erstellen")
+        assert "Bitte eine gebuchte EUR-Einnahme auswählen." in page
+        page = column_click(page, 3)
+    ids = [row[0] for row in transaction_rows(page) if row[5] == "850,50"]
+    assert len(ids) == 2
+    for i, source_id in enumerate(ids):
+        page = select_row(page, source_id)
+        original = page
+        page = click(page, "Neue Zahlung erstellen")
+        background, modal = page.split("<dialog id='nat-custom'", 1)
+        assert f"Neue Zahlung aus Kontoumsatz #{source_id}" in modal
+        assert "inert aria-hidden='true'" in background
+        assert transaction_rows(background) == transaction_rows(original)
+        assert "Mietvertrag anhand der IBAN" in modal
+        values = form_values(modal)
+        selector = re.search(r"<select name='(v\d+)'", modal).group(1)
+        assert values[selector] == "1"
+        fields = re.findall(r"<input type='text' name='(v\d+)'", modal)
+        assert values[fields[0]] == "2026-01-02" and values[fields[1]] == "850,50"
+        assert "Miete;" in values[fields[2]]
+        if check_cancel and i == 0:
+            page = click(modal, "Abbrechen", path="/dialog-event", **{fields[1]: "1"})
+            assert "<dialog id='nat-custom'" not in page
+            assert transaction_rows(page) == transaction_rows(original)
+            assert not highlighted_transactions(page)
+            page = click(page, "Neue Zahlung erstellen")
+            modal = page.split("<dialog id='nat-custom'", 1)[1]
+            fields = re.findall(r"<input type='text' name='(v\d+)'", modal)
+            page = click(modal, "Speichern", path="/dialog-event", **{fields[1]: "0"})
+            assert "Betrag muss positiv sein" in page and "<dialog id='nat-custom'" in page
+            modal = page.split("<dialog id='nat-custom'", 1)[1]
+            fields = re.findall(r"<input type='text' name='(v\d+)'", modal)
+            page = click(modal, "Speichern", path="/dialog-event", **{fields[1]: "850,50"})
+        else:
+            page = click(modal, "Speichern", path="/dialog-event")
+        assert "<dialog id='nat-custom'" not in page
+        assert transaction_rows(page) == transaction_rows(original)
+        assert len(highlighted_transactions(page)) == i + 1 and source_id in highlighted_transactions(page)
+        page = select_row(page, source_id)
+        page = click(page, "Neue Zahlung erstellen")
+        assert "bereits eine Zahlung zugeordnet" in page
+    return click(page, "Zahlungen")
 
 
 def check_assignment(page, create, persisted):
@@ -218,12 +256,11 @@ def check_assignment(page, create, persisted):
         page = save_fields(page, ("2025-01-01", "2025-12-31", "850", "0", "0", ""), ("1", "1"))
     page = click(page, "Zahlungen")
     if create:
-        page = click(page, "Bankumsätze zuordnen")
-        assert "2 neu, 0 zugeordnet" in page
-        assert page.count("<td>850,50</td>") == 2
-    page = click(page, "Bankumsätze zuordnen")
+        assert "Gesamt: 0,00 €" in page
+        page = create_matching_payments(page, check_cancel=True)
     expected = 2 if create or persisted else 0
-    assert f"0 neu, {expected} zugeordnet" in page
+    assert "Gesamt: " + ("1701,00" if expected else "0,00") + " €" in page
+    assert ">Bankumsätze zuordnen</button>" not in page and ">Alle löschen</button>" not in page
     assert page.count("<td>850,50</td>") == expected
     linked_ids = {row[-1] for row in transaction_rows(page) if row[-1]}
     page = click(page, "Kontoumsätze")
@@ -446,13 +483,16 @@ def check_bank_delete(page):
         page = click(page, "Importieren", **{field: path})
         assert f"{count} neu, 0 bereits vorhanden" in page
     page = click(page, "Zahlungen")
-    page = click(page, "Bankumsätze zuordnen")
-    assert "0 neu, 0 zugeordnet, 2 möglicherweise manuell" in page
-    assert page.count("<td>850,50</td>") == 2
-    # Restore the originally linked state for the subsequent reopen test.
-    page = answer(click(page, "Alle löschen"), "accept")
-    page = click(page, "Bankumsätze zuordnen")
-    assert "2 neu, 0 zugeordnet" in page and page.count("<td>850,50</td>") == 2
+    assert page.count("<td>850,50</td>") == 2 and "Gesamt: 1701,00 €" in page
+    assert all(not row[-1] for row in transaction_rows(page))
+    # Reimport itself creates no payments. Remove the two detached records
+    # individually, then explicitly recreate their links using the dialogs.
+    for row in transaction_rows(page):
+        page = select_row(page, row[0])
+        page = answer(click(page, "Löschen"), "accept")
+    assert "Gesamt: 0,00 €" in page
+    page = create_matching_payments(page)
+    assert "Gesamt: 1701,00 €" in page
     return page
 
 

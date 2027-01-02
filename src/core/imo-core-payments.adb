@@ -1,3 +1,5 @@
+with Ada.Calendar;
+with Ada.Calendar.Formatting;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Database.Payment;
 with IMO.Database.Invoice;
@@ -12,6 +14,87 @@ with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Core.Leases;
 
 package body IMO.Core.Payments is
+
+   type Lease_Match is record
+      Id : Id_Type := No_Id;
+      Count : Natural := 0;
+   end record;
+
+   -- Use the same normalized IBAN and active-lease rule for suggestions
+   -- and the existing programmatic batch API. Never guess on ambiguity.
+   function Match_Lease
+     (Tx : Bank_Transaction_Record_Type; Date : Time_Type;
+      All_Leases : Lease_Vectors.Vector; Tenants : Tenant_Vectors.Vector)
+      return Lease_Match is
+      IBAN : constant String := Bank_Accounts.Normalize_Account (To_String (Tx.Counterparty_IBAN));
+      Match : Lease_Match;
+   begin
+      if not Bank_Accounts.Valid_IBAN (IBAN) then return Match; end if;
+      for Tenant of Tenants loop
+         if Bank_Accounts.Normalize_Account (To_String (Tenant.IBAN)) = IBAN then
+            for Lease of All_Leases loop
+               if Lease.Tenant_Id = Tenant.Id and then Leases.Covers_Period (Lease, Date, Date) then
+                  Match.Count := Match.Count + 1;
+                  Match.Id := Lease.Id;
+               end if;
+            end loop;
+         end if;
+      end loop;
+      return Match;
+   end Match_Lease;
+
+   function Source (Transaction_Id, Payment_Id : Id_Type)
+     return Bank_Transaction_Record_Type is
+   begin
+      if Transaction_Id = No_Id then
+         raise Data_Error with "Kontoumsatz muss zuerst gespeichert werden";
+      end if;
+      declare
+         Tx : constant Bank_Transaction_Record_Type := IMO.Database.Bank_Transaction.Get (Transaction_Id);
+      begin
+         if not Tx.Booked or else Tx.Amount <= 0.0 or else To_String (Tx.Currency) /= "EUR" then
+            raise Data_Error with "Nur gebuchte EUR-Einnahmen können einer Zahlung zugeordnet werden";
+         end if;
+         for Payment of Get_Payment_List loop
+            if Payment.Bank_Transaction_Id = Transaction_Id and then Payment.Id /= Payment_Id then
+               raise Data_Error with "Kontoumsatz ist bereits einer Zahlung zugeordnet";
+            end if;
+         end loop;
+         for Invoice of IMO.Database.Invoice.Get_List loop
+            if Invoice.Bank_Transaction_Id = Transaction_Id then
+               raise Data_Error with "Kontoumsatz ist bereits einer Rechnung zugeordnet";
+            end if;
+         end loop;
+         return Tx;
+      end;
+   end Source;
+
+   function Booking_Day (Tx : Bank_Transaction_Record_Type) return Time_Type is
+      package F renames Ada.Calendar.Formatting;
+      S : constant String := F.Image (Ada.Calendar.Time (Tx.Booking_Date), Time_Zone => 0);
+   begin
+      return Time_Type (F.Value (S (1 .. 10) & " 00:00:00", Time_Zone => 0));
+   end Booking_Day;
+
+   function Suggested_Lease_Id (Transaction_Id : Id_Type) return Id_Type is
+      Tx : constant Bank_Transaction_Record_Type := Source (Transaction_Id, No_Id);
+      Match : constant Lease_Match := Match_Lease
+        (Tx, Booking_Day (Tx), Leases.Get_Lease_List, IMO.Database.Tenant.Get_List);
+   begin
+      return (if Match.Count = 1 then Match.Id else No_Id);
+   end Suggested_Lease_Id;
+
+   function New_From_Bank_Transaction (Lease_Id, Transaction_Id : Id_Type)
+     return Payment_Record_Type is
+   begin
+      Leases.Require_Lease (Lease_Id);
+      declare
+         Tx : constant Bank_Transaction_Record_Type := Source (Transaction_Id, No_Id);
+      begin
+         return (Lease_Id => Lease_Id, Bank_Transaction_Id => Transaction_Id,
+                 Date => Booking_Day (Tx), Amount => Tx.Amount, Reference => Tx.Purpose, others => <>);
+      end;
+   end New_From_Bank_Transaction;
 
    procedure Assign_Bank_Transactions (Result : out Assignment_Result_Type) is
       Stats : Assignment_Result_Type;
@@ -48,8 +131,7 @@ package body IMO.Core.Payments is
 
       procedure Assign (Tx : Bank_Transaction_Record_Type) is
          IBAN : constant String := Bank_Accounts.Normalize_Account (To_String (Tx.Counterparty_IBAN));
-         Lease_Id : Id_Type := No_Id;
-         Matched : Natural := 0;
+         Match : Lease_Match;
       begin
          if Already_Assigned (Tx.Id) then
             Stats.Already_Linked := Stats.Already_Linked + 1;
@@ -77,31 +159,18 @@ package body IMO.Core.Payments is
                return;
          end;
 
-         -- The IBAN can belong to more than one tenant/lease. Count every
-         -- saved lease active on the booking date; never guess between them.
-         for Tenant of Tenants loop
-            if Bank_Accounts.Normalize_Account (To_String (Tenant.IBAN)) = IBAN then
-               for Lease of All_Leases loop
-                  if Lease.Tenant_Id = Tenant.Id and then
-                    Leases.Covers_Period (Lease, Tx.Booking_Date, Tx.Booking_Date)
-                  then
-                     Matched := Matched + 1;
-                     Lease_Id := Lease.Id;
-                  end if;
-               end loop;
-            end if;
-         end loop;
-         if Matched = 0 then
+         Match := Match_Lease (Tx, Tx.Booking_Date, All_Leases, Tenants);
+         if Match.Count = 0 then
             Stats.Unmatched := Stats.Unmatched + 1;
-         elsif Matched > 1 then
+         elsif Match.Count > 1 then
             Stats.Ambiguous := Stats.Ambiguous + 1;
-         elsif Manual_Payment_Exists (Lease_Id, Tx) then
+         elsif Manual_Payment_Exists (Match.Id, Tx) then
             -- Be conservative with earlier manual entries (which may have
             -- been dated to the first of the month). Do not overwrite them.
             Stats.Manual_Match := Stats.Manual_Match + 1;
          else
             New_Payments.Append (Payment_Record_Type'
-              (Lease_Id => Lease_Id, Date => Tx.Booking_Date, Amount => Tx.Amount,
+              (Lease_Id => Match.Id, Date => Tx.Booking_Date, Amount => Tx.Amount,
                Reference => Tx.Purpose, Bank_Transaction_Id => Tx.Id, others => <>));
          end if;
       end Assign;
@@ -122,12 +191,29 @@ package body IMO.Core.Payments is
    procedure Save_Payment (Item : in out Payment_Record_Type) is
    begin
       Leases.Require_Lease (Item.Lease_Id);
-      if Item.Id /= No_Id and then Get_Payment (Item.Id).Lease_Id /= Item.Lease_Id then
-         raise Data_Error with "Payment cannot be moved to another Lease";
+      if Item.Id /= No_Id then
+         declare
+            Previous : constant Payment_Record_Type := Get_Payment (Item.Id);
+         begin
+            if Previous.Lease_Id /= Item.Lease_Id then
+               raise Data_Error with "Payment cannot be moved to another Lease";
+            end if;
+            if Previous.Bank_Transaction_Id /= Item.Bank_Transaction_Id then
+               raise Data_Error with "Payment source has changed; reopen the payment";
+            end if;
+         end;
       end if;
       Leases.Require_Date (Item.Date);
       if Item.Amount <= 0.0 then
          raise Data_Error with "Payment amount must be positive";
+      end if;
+      if Item.Bank_Transaction_Id /= No_Id then
+         declare
+            Tx : constant Bank_Transaction_Record_Type := Source (Item.Bank_Transaction_Id, Item.Id);
+            pragma Unreferenced (Tx);
+         begin
+            null;
+         end;
       end if;
       IMO.Database.Payment.Save (Item);
    end Save_Payment;

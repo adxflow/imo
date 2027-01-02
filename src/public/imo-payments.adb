@@ -18,6 +18,18 @@ package body IMO.Payments is
       Item.Session := Session;
    end Create;
 
+   function Suggested_Lease_Id (Transaction : IMO.Bank_Transactions.Bank_Transaction_Type)
+     return Id_Type is
+     (Core.Payments.Suggested_Lease_Id (Transaction.Get_Id));
+
+   procedure Create (Item : in out Payment_Type; Lease : Leases.Lease_Type;
+                     Transaction : IMO.Bank_Transactions.Bank_Transaction_Type) is
+      Session : constant Session_Type := Prepare_Bind (Item);
+   begin
+      Item.Data := Core.Payments.New_From_Bank_Transaction (Lease.Get_Id, Transaction.Get_Id);
+      Item.Session := Session;
+   end Create;
+
    overriding function Stored_Id (Item : Payment_Type; Key : Lifecycle_Key) return Id_Type is
       pragma Unreferenced (Key);
    begin

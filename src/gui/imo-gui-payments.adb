@@ -1,6 +1,11 @@
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Types; use IMO.Types;
 with Ada.Calendar;
+with Ada.Exceptions;
+with NAT.GUI.Buttons;
+with NAT.GUI.Labels;
+with NAT.GUI.Layout;
+with NAT.GUI.Styles;
 with IMO.Payments;
 with IMO.Leases;
 with IMO.GUI.Components.Selector; use IMO.GUI.Components.Selector;
@@ -13,7 +18,11 @@ with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
 package body IMO.GUI.Payments is
    Items : IMO.Payments.Payment_List_Type;
-   Table_Card : NAT.GUI.Panels.Panel_Type;
+   Table_Card, Assignment_Row : NAT.GUI.Panels.Panel_Type;
+   Assignment_Status : NAT.GUI.Labels.Label_Type;
+   type Assignment_Button_Type is new NAT.GUI.Buttons.Button_Type with null record;
+   overriding procedure On_Click (Item : in out Assignment_Button_Type);
+   Assignment_Button : Assignment_Button_Type;
    Table : IMO.GUI.Components.Table.Table_Type;
    Editor : Editor_Type;
    Lease_Field : Selector_Field_Type;
@@ -82,10 +91,31 @@ package body IMO.GUI.Payments is
                          Text (Date_Image (Item.Date)),
                          Text (Money_Image (Item.Amount)),
                          Item.Reference,
-                         Item.Info));
+                         Item.Info,
+                         Text (if Item.Bank_Transaction_Id = No_Id then "" else Image (Item.Bank_Transaction_Id))));
       end loop;
       Reset_Form;
+      Assignment_Status.Set_Text ("");
    end Refresh;
+
+   overriding procedure On_Click (Item : in out Assignment_Button_Type) is
+      pragma Unreferenced (Item);
+      Result : IMO.Payments.Assignment_Result_Type;
+   begin
+      Assignment_Status.Set_Text ("");
+      IMO.Payments.Assign_Bank_Transactions (Result);
+      Refresh;
+      Assignment_Status.Set_Foreground (Green);
+      Assignment_Status.Set_Text
+        (Image (Result.Created) & " neu, " & Image (Result.Already_Linked) & " zugeordnet, " &
+         Image (Result.Manual_Match) & " möglicherweise manuell, " &
+         Image (Result.Unmatched) & " ohne Treffer, " & Image (Result.Ambiguous) &
+         " mehrdeutig, " & Image (Result.Ineligible) & " nicht relevant.");
+   exception
+      when E : others =>
+         Assignment_Status.Set_Foreground ((180, 35, 35));
+         Assignment_Status.Set_Text (Ada.Exceptions.Exception_Message (E));
+   end On_Click;
 
    function Save_Entity return Boolean is
       Item : IMO.Payments.Payment_Type;
@@ -166,6 +196,16 @@ package body IMO.GUI.Payments is
       Table.Add_Column ("Betrag (€)", 120);
       Table.Add_Column ("Verwendungszweck", 140);
       Table.Add_Column ("Info", 140);
+      Table.Add_Column ("Kontoumsatz", 110);
+      Assignment_Row.Create (Table_Card, Expand => False);
+      Assignment_Row.Set_Layout (NAT.GUI.Layout.Horizontal, Padding => 0, Spacing => 8);
+      Assignment_Button.Create (Assignment_Row, "Bankumsätze zuordnen");
+      Assignment_Button.Set_Expansion (Horizontal => False, Vertical => False);
+      Assignment_Button.Set_Background ((41, 90, 130));
+      Assignment_Button.Set_Foreground (White);
+      Assignment_Button.Set_Font_Weight (NAT.GUI.Styles.Bold);
+      Assignment_Status.Create (Table_Card, "");
+      Style_Label (Assignment_Status, Muted);
       Editor.Create (Parent, "Neue Zahlung", Perform'Access);
       Editor.Add_Selector (Lease_Field, "Mietvertrag");
       Editor.Add_Field (Date_Field, "Datum (JJJJ-MM-TT)");

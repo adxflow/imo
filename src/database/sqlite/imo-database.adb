@@ -7,7 +7,7 @@ package body IMO.Database is
    Owner : Task_Id := Null_Task_Id;
 
    Application_Id : constant NAT.Database.Backend.Integer_Type := 16#494D4F31#;
-   Schema_Version : constant NAT.Database.Backend.Integer_Type := 15;
+   Schema_Version : constant NAT.Database.Backend.Integer_Type := 16;
 
    function Read_Number (DB : in out NAT.Database.Backend.Connection_Type'Class; SQL : String) return NAT.Database.Backend.Integer_Type is
       Stmt : Statement_Type'Class := DB.Prepare (SQL);
@@ -87,7 +87,8 @@ package body IMO.Database is
       DB.Execute
         ("CREATE TABLE payments ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), lease_id INTEGER NOT NULL " &
          "REFERENCES leases(id) ON DELETE RESTRICT, date TEXT NOT NULL, amount TEXT NOT NULL, reference TEXT NOT " &
-         "NULL, info TEXT NOT NULL)");
+         "NULL, info TEXT NOT NULL, bank_transaction_id INTEGER REFERENCES bank_transactions(id) ON DELETE RESTRICT)");
+      DB.Execute ("CREATE UNIQUE INDEX payments_bank_transaction ON payments(bank_transaction_id)");
       DB.Execute ("CREATE INDEX payments_lease ON payments(lease_id)");
       DB.Execute
         ("CREATE TABLE deposits ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), lease_id INTEGER NOT NULL " &
@@ -112,7 +113,7 @@ package body IMO.Database is
          "CHECK(typeof(booked) = 'integer' AND booked IN (0, 1)))");
       DB.Execute ("CREATE INDEX bank_transactions_account ON bank_transactions(bank_account_id)");
       DB.Execute ("PRAGMA application_id = 1229803313");
-      DB.Execute ("PRAGMA user_version = 15");
+      DB.Execute ("PRAGMA user_version = 16");
    end Create_Schema;
 
    procedure Initialize_Schema (DB : in out NAT.Database.Backend.Connection_Type'Class) is
@@ -148,6 +149,9 @@ package body IMO.Database is
          elsif File_Id = Application_Id and then Version = 14 then
             raise Data_Error with
               "IMO schema 14 requires migration/sqlite/015_bank.py";
+         elsif File_Id = Application_Id and then Version = 15 then
+            raise Data_Error with
+              "IMO schema 15 requires migration/sqlite/016_payment_bank_transaction.py";
          elsif File_Id /= Application_Id or else Version /= Schema_Version then
             raise Data_Error with "Unsupported IMO database schema (no automatic migration)";
          end if;

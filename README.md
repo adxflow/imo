@@ -273,8 +273,22 @@ cannot always be resolved automatically.
 The GUI menu **Bankwesen** contains **Bankkonten**, **Kontoumsätze** (read-only
 table, account/year filters), and **Umsatzimport** (file selection on native
 backends or path on the local IMO host in the experimental browser frontend).
-Browser file upload is not implemented by NAT. Importing bank transactions
-does not yet create rental payments or link them to leases.
+Browser file upload is not implemented by NAT. Select a transaction row and
+the desired column in **Feld zum Kopieren** to select and copy its detached
+cell value (Ctrl+C); local edits to that entry do not modify the bank data.
+
+On the existing **Zahlungen** page, **Bankumsätze zuordnen** creates payments
+for positive booked EUR transactions with a valid payer IBAN matching exactly
+one lease active on the booking date. Potential manual duplicates (same
+lease, amount, and booking or value month) and ambiguous matches are skipped
+and counted. The amount is not compared with the rent demand. Payments use
+the booking date and purpose; a nullable unique foreign key to the source
+transaction prevents duplicate assignment. The button can safely be run
+again, including after a restart. Manual payments remain editable/deletable
+and carry no source ID; edits to linked payments preserve their source.
+Deleting an assigned payment allows its bank transaction to be assigned again
+on the next explicit run. Review the generated payments, as an IBAN match
+alone does not distinguish rent from other incoming transfers.
 
 ```sh
 ./build.sh
@@ -324,8 +338,8 @@ IMO.Application.SQLite.Initialize ("demo.imo");
 IMO.Application.Shutdown;
 ```
 
-The complete initial schema is embedded, with version 15 and the existing
-application ID, relational constraints and indexes. All 114 business column names match
+The complete initial schema is embedded, with version 16 and the existing
+application ID, relational constraints and indexes. All 115 business column names match
 the lowercased fields in schema.xml. Area, money and meter readings use
 NAT.Database's Text_Type with exactly 2, 2 and 4 decimal places respectively (e.g.
 `85.50`, `-50.25`, `12345.6789`). No floating-point conversion is used.
@@ -385,7 +399,14 @@ python3 migration/sqlite/015_bank.py demo.db
 ```
 
 This creates `demo.db.v14.bak` and adds the banking tables without altering
-existing rows or identity sequences.
+existing rows or identity sequences. For version 15, run:
+
+```sh
+python3 migration/sqlite/016_payment_bank_transaction.py demo.db
+```
+
+This adds the optional unique source reference to payments and creates
+`demo.db.v15.bak`. Existing payments remain manual (NULL source).
 All migration scripts refuse to overwrite backups. Keep the backups
 until the new executable and your data have been verified. See
 [migration/README.md](migration/README.md). There is no automatic migration

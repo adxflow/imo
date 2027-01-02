@@ -8,6 +8,12 @@ package IMO.Payments is
    function "=" (Left, Right : Payment_Record_Type) return Boolean
      renames Model.Payments."=";
 
+   subtype Assignment_Result_Type is Model.Payments.Assignment_Result_Type;
+
+   -- Create payments from uniquely matched, booked EUR income. Existing
+   -- manual payments with matching lease/month/amount are not duplicated.
+   procedure Assign_Bank_Transactions (Result : out Assignment_Result_Type);
+
    type Payment_Type is new Object_Type with private;
 
    procedure Create (Item : in out Payment_Type; Lease : Lease_Type)
@@ -15,6 +21,7 @@ package IMO.Payments is
                        raise State_Error with "Object is already bound",
           Post'Class => Is_Current (Item) and then Get_Id (Object_Type'Class (Item)) = No_Id;
 
+   function Get_Bank_Transaction_Id (Item : Payment_Type) return Id_Type;
    function Get_Lease_Id         (Item : Payment_Type) return Id_Type;
    function Get_Date             (Item : Payment_Type) return Time_Type;
    function Get_Amount           (Item : Payment_Type) return Amount_Type;

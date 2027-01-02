@@ -4,6 +4,11 @@ with IMO.Core.Leases;
 
 package body IMO.Payments is
 
+   procedure Assign_Bank_Transactions (Result : out Assignment_Result_Type) is
+   begin
+      Core.Payments.Assign_Bank_Transactions (Result);
+   end Assign_Bank_Transactions;
+
    procedure Create (Item : in out Payment_Type; Lease : Leases.Lease_Type) is
       Session : constant Session_Type := Prepare_Bind (Item);
       Lease_Id : constant Id_Type := Lease.Get_Id;
@@ -37,6 +42,9 @@ package body IMO.Payments is
       Core.Payments.Delete_Payment (Item.Data.Id);
       Item.Data := (others => <>);
    end Do_Delete;
+
+   function Get_Bank_Transaction_Id (Item : Payment_Type) return Id_Type is
+     (Item.Data.Bank_Transaction_Id);
 
    function Get_Lease_Id (Item : Payment_Type) return Id_Type is
      (Item.Data.Lease_Id);

@@ -18,7 +18,7 @@ project IMO is
                  "test_properties.adb", "test_buildings.adb", "test_units.adb", "test_model.adb",
                  "test_application.adb", "test_object_api.adb",
                  "test_validation.adb", "test_list_api.adb", "test_relationships.adb", "test_meters.adb",
-                 "test_temporary_database.adb", "test_invoices.adb", "test_rental.adb", "test_bank_import.adb");
+                 "test_temporary_database.adb", "test_invoices.adb", "test_rental.adb", "test_bank_import.adb", "test_payment_assignment.adb");
 
    package Builder is
       for Switches ("Ada") use ("-j0");

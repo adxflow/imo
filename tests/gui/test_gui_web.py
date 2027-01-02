@@ -45,12 +45,25 @@ def revision(html):
     return re.search(r"name='revision' value='(\d+)'", html).group(1)
 
 
+def form_values(html):
+    values = dict(re.findall(r"<input type='text' name='(v\d+)'[^>]*value='([^']*)'", html))
+    for name, options in re.findall(r"<select name='(v\d+)'[^>]*>(.*?)</select>", html, re.S):
+        selected = re.search(r"<option value='(\d+)' selected", options)
+        if selected:
+            values[name] = selected.group(1)
+    for name in re.findall(r"<input type='checkbox' name='(v\d+)' value='1' checked", html):
+        values[name] = "1"
+    # Browser form submission decodes HTML entities in attributes.
+    from html import unescape
+    return {key: unescape(value) for key, value in values.items()}
+
+
 def click(html, caption, **fields):
     for target, content in re.findall(
             r"onclick='natSend\((\d+),0\)'[^>]*>(.*?)</button>", html, re.S):
         if re.sub(r"<[^>]+>", "", content) == caption:
-            return request(dict(revision=revision(html), event_target=target,
-                                event_row=0, **fields))
+            return request(dict(form_values(html) | fields, revision=revision(html),
+                                event_target=target, event_row=0))
     raise AssertionError(f"Missing button: {caption}")
 
 
@@ -58,7 +71,7 @@ def select_row(html, name):
     for target, row, cells in re.findall(
             r"<tr[^>]*onclick='natSend\((\d+),(\d+)\)'[^>]*>(.*?)</tr>", html, re.S):
         if f"<td>{name}</td>" in cells:
-            return request(dict(revision=revision(html), event_target=target, event_row=row))
+            return request(dict(form_values(html), revision=revision(html), event_target=target, event_row=row))
     raise AssertionError(f"Missing row: {name}")
 
 
@@ -107,6 +120,41 @@ def check_confirmation(page):
     return page
 
 
+def save_fields(page, entries, selectors=()):
+    fields = re.findall(r"<input type='text' name='(v\d+)'", page)
+    choices = re.findall(r"<select name='(v\d+)'", page)
+    assert len(fields) == len(entries), fields
+    assert len(choices) == len(selectors), choices
+    values = dict(zip(fields, entries))
+    values.update(dict(zip(choices, selectors)))
+    page = click(page, "Speichern", **values)
+    assert "Gespeichert." in page
+    return page
+
+
+def check_assignment(page, create, persisted):
+    if create:
+        page = click(page, "Gebäude")
+        page = save_fields(page, ("Synthetic building", "", "", ""), ("1",))
+        page = click(page, "Einheiten")
+        page = save_fields(page, ("Synthetic unit", "70", "0", ""), ("1",))
+        page = click(page, "Mieter")
+        page = save_fields(page, ("", "", "Synthetic tenant", "", "", "",
+                                  "de12 5001 0517 0648 4898 90", "", ""))
+        page = click(page, "Mietverträge")
+        page = save_fields(page, ("2026-01-01", "", "850", "0", "0", ""), ("1", "1"))
+    page = click(page, "Zahlungen")
+    if create:
+        page = click(page, "Bankumsätze zuordnen")
+        assert "2 neu, 0 zugeordnet" in page
+        assert page.count("<td>850,50</td>") == 2
+    page = click(page, "Bankumsätze zuordnen")
+    expected = 2 if create or persisted else 0
+    assert f"0 neu, {expected} zugeordnet" in page
+    assert page.count("<td>850,50</td>") == expected
+    return page
+
+
 def check_banking(page, create, persisted):
     page = click(page, "Bankkonten")
     account = "Synthetic bank account"
@@ -128,7 +176,18 @@ def check_banking(page, create, persisted):
     expected = 4 if create or persisted else 0
     assert f"{expected} Kontoumsätze" in page
     assert (page.count("<td>Müller</td>") == 4) == (expected == 4)
-    return page
+    if expected:
+        # Select a table row, copy its IBAN (the default field) and choose
+        # another column. The detached text entry must reflect the actual cell.
+        page = select_row(page, "Müller")
+        field = re.search(r"<input type='text' name='(v\d+)'[^>]*value='([^']*)'", page)
+        assert field and field.group(2) == "DE12500105170648489890"
+        selector = re.findall(r"<select name='(v\d+)'", page)[2]
+        page = request(dict(form_values(page) | {selector: "4", field.group(1): "detached edit"},
+                            revision=revision(page), event_target=selector[1:], event_row=0))
+        assert re.search(r"<input type='text' name='v\d+'[^>]*value='Müller'", page)
+        assert page.count("<td>Müller</td>") == 4
+    return check_assignment(page, create, persisted)
 
 
 def check_session(executable, work, create, persisted):
@@ -197,4 +256,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         check_session(executable, work, create=True, persisted=False)
         check_session(executable, work, create=False, persisted=persistent)
-    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, modal cancel/accept/replay, reopen and shutdown")
+    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, modal cancel/accept/replay, bank import, cell copy, payment assignment, reopen and shutdown")

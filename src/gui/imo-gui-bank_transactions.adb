@@ -8,7 +8,8 @@ with IMO.Bank_Transactions; use IMO.Bank_Transactions;
 with NAT.GUI.Layout;
 with NAT.GUI.Labels;
 with NAT.GUI.Selectors;
-with NAT.GUI.Tables;
+with NAT.GUI.Entries;
+with IMO.GUI.Components.Table;
 with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
 with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
@@ -18,7 +19,33 @@ package body IMO.GUI.Bank_Transactions is
    Card, Filter_Row, Account_Panel, Year_Panel : NAT.GUI.Panels.Panel_Type;
    Account_Label, Year_Label, Status : NAT.GUI.Labels.Label_Type;
    Account_Filter, Year_Filter : Filter_Type;
-   Table : NAT.GUI.Tables.Table_Type;
+   Table : IMO.GUI.Components.Table.Table_Type;
+   Copy_Row, Copy_Selector_Panel, Copy_Value_Panel : NAT.GUI.Panels.Panel_Type;
+   Copy_Label, Copy_Value_Label : NAT.GUI.Labels.Label_Type;
+   type Copy_Selector_Type is new NAT.GUI.Selectors.Selector_Type with null record;
+   overriding procedure On_Change (Item : in out Copy_Selector_Type);
+   Copy_Selector : Copy_Selector_Type;
+   Copy_Value : NAT.GUI.Entries.Entry_Type;
+   type Column_Descriptor is record
+      Caption : Unbounded_String;
+      Width : Positive;
+   end record;
+   Columns : constant array (Positive range 1 .. 15) of Column_Descriptor :=
+     ((Text ("ID"), 55),
+      (Text ("Bankkonto"), 120),
+      (Text ("Buchungstag"), 120),
+      (Text ("Zahlungspartner"), 180),
+      (Text ("Verwendungszweck"), 280),
+      (Text ("Betrag"), 100),
+      (Text ("Währung"), 80),
+      (Text ("Wertstellung"), 120),
+      (Text ("Buchungstext"), 180),
+      (Text ("Kontonummer / IBAN"), 240),
+      (Text ("BIC"), 120),
+      (Text ("Gläubiger-ID"), 180),
+      (Text ("Mandatsreferenz"), 180),
+      (Text ("Kundenreferenz"), 180),
+      (Text ("Gebucht"), 80));
    Accounts : IMO.Bank_Accounts.Bank_Account_List_Type;
    Items : Bank_Transaction_List_Type;
    package Year_Vectors is new Ada.Containers.Vectors (Positive, Ada.Calendar.Year_Number);
@@ -54,6 +81,25 @@ package body IMO.GUI.Bank_Transactions is
       return Text (Image (Id));
    end Account_Name;
 
+   procedure Update_Copy_Value is
+      Row : constant Natural := Table.Selected_Row;
+      Column : constant Natural := Copy_Selector.Get_Selected;
+   begin
+      if Row = 0 or else Row > Table.Row_Count or else Column = 0 or else Column > Table.Column_Count then
+         Copy_Value.Set_Text ("");
+      else
+         -- This is a detached, selectable copy of the exact table cell.
+         -- Editing the entry never changes the table or stored transaction.
+         Copy_Value.Set_Text (Table.Get_Cell (Positive (Row), Positive (Column)));
+      end if;
+   end Update_Copy_Value;
+
+   overriding procedure On_Change (Item : in out Copy_Selector_Type) is
+      pragma Unreferenced (Item);
+   begin
+      Update_Copy_Value;
+   end On_Change;
+
    procedure Refresh_Table is
       Account_Id : constant Id_Type := Selected_Account;
       Filter_Year : constant Natural := Selected_Year;
@@ -75,6 +121,7 @@ package body IMO.GUI.Bank_Transactions is
          end if;
       end loop;
       Status.Set_Text (Image (Count) & " Kontoumsätze");
+      Update_Copy_Value;
    end Refresh_Table;
 
    overriding procedure On_Change (Item : in out Filter_Type) is
@@ -133,23 +180,32 @@ package body IMO.GUI.Bank_Transactions is
       Style_Label (Year_Label, Muted);
       Year_Filter.Create (Year_Panel);
       Year_Filter.Set_Minimum_Size (100);
+      Table.Set_Handler (Update_Copy_Value'Access);
       Table.Create (Card);
       Style_Table (Table);
-      Table.Add_Column ("ID", 55);
-      Table.Add_Column ("Bankkonto", 120);
-      Table.Add_Column ("Buchungstag", 120);
-      Table.Add_Column ("Zahlungspartner", 180);
-      Table.Add_Column ("Verwendungszweck", 280);
-      Table.Add_Column ("Betrag", 100);
-      Table.Add_Column ("Währung", 80);
-      Table.Add_Column ("Wertstellung", 120);
-      Table.Add_Column ("Buchungstext", 180);
-      Table.Add_Column ("Kontonummer / IBAN", 240);
-      Table.Add_Column ("BIC", 120);
-      Table.Add_Column ("Gläubiger-ID", 180);
-      Table.Add_Column ("Mandatsreferenz", 180);
-      Table.Add_Column ("Kundenreferenz", 180);
-      Table.Add_Column ("Gebucht", 80);
+      for Column of Columns loop
+         Table.Add_Column (To_String (Column.Caption), Column.Width);
+      end loop;
+
+      Copy_Row.Create (Card, Expand => False);
+      Copy_Row.Set_Layout (NAT.GUI.Layout.Horizontal, Padding => 0, Spacing => 8);
+      Copy_Selector_Panel.Create (Copy_Row, Expand => False);
+      Copy_Selector_Panel.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 0, Spacing => 3);
+      Copy_Label.Create (Copy_Selector_Panel, "Feld zum Kopieren");
+      Style_Label (Copy_Label, Muted);
+      Copy_Selector.Create (Copy_Selector_Panel);
+      Copy_Selector.Set_Minimum_Size (200);
+      for Column of Columns loop
+         Copy_Selector.Add_Item (To_String (Column.Caption));
+      end loop;
+      Copy_Selector.Set_Selected (10); -- Counterparty IBAN
+      Copy_Value_Panel.Create (Copy_Row);
+      Copy_Value_Panel.Set_Expansion (Horizontal => True, Vertical => False);
+      Copy_Value_Panel.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 0, Spacing => 3);
+      Copy_Value_Label.Create (Copy_Value_Panel, "Zellwert (markieren und Strg+C)");
+      Style_Label (Copy_Value_Label, Muted);
+      Copy_Value.Create (Copy_Value_Panel);
+      Copy_Value.Set_Expansion (Horizontal => True, Vertical => False);
       Status.Create (Card, "");
       Style_Label (Status, Muted);
       Refresh;

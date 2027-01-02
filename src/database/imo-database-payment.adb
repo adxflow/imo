@@ -16,6 +16,7 @@ package body IMO.Database.Payment is
       Bind (DB, 3, Item.Amount);
       Bind (DB, 4, Item.Reference);
       Bind (DB, 5, Item.Info);
+      Bind (DB, 6, Item.Bank_Transaction_Id, Null_If_Unassigned => True);
    end Bind_Record;
 
    function Read_Record (DB : Statement_Type'Class) return Payment_Record_Type is
@@ -25,14 +26,15 @@ package body IMO.Database.Payment is
               Date => Read_Time (DB, 3),
               Amount => Read_Amount (DB, 4),
               Reference => Read_Text (DB, 5),
-              Info => Read_Text (DB, 6));
+              Info => Read_Text (DB, 6),
+              Bank_Transaction_Id => Read_Optional_Id (DB, 7));
    end Read_Record;
 
    package Storage is new IMO.Database.Storage
      (Record_Type => Payment_Record_Type,
       Vectors     => Payment_Vectors,
       Table_Name  => "payments",
-      Columns     => "lease_id, date, amount, reference, info",
+      Columns     => "lease_id, date, amount, reference, info, bank_transaction_id",
       Entity_Name => "Payment",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,
@@ -44,6 +46,8 @@ package body IMO.Database.Payment is
    function Get (Id : Id_Type) return Payment_Record_Type
      renames Storage.Get;
    procedure Delete (Id : Id_Type) renames Storage.Delete;
+   procedure Insert_Assignments (Items : Payment_Vectors.Vector; Inserted, Skipped : out Natural)
+     renames Storage.Insert_Batch;
    function Get_List return Payment_Vectors.Vector
      renames Storage.Get_List;
 end IMO.Database.Payment;

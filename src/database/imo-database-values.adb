@@ -3,9 +3,14 @@ with Ada.Strings.Fixed; use Ada.Strings.Fixed;
 with NAT.Database.Backend;
 
 package body IMO.Database.Values is
-   procedure Bind (DB : in out Statement_Type'Class; Index : Positive; Value : Id_Type) is
+   procedure Bind (DB : in out Statement_Type'Class; Index : Positive; Value : Id_Type;
+                   Null_If_Unassigned : Boolean := False) is
    begin
-      DB.Set (Index, NAT.Database.Backend.Integer_Type (Value));
+      if Null_If_Unassigned and then Value = No_Id then
+         DB.Set_Null (Index);
+      else
+         DB.Set (Index, NAT.Database.Backend.Integer_Type (Value));
+      end if;
    end Bind;
 
    procedure Bind (DB : in out Statement_Type'Class; Index : Positive; Value : Integer) is
@@ -44,6 +49,9 @@ package body IMO.Database.Values is
    begin
       DB.Set (Index, NAT.Database.Backend.Time_Type (Value));
    end Bind;
+
+   function Read_Optional_Id (DB : Statement_Type'Class; Column : Positive) return Id_Type is
+     (if DB.Is_Null (Column) then No_Id else Read_Id (DB, Column));
 
    function Read_Id (DB : Statement_Type'Class; Column : Positive) return Id_Type is
      (Id_Type (NAT.Database.Backend.Integer_Type'(DB.Get (Column))));

@@ -1,5 +1,18 @@
 # SQLite migrations
 
+## Version 15 to 16: payment source
+
+Close all IMO processes. Run from the repository root:
+
+```sh
+python3 migration/sqlite/016_payment_bank_transaction.py demo.db
+```
+
+Adds a nullable unique foreign key from payments to bank_transactions. Existing
+payments are unchanged and have a NULL source, mapped to No_Id in Ada.
+The migration backs up committed data to demo.db.v15.bak, is atomic, refuses
+to overwrite backups, and is a no-op on version 16. Test: `python3 tests/sqlite/test_payment_bank_migration.py`.
+
 ## Version 14 to 15: banking
 
 Close all IMO processes. Run from the repository root:

@@ -36,7 +36,7 @@ def run():
             assert legacy.snapshot(backup) == before
             with closing(sqlite3.connect(path)) as new, closing(sqlite3.connect(backup)) as old, \
                     closing(sqlite3.connect(":memory:")) as fresh:
-                for sql in schema_commands():
+                for sql in schema_commands(15):
                     fresh.execute(sql)
                 assert fields.schema(new) == fields.schema(fresh)
                 assert new.execute("PRAGMA user_version").fetchone() == (15,)

@@ -37,9 +37,8 @@ def success(path):
     assert legacy.snapshot(backup) == before
     with closing(sqlite3.connect(backup)) as old, closing(sqlite3.connect(path)) as new, \
             closing(sqlite3.connect(":memory:")) as fresh:
-        for sql in schema_commands():
-            if not any(name in sql for name in ("bank_accounts", "bank_transactions")):
-                fresh.execute(sql)
+        for sql in schema_commands(14):
+            fresh.execute(sql)
         assert new.execute("PRAGMA user_version").fetchone() == (14,)
         assert new.execute("PRAGMA application_id").fetchone() == (MIGRATION["APPLICATION_ID"],)
         assert fields.schema(new) == fields.schema(fresh)

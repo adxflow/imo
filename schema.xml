@@ -104,6 +104,7 @@
         <field name="Amount" type="Amount_Type" label="Betrag (€)" />
         <field name="Reference" type="Unbounded_String" label="Verwendungszweck" />
         <field name="Info" type="Unbounded_String" label="Info" />
+        <field name="Bank_Transaction_Id" type="Id_Type" label="Kontoumsatz" />
     </record>
     <record name="Deposit" label="Kautionen" new_label="Neue Kautionsbewegung" description="Einzahlungen und Rückzahlungen der Kaution">
         <id name="Id" type="Id_Type" label="ID" />

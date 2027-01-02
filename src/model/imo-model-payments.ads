@@ -10,6 +10,16 @@ package IMO.Model.Payments is
       Amount           : Amount_Type := 0.0;
       Reference        : Unbounded_String;
       Info             : Unbounded_String;
+      Bank_Transaction_Id : Id_Type := No_Id;
+   end record;
+
+   type Assignment_Result_Type is record
+      Created        : Natural := 0;
+      Already_Linked : Natural := 0;
+      Manual_Match   : Natural := 0;
+      Unmatched      : Natural := 0;
+      Ambiguous      : Natural := 0;
+      Ineligible     : Natural := 0;
    end record;
 
    package Payment_Vectors is new Ada.Containers.Vectors

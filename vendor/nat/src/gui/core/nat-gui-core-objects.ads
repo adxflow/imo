@@ -10,6 +10,7 @@ package NAT.GUI.Core.Objects is
    type Object_Access is access all Backend.Object_Type'Class;
 
    type Handler_Type is access procedure (Target : in out Public_Object);
+   type Indexed_Handler_Type is access procedure (Target : in out Public_Object; Index : Positive);
    type Handler_Array is array (Positive range <>) of Handler_Type;
    type Event_Array is array (Positive range <>) of Backend.Event_Id;
 

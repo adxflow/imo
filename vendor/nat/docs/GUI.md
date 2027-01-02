@@ -174,7 +174,7 @@ dispatching events; a fresh view is returned, never an automatic retry.
 
 ```ada
 Table.Create (Panel);
-Table.Add_Column ("City", 200);
+Table.Add_Column ("City", 200, Clickable => True);
 Table.Add_Column ("Country", 150);
 Table.Add_Row ((U ("Berlin"), U ("Germany")));
 Table.Add_Row ((U ("Paris"), U ("France")));
@@ -186,8 +186,13 @@ Here `U` renames Ada.Strings.Unbounded.To_Unbounded_String. Rows and
 columns are 1-based; Selected_Row = 0 denotes no selection. Add columns
 to an empty table. Clear preserves columns, and Remove_Row shifts later
 indices. Use Row_Count, Column_Count, Get_Cell, Set_Column_Width and
-the user events On_Select and On_Activate. Sorting, direct interactive
-cell editing, multiselection and virtualization are not part of this API.
+the user events On_Select and On_Activate. A column created with
+`Clickable => True` dispatches `On_Column_Click (Item, Column)` with its
+one-based index, independently of selection or activation. The application
+can sort its own typed records and rebuild the rows. `Set_Column_Title`
+changes only the displayed caption (for example to show sort direction).
+NAT does not sort cell strings. Direct interactive cell editing,
+multiselection and virtualization are not part of this API.
 
 ### Menus and tabs
 

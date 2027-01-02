@@ -109,6 +109,15 @@ package body NAT.GUI.Test_Backend_Contract is
                Table.Table_Add_Row ((5 => U ("a"), 6 => U ("b")));
                Table.Table_Add_Row ((1 => U ("c"), 2 => U ("d")));
                Table.Table_Select_Row (2);
+               Table.Table_Set_Column_Title (2, "Updated");
+               Check (Table.Table_Selected_Row = 2 and Table.Table_Row_Count = 2,
+                      "Header rename preserves rows and selection");
+               begin
+                  Table.Table_Set_Column_Title (3, "Invalid");
+                  raise Program_Error with "Invalid header accepted";
+               exception
+                  when Backend_Error => null;
+               end;
                Table.Table_Remove_Row (1);
                Check (Table.Table_Selected_Row = 1 and Table.Table_Get_Cell (1, 2) = "d",
                       "Table positional cells and selection");

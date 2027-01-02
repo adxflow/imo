@@ -146,8 +146,14 @@ package body NAT.GUI.Backend.Web.HTML is
                begin
                   Add ("<div class='table-scroll'" & Style & "><table><thead><tr>");
                   for I in T.Titles.First_Index .. T.Titles.Last_Index loop
-                     Add ("<th style='min-width:" & Img (T.Widths.Element (I)) & "px'>" &
-                       Escape (To_String (T.Titles.Element (I))) & "</th>");
+                     Add ("<th style='min-width:" & Img (T.Widths.Element (I)) & "px'>");
+                     if T.Events.Element (I) /= No_Event then
+                        Add ("<button type='button' class='column-head' onclick='natSend(" & Id & ",0," & Img (I) & ")'>" &
+                          Escape (To_String (T.Titles.Element (I))) & "</button>");
+                     else
+                        Add (Escape (To_String (T.Titles.Element (I))));
+                     end if;
+                     Add ("</th>");
                   end loop;
                   Add ("</tr></thead><tbody>");
                   for I in T.Cells.First_Index .. T.Cells.Last_Index loop
@@ -198,6 +204,8 @@ package body NAT.GUI.Backend.Web.HTML is
         ".table-scroll{overflow:auto;min-width:0;min-height:100px;max-height:45vh;background:white}" &
         "table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}" &
         "th,td{padding:7px 10px;border-bottom:1px solid #e6eaed;white-space:nowrap}th{position:sticky;top:0;background:#f1f4f6}" &
+        "th .column-head{display:block;width:100%;text-align:left;border:0;background:transparent;padding:0;font:inherit;font-weight:bold}" &
+        "th .column-head:hover{color:#295a82}" &
         ".selected{background:#dbeaf8}.menu-bar,.tabs{display:flex;gap:12px;padding:6px;flex-wrap:wrap;background:#f7f9fa}" &
         "details{position:relative}.menu-items{position:absolute;z-index:10;min-width:210px;background:white;padding:6px;box-shadow:0 4px 16px #bcc5cf}" &
         ".menu-items button{display:block;width:100%;text-align:left}.notice{padding:10px;background:#fff0d0}" &
@@ -210,8 +218,8 @@ package body NAT.GUI.Backend.Web.HTML is
         "#nat-confirm .actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:24px}" &
         "#nat-confirm button{padding:9px 16px}#nat-confirm button[value=accept]{background:#295a82;color:white;border-color:#295a82}" &
         "</style><script>let natPending=false;" &
-        "function natSend(h,r){let f=document.getElementById('nat');if(natPending||f.hasAttribute('inert'))return;natPending=true;" &
-        "f.elements.event_target.value=h;f.elements.event_row.value=r;f.submit()}" &
+        "function natSend(h,r,c=0){let f=document.getElementById('nat');if(natPending||f.hasAttribute('inert'))return;natPending=true;" &
+        "f.elements.event_target.value=h;f.elements.event_row.value=r;f.elements.event_column.value=c;f.submit()}" &
         "function natConfirm(){if(natPending)return false;natPending=true;return true}" &
         "window.addEventListener('pageshow',e=>{if(e.persisted)window.location.reload()})" &
         "</script></head><body" & (if Confirmation then " class='nat-modal'" else "") & ">");
@@ -222,7 +230,7 @@ package body NAT.GUI.Backend.Web.HTML is
       Add ("<form id='nat' method='post' action='/event' onsubmit='return false'" &
         (if Confirmation then " inert aria-hidden='true'" else "") & ">" &
         "<input type='hidden' name='revision' value='" & Img (Revision) & "'>" &
-        "<input type='hidden' name='event_target' value='0'><input type='hidden' name='event_row' value='0'>");
+        "<input type='hidden' name='event_target' value='0'><input type='hidden' name='event_row' value='0'><input type='hidden' name='event_column' value='0'>");
       if Notice'Length /= 0 then Add ("<div class='notice'>" & Escape (Notice) & "</div>"); end if;
       for C in State.Parents.Iterate loop
          if Parent_Maps.Element (C).Kind = Application then Node (Parent_Maps.Key (C)); end if;

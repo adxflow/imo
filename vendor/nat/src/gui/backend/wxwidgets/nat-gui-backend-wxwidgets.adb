@@ -87,8 +87,10 @@ package body NAT.GUI.Backend.WxWidgets is
      with Import, Convention => C, External_Name => "nat_wx_set_selected";
    function Native_Get_Selected (Handle : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_get_selected";
-   function Native_Table_Column (Handle : C.int; Title : C.Strings.chars_ptr; Width : C.int) return C.int
+   function Native_Table_Column (Handle : C.int; Title : C.Strings.chars_ptr; Width : C.int; Click_Event : C.long_long) return C.int
      with Import, Convention => C, External_Name => "nat_wx_table_add_column";
+   function Native_Table_Title (Handle, Column : C.int; Title : C.Strings.chars_ptr) return C.int
+     with Import, Convention => C, External_Name => "nat_wx_table_title";
    function Native_Table_Width (Handle, Column, Width : C.int) return C.int
      with Import, Convention => C, External_Name => "nat_wx_table_width";
    function Native_Table_Add (Handle, Count : C.int; Cells : System.Address) return C.int
@@ -345,13 +347,13 @@ package body NAT.GUI.Backend.WxWidgets is
      (Get_Widget_Selection (Driver, Handle));
    function Local_Tab_Bar_Get_Selected (Driver : in out Native_State; Handle : Object_Handle) return Tab_Selection is
      (Get_Widget_Selection (Driver, Handle));
-   procedure Local_Table_Add_Column (Driver : in out Native_State; Handle : Object_Handle; Title : String; Width : Positive) is
+   procedure Local_Table_Add_Column (Driver : in out Native_State; Handle : Object_Handle; Title : String; Width : Positive; Click_Event : Event_Id) is
       pragma Unreferenced (Driver);
       S : C.Strings.chars_ptr := C.Strings.Null_Ptr;
       Status : C.int;
    begin
       S := C.Strings.New_String (Title);
-      Status := Native_Table_Column (C.int (Handle), S, C.int (Width));
+      Status := Native_Table_Column (C.int (Handle), S, C.int (Width), C.long_long (Click_Event));
       C.Strings.Free (S);
       if Status = 0 then raise Backend_Error with "wxWidgets: Table_Add_Column failed"; end if;
    exception
@@ -359,6 +361,20 @@ package body NAT.GUI.Backend.WxWidgets is
          if S /= C.Strings.Null_Ptr then C.Strings.Free (S); end if;
          raise;
    end Local_Table_Add_Column;
+   procedure Local_Table_Set_Column_Title (Driver : in out Native_State; Handle : Object_Handle; Column : Column_Index; Title : String) is
+      pragma Unreferenced (Driver);
+      S : C.Strings.chars_ptr := C.Strings.Null_Ptr;
+      Status : C.int;
+   begin
+      S := C.Strings.New_String (Title);
+      Status := Native_Table_Title (C.int (Handle), C.int (Column - 1), S);
+      C.Strings.Free (S);
+      if Status = 0 then raise Backend_Error with "wxWidgets: Table_Set_Column_Title failed"; end if;
+   exception
+      when others =>
+         if S /= C.Strings.Null_Ptr then C.Strings.Free (S); end if;
+         raise;
+   end Local_Table_Set_Column_Title;
    procedure Local_Table_Set_Column_Width (Driver : in out Native_State; Handle : Object_Handle; Column : Column_Index; Width : Positive) is
       pragma Unreferenced (Driver);
    begin
@@ -694,7 +710,12 @@ package body NAT.GUI.Backend.WxWidgets is
    overriding procedure Table_Add_Column
      (Item : in out Native_Table;
       Title : String;
-      Width : Positive);
+      Width : Positive;
+      Click_Event : Event_Id);
+   overriding procedure Table_Set_Column_Title
+     (Item : in out Native_Table;
+      Column : Column_Index;
+      Title : String);
    overriding procedure Table_Set_Column_Width
      (Item : in out Native_Table;
       Column : Column_Index;
@@ -1001,15 +1022,29 @@ package body NAT.GUI.Backend.WxWidgets is
    overriding procedure Table_Add_Column
      (Item : in out Native_Table;
       Title : String;
-      Width : Positive) is
+      Width : Positive;
+      Click_Event : Event_Id) is
       H : constant Object_Handle := Live_Handle (Item);
    begin
       Check_Text (Title);
       if Local_Table_Row_Count (Instance, H) /= 0 then
          raise Backend_Error with "Table is not empty";
       end if;
-      Local_Table_Add_Column (Instance, H, Title, Width);
+      Local_Table_Add_Column (Instance, H, Title, Width, Click_Event);
    end Table_Add_Column;
+
+   overriding procedure Table_Set_Column_Title
+     (Item : in out Native_Table;
+      Column : Column_Index;
+      Title : String) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      Check_Text (Title);
+      if Column > Local_Table_Column_Count (Instance, H) then
+         raise Backend_Error with "Invalid table column";
+      end if;
+      Local_Table_Set_Column_Title (Instance, H, Column, Title);
+   end Table_Set_Column_Title;
 
    overriding procedure Table_Set_Column_Width
      (Item : in out Native_Table;

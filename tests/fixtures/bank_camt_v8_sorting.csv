@@ -1,0 +1,3 @@
+"Auftragskonto";"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Glaeubiger ID";"Mandatsreferenz";"Kundenreferenz (End-to-End)";"Sammlerreferenz";"Lastschrift Ursprungsbetrag";"Auslagenersatz Ruecklastschrift";"Beguenstigter/Zahlungspflichtiger";"Kontonummer/IBAN";"BIC (SWIFT-Code)";"Betrag";"Waehrung";"Info"
+"DE89370400440532013000";"01.01.26";"04.04.26";"LASTSCHRIFT";"Synthetic sorting";"";"";"";"";"";"";"alpha";"DE12500105170648489890";"TESTDEFF";"-12,00";"EUR";"Umsatz gebucht"
+"DE89370400440532013000";"05.03.26";"02.01.26";"LASTSCHRIFT";"Synthetic sorting";"";"";"";"";"";"";"Zebra";"DE12500105170648489890";"TESTDEFF";"-2,00";"EUR";"Umsatz gebucht"

@@ -4,11 +4,14 @@ with NAT.GUI.Core.Session;
 
 package body NAT.GUI.Core.Events is
    use type Backend.Event_Id;
+   use type Objects.Handler_Type;
 
    type Registration is record
       Binding : Binding_Access;
       Target : Objects.Target_Access;
-      Handler : Objects.Handler_Type;
+      Handler : Objects.Handler_Type := null;
+      Indexed_Handler : Objects.Indexed_Handler_Type := null;
+      Index : Positive := 1;
    end record;
    package Registry is new Ada.Containers.Ordered_Maps
      (Backend.Event_Id, Registration);
@@ -36,9 +39,28 @@ package body NAT.GUI.Core.Events is
          raise GUI_Error with "Event identity exhausted";
       end if;
       Last_Event := Last_Event + 1;
-      Registrations.Insert (Last_Event, (Binding, Target, Handler));
+      Registrations.Insert (Last_Event, (Binding, Target, Handler, others => <>));
       return Last_Event;
    end Register;
+
+   function Register_Indexed
+     (Binding : not null Binding_Access;
+      Target : not null Objects.Target_Access;
+      Handler : not null Objects.Indexed_Handler_Type;
+      Index : Positive) return Backend.Event_Id is
+   begin
+      if Last_Event = Backend.Event_Id'Last then
+         raise GUI_Error with "Event identity exhausted";
+      end if;
+      Last_Event := Last_Event + 1;
+      Registrations.Insert (Last_Event, (Binding, Target, null, Handler, Index));
+      return Last_Event;
+   end Register_Indexed;
+
+   procedure Unregister (Event : Backend.Event_Id) is
+   begin
+      Registrations.Exclude (Event);
+   end Unregister;
 
    procedure Unregister_All (Binding : Binding_Access) is
       Position : Registry.Cursor := Registrations.First;
@@ -102,7 +124,11 @@ package body NAT.GUI.Core.Events is
          end case;
          Set_Dispatching (True);
          begin
-            Entry_Data.Handler (Entry_Data.Target.all);
+            if Entry_Data.Handler /= null then
+               Entry_Data.Handler (Entry_Data.Target.all);
+            else
+               Entry_Data.Indexed_Handler (Entry_Data.Target.all, Entry_Data.Index);
+            end if;
          exception
             when others => Set_Dispatching (False); raise;
          end;

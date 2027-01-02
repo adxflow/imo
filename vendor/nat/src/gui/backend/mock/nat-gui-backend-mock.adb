@@ -95,6 +95,8 @@ package body NAT.GUI.Backend.Mock is
      (Positive, Item_Lists.Vector, Item_Lists."=");
    type Table_Data is record
       Columns : Natural := 0;
+      Titles : Item_Lists.Vector;
+      Column_Events : Modal_Events.Vector;
       Cells : Rows.Vector;
       Selected : Natural := 0;
    end record;
@@ -414,12 +416,18 @@ package body NAT.GUI.Backend.Mock is
      (Get_Widget_Selection (Driver, Handle));
    function Local_Tab_Bar_Get_Selected (Driver : in out Native_State; Handle : Object_Handle) return Tab_Selection is
      (Get_Widget_Selection (Driver, Handle));
-   procedure Local_Table_Add_Column (Driver : in out Native_State; Handle : Object_Handle; Title : String; Width : Positive) is
-      pragma Unreferenced (Title, Width);
+   procedure Local_Table_Add_Column (Driver : in out Native_State; Handle : Object_Handle; Title : String; Width : Positive; Click_Event : Event_Id) is
+      pragma Unreferenced (Width);
       T : constant Table_Values.Reference_Type := Driver.Tables_Data.Reference (Handle);
    begin
+      T.Titles.Append (To_Unbounded_String (Title));
+      T.Column_Events.Append (Click_Event);
       T.Columns := T.Columns + 1;
    end Local_Table_Add_Column;
+   procedure Local_Table_Set_Column_Title (Driver : in out Native_State; Handle : Object_Handle; Column : Column_Index; Title : String) is
+   begin
+      Driver.Tables_Data (Handle).Titles.Replace_Element (Column, To_Unbounded_String (Title));
+   end Local_Table_Set_Column_Title;
    procedure Local_Table_Set_Column_Width (Driver : in out Native_State; Handle : Object_Handle; Column : Column_Index; Width : Positive) is
       pragma Unreferenced (Driver, Handle, Column, Width);
    begin
@@ -581,6 +589,10 @@ package body NAT.GUI.Backend.Mock is
 
    Instance : aliased Native_State;
    function Last_Handle return Handle_Type is (Instance.Last_Created);
+   function Column_Event (Handle : Handle_Type; Column : Positive) return Event_Id is
+     (Instance.Tables_Data (Handle).Column_Events.Element (Column));
+   function Column_Title (Handle : Handle_Type; Column : Positive) return String is
+     (To_String (Instance.Tables_Data (Handle).Titles.Element (Column)));
    function Last_Event return Event_Id is (Instance.Event);
    function Last_Activation return Event_Id is (Instance.Activation);
    procedure Reuse_Next_Handle (Handle : Handle_Type) is
@@ -718,7 +730,12 @@ package body NAT.GUI.Backend.Mock is
    overriding procedure Table_Add_Column
      (Item : in out Native_Table;
       Title : String;
-      Width : Positive);
+      Width : Positive;
+      Click_Event : Event_Id);
+   overriding procedure Table_Set_Column_Title
+     (Item : in out Native_Table;
+      Column : Column_Index;
+      Title : String);
    overriding procedure Table_Set_Column_Width
      (Item : in out Native_Table;
       Column : Column_Index;
@@ -1088,15 +1105,29 @@ package body NAT.GUI.Backend.Mock is
    overriding procedure Table_Add_Column
      (Item : in out Native_Table;
       Title : String;
-      Width : Positive) is
+      Width : Positive;
+      Click_Event : Event_Id) is
       H : constant Object_Handle := Live_Handle (Item);
    begin
       Check_Text (Title);
       if Local_Table_Row_Count (Instance, H) /= 0 then
          raise Backend_Error with "Table is not empty";
       end if;
-      Local_Table_Add_Column (Instance, H, Title, Width);
+      Local_Table_Add_Column (Instance, H, Title, Width, Click_Event);
    end Table_Add_Column;
+
+   overriding procedure Table_Set_Column_Title
+     (Item : in out Native_Table;
+      Column : Column_Index;
+      Title : String) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      Check_Text (Title);
+      if Column > Local_Table_Column_Count (Instance, H) then
+         raise Backend_Error with "Invalid table column";
+      end if;
+      Local_Table_Set_Column_Title (Instance, H, Column, Title);
+   end Table_Set_Column_Title;
 
    overriding procedure Table_Set_Column_Width
      (Item : in out Native_Table;

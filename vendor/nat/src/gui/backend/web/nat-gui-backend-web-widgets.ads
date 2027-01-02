@@ -34,10 +34,12 @@ private package NAT.GUI.Backend.Web.Widgets is
    package Rows is new Ada.Containers.Vectors
      (Positive, Item_Lists.Vector, Item_Lists."=");
    package Width_Lists is new Ada.Containers.Vectors (Positive, Positive);
+   package Column_Events is new Ada.Containers.Vectors (Positive, Event_Id);
    type Table_Data is record
       Columns : Natural := 0;
       Titles : Item_Lists.Vector;
       Widths : Width_Lists.Vector;
+      Events : Column_Events.Vector;
       Cells : Rows.Vector;
       Selected : Natural := 0;
    end record;
@@ -120,7 +122,9 @@ private package NAT.GUI.Backend.Web.Widgets is
 
    function Tab_Bar_Get_Selected (Driver : in out Native_State; Handle : Object_Handle) return Tab_Selection;
 
-   procedure Table_Add_Column (Driver : in out Native_State; Handle : Object_Handle; Title : String; Width : Positive);
+   procedure Table_Add_Column (Driver : in out Native_State; Handle : Object_Handle; Title : String; Width : Positive; Click_Event : Event_Id);
+
+   procedure Table_Set_Column_Title (Driver : in out Native_State; Handle : Object_Handle; Column : Column_Index; Title : String);
 
    procedure Table_Set_Column_Width (Driver : in out Native_State; Handle : Object_Handle; Column : Column_Index; Width : Positive);
 

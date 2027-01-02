@@ -165,7 +165,7 @@ Keep C/C++ interoperability boundaries narrow. Define ownership, encoding, error
 
 ### Native table ownership
 
-`NAT.GUI.Tables` is an ordinary widget, not an MVC or database abstraction. It exposes columns, positional rows and a single selection. The single common backend specification (`nat-gui-backend.ads`) contains the primitive table operations alongside the other controls. GTK owns cell values in GtkListStore, wxWidgets in wxListCtrl, and mock in backend-local test data. No shared row-ID or cell model is kept by NAT.
+`NAT.GUI.Tables` is an ordinary widget, not an MVC or database abstraction. It exposes columns, positional rows and a single selection. The single common backend specification (`nat-gui-backend.ads`) contains the primitive table operations alongside the other controls. GTK owns cell values in GtkListStore, wxWidgets in wxListCtrl, and mock in backend-local test data. No shared row-ID or cell model is kept by NAT. `Add_Column` optionally registers a clickable header (default false). Its one-based column index is captured by a dedicated, non-reused event identity tied to the table binding; queued clicks cannot migrate to a recreated table or another column. `On_Column_Click` leaves the row selection and contents unchanged, and the application decides whether and how to sort. `Set_Column_Title` updates the display caption silently, so applications can show direction indicators without changing the table structure.
 
 ## 6. Language and dependency policy
 

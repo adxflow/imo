@@ -1,5 +1,6 @@
 with NAT.GUI.Backend.Selected;
 with NAT.GUI.Core.Objects;
+with NAT.GUI.Core.Events;
 package body NAT.GUI.Tables is
    package Objects renames NAT.GUI.Core.Objects;
 
@@ -40,12 +41,41 @@ package body NAT.GUI.Tables is
       Objects.Create_Child (Item, Parent, Factory'Access, Handlers => (1 => Dispatch_Select'Access, 2 => Dispatch_Activate'Access));
    end Create;
 
-   procedure Add_Column (Item : in out Table_Type; Title : String; Width : Positive := 120) is
+   procedure Dispatch_Column (Target : in out Objects.Public_Object; Index : Positive) is
    begin
-      Native (Item).Table_Add_Column (Title, Width);
+      Table_Type'Class (Target).On_Column_Click (Index);
+   end Dispatch_Column;
+
+   procedure On_Column_Click (Item : in out Table_Type; Column : Positive) is
+   begin
+      null;
+   end On_Column_Click;
+
+   procedure Add_Column (Item : in out Table_Type; Title : String; Width : Positive := 120;
+                         Clickable : Boolean := False) is
+      Native_Table : constant not null Table_Access := Native (Item);
+      Event : Backend.Event_Id := Backend.No_Event;
+   begin
+      if Clickable then
+         Event := Core.Events.Register_Indexed
+           (Objects.Reference (Item), Item'Unchecked_Access, Dispatch_Column'Access,
+            Native_Table.Table_Column_Count + 1);
+      end if;
+      begin
+         Native_Table.Table_Add_Column (Title, Width, Event);
+      exception
+         when others => Core.Events.Unregister (Event); raise;
+      end;
    exception
       when E : Backend.Backend_Error => Objects.Raise_Public (E);
    end Add_Column;
+
+   procedure Set_Column_Title (Item : in out Table_Type; Column : Positive; Title : String) is
+   begin
+      Native (Item).Table_Set_Column_Title (Column, Title);
+   exception
+      when E : Backend.Backend_Error => Objects.Raise_Public (E);
+   end Set_Column_Title;
 
    procedure Set_Column_Width (Item : in out Table_Type; Column, Width : Positive) is
    begin

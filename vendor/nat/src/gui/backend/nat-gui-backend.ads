@@ -371,7 +371,14 @@ private package NAT.GUI.Backend is
    procedure Table_Add_Column
      (Item : in out Table_Type;
       Title : String;
-      Width : Positive) is abstract;
+      Width : Positive;
+      Click_Event : Event_Id := No_Event) is abstract;
+
+   -- Change the display title, preserving rows, width, selection and event.
+   procedure Table_Set_Column_Title
+     (Item : in out Table_Type;
+      Column : Column_Index;
+      Title : String) is abstract;
 
    procedure Table_Set_Column_Width
      (Item : in out Table_Type;

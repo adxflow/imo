@@ -2,6 +2,8 @@ with Ada.Calendar;
 with Ada.Calendar.Formatting;
 with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
+with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
+with Ada.Wide_Wide_Characters.Handling;
 with IMO.Types; use IMO.Types;
 with IMO.Bank_Accounts;
 with IMO.Bank_Transactions; use IMO.Bank_Transactions;
@@ -19,7 +21,11 @@ package body IMO.GUI.Bank_Transactions is
    Card, Filter_Row, Account_Panel, Year_Panel : NAT.GUI.Panels.Panel_Type;
    Account_Label, Year_Label, Status : NAT.GUI.Labels.Label_Type;
    Account_Filter, Year_Filter : Filter_Type;
-   Table : IMO.GUI.Components.Table.Table_Type;
+   type Bank_Table_Type is new IMO.GUI.Components.Table.Table_Type with null record;
+   overriding procedure On_Column_Click (Item : in out Bank_Table_Type; Column : Positive);
+   Table : Bank_Table_Type;
+   Sort_Column : Positive := 3;
+   Ascending : Boolean := True;
    Copy_Row, Copy_Selector_Panel, Copy_Value_Panel : NAT.GUI.Panels.Panel_Type;
    Copy_Label, Copy_Value_Label : NAT.GUI.Labels.Label_Type;
    type Copy_Selector_Type is new NAT.GUI.Selectors.Selector_Type with null record;
@@ -51,10 +57,43 @@ package body IMO.GUI.Bank_Transactions is
    package Year_Vectors is new Ada.Containers.Vectors (Positive, Ada.Calendar.Year_Number);
    Years : Year_Vectors.Vector;
 
-   function Newer (Left, Right : Bank_Transaction_Record_Type) return Boolean is
-     (Left.Booking_Date > Right.Booking_Date or else
-       (Left.Booking_Date = Right.Booking_Date and then Left.Id > Right.Id));
-   package Sorting is new Bank_Transaction_Vectors.Generic_Sorting ("<" => Newer);
+   function Sortable (Column : Positive) return Boolean is
+     (Column in 1 | 3 | 4 | 6 | 8);
+
+   function Name_Key (Value : Unbounded_String) return Wide_Wide_String is
+     (Ada.Wide_Wide_Characters.Handling.To_Lower
+        (Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Decode (To_String (Value))));
+
+   -- Compare domain values, never localized display strings. Booking date
+   -- and ID give a deterministic order for equal names/amounts/value dates.
+   function Less (Left, Right : Bank_Transaction_Record_Type) return Boolean is
+   begin
+      case Sort_Column is
+         when 1 => return Left.Id < Right.Id;
+         when 4 =>
+            declare
+               L : constant Wide_Wide_String := Name_Key (Left.Counterparty_Name);
+               R : constant Wide_Wide_String := Name_Key (Right.Counterparty_Name);
+            begin
+               if L /= R then return L < R; end if;
+            end;
+         when 6 =>
+            if Left.Amount /= Right.Amount then return Left.Amount < Right.Amount; end if;
+         when 8 =>
+            if Left.Value_Date /= Right.Value_Date then return Left.Value_Date < Right.Value_Date; end if;
+         when others => null; -- booking date
+      end case;
+      return Left.Booking_Date < Right.Booking_Date or else
+        (Left.Booking_Date = Right.Booking_Date and then Left.Id < Right.Id);
+   end Less;
+
+   function Before (Left, Right : Bank_Transaction_Record_Type) return Boolean is
+     (if Ascending then Less (Left, Right) else Less (Right, Left));
+   package Sorting is new Bank_Transaction_Vectors.Generic_Sorting ("<" => Before);
+
+   function Header (Column : Positive) return String is
+     (To_String (Columns (Column).Caption) &
+        (if Column = Sort_Column then (if Ascending then " ↑" else " ↓") else ""));
 
    function Selected_Account return Id_Type is
       Row : constant Natural := Account_Filter.Get_Selected;
@@ -105,6 +144,7 @@ package body IMO.GUI.Bank_Transactions is
       Filter_Year : constant Natural := Selected_Year;
       Count : Natural := 0;
    begin
+      Sorting.Sort (Bank_Transaction_Vectors.Vector (Items));
       Table.Clear;
       for Item of Items loop
          if (Account_Id = No_Id or else Item.Bank_Account_Id = Account_Id)
@@ -124,6 +164,22 @@ package body IMO.GUI.Bank_Transactions is
       Update_Copy_Value;
    end Refresh_Table;
 
+   overriding procedure On_Column_Click (Item : in out Bank_Table_Type; Column : Positive) is
+      pragma Unreferenced (Item);
+      Previous : constant Positive := Sort_Column;
+   begin
+      if not Sortable (Column) then return; end if;
+      if Column = Sort_Column then
+         Ascending := not Ascending;
+      else
+         Sort_Column := Column;
+         Ascending := True;
+         Table.Set_Column_Title (Previous, Header (Previous));
+      end if;
+      Table.Set_Column_Title (Column, Header (Column));
+      Refresh_Table;
+   end On_Column_Click;
+
    overriding procedure On_Change (Item : in out Filter_Type) is
       pragma Unreferenced (Item);
    begin
@@ -138,7 +194,6 @@ package body IMO.GUI.Bank_Transactions is
    begin
       Accounts.Load;
       Items.Load;
-      Sorting.Sort (Bank_Transaction_Vectors.Vector (Items));
       Account_Filter.Clear;
       Account_Filter.Add_Item ("Alle");
       for I in Accounts.First_Index .. Accounts.Last_Index loop
@@ -183,8 +238,10 @@ package body IMO.GUI.Bank_Transactions is
       Table.Set_Handler (Update_Copy_Value'Access);
       Table.Create (Card);
       Style_Table (Table);
-      for Column of Columns loop
-         Table.Add_Column (To_String (Column.Caption), Column.Width);
+      Sort_Column := 3;
+      Ascending := True;
+      for I in Columns'Range loop
+         Table.Add_Column (Header (I), Columns (I).Width, Clickable => Sortable (I));
       end loop;
 
       Copy_Row.Create (Card, Expand => False);

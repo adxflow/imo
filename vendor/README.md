@@ -3,8 +3,8 @@
 ## NAT — Native Ada Toolkit
 
 - Upstream: https://github.com/adxflow/nat
-- Snapshot: `bf435367aa24566ab710878c24a10fccddca6322` (upstream main)
-- Upstream source tree SHA: `bf791373a80485caed522d94fdb9b2d6fffd43b3`
+- Snapshot: `a6ae4830cdffe3f8501e2250cb47b0b6d433979e` (upstream main)
+- Upstream source tree SHA: `778384439d082372e5de2bdd39719655aa21f089`
 - Source tree: `vendor/nat/`
 - Local patches: none
 
@@ -22,9 +22,9 @@ have been removed. Time values are passed directly to NAT.Database's
 typed interface.
 
 Storage selection remains independent of the GUI backend. Both temporary
-and persistent modes use SQLite through NAT.Database. The version-14 schema,
+and persistent modes use SQLite through NAT.Database. The version-16 schema,
 IDs, time format and application-defined fixed-point text mappings are
-unchanged. No migration of an existing version-14 database is required.
+unchanged by this NAT update. No database migration is required.
 
 ## Verification
 
@@ -38,11 +38,13 @@ Run the IMO suites from the repository root:
 ./tests/run-gui-web.sh
 ```
 
-The three IMO suites passed with GNAT 14.2.0 in both assertion modes.
-The GUI suite uses the Mock backend; both native GTK storage configurations
-also compiled and linked. Native desktop interaction was not exercised because
-a display could not be opened in the verification environment. The optional Win32 and
-wxWidgets builds retain the existing build entry points.
+For this snapshot, the IMO business, Mock GUI and Web GUI suites passed,
+including the typed bank-table column sorting and the new NAT mock event and
+backend-contract tests. GTK/SQLite compiled and linked against installed GTK
+runtime libraries; no native display was available. The wxWidgets Ada adapter
+compiled, but its C++ adapter requires wx development headers. Win32 native
+compilation/runtime must be verified on Windows (the Linux ABI does not match
+its existing 32-bit C long assumptions).
 
 To test a bundled NAT module independently:
 

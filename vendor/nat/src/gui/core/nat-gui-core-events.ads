@@ -6,6 +6,12 @@ package NAT.GUI.Core.Events is
      (Binding : not null Binding_Access;
       Target : not null Objects.Target_Access;
       Handler : not null Objects.Handler_Type) return Backend.Event_Id;
+   function Register_Indexed
+     (Binding : not null Binding_Access;
+      Target : not null Objects.Target_Access;
+      Handler : not null Objects.Indexed_Handler_Type;
+      Index : Positive) return Backend.Event_Id;
+   procedure Unregister (Event : Backend.Event_Id);
    procedure Unregister_All (Binding : Binding_Access);
    procedure Dispatch (Event : Backend.Event_Id);
    function Belongs_To_Active_Dialog (Event : Backend.Event_Id) return Boolean;

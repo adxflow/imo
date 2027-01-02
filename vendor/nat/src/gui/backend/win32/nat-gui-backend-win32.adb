@@ -514,6 +514,7 @@ package body NAT.GUI.Backend.Win32 is
    LVM_Setitemstate : constant C.unsigned := LVM_First + 43;
    LVM_Setextendedstyle : constant C.unsigned := LVM_First + 54;
    LVM_Insertitem : constant C.unsigned := LVM_First + 77;
+   LVM_Setcolumn : constant C.unsigned := LVM_First + 96;
    LVM_Insertcolumn : constant C.unsigned := LVM_First + 97;
    LVM_Getitemtext : constant C.unsigned := LVM_First + 115;
    LVM_Setitemtext : constant C.unsigned := LVM_First + 116;
@@ -525,6 +526,7 @@ package body NAT.GUI.Backend.Win32 is
    LVNI_Selected : constant Word := 2;
    LVCF_Width : constant C.unsigned := 2;
    LVCF_Text : constant C.unsigned := 4;
+   LVN_Columnclick : constant C.unsigned := 16#FFFF_FF94#; -- -108
    LVN_Itemchanged : constant C.unsigned := 16#FFFF_FF9B#; -- -101
    LVN_Itemactivate : constant C.unsigned := 16#FFFF_FF8E#; -- -114
    TCM_First : constant C.unsigned := 16#1300#;
@@ -549,6 +551,7 @@ package body NAT.GUI.Backend.Win32 is
    Instance : System.Address := System.Null_Address;
    Registered : Boolean := False;
 
+   package Event_Vectors is new Ada.Containers.Vectors (Positive, Event_Id);
    type Node is record
       Handle : Handle_Type;
       Parent : Handle_Type;
@@ -575,9 +578,9 @@ package body NAT.GUI.Backend.Win32 is
       Update_Depth : Natural := 0; -- Only used by already shown frames.
       Font_Size : Positive := 10;
       Font_Weight : Font_Weight_Type := Normal;
+      Column_Events : Event_Vectors.Vector;
    end record;
    package Node_Vectors is new Ada.Containers.Vectors (Positive, Node);
-   package Event_Vectors is new Ada.Containers.Vectors (Positive, Event_Id);
    Nodes : Node_Vectors.Vector;
    Events : Event_Vectors.Vector;
    Next_Handle : Handle_Type := No_Handle;
@@ -1541,6 +1544,18 @@ package body NAT.GUI.Backend.Win32 is
                               Events.Append (E);
                            end if;
                         end;
+                     elsif Header.Code = LVN_Columnclick then
+                        declare
+                           Change : constant List_Notification := List_Access.To_Pointer (SSE.To_Address (L_Param)).all;
+                        begin
+                           if Change.Subitem >= 0 and then Natural (Change.Subitem) < Natural (Nodes (I).Column_Events.Length) then
+                              declare
+                                 E : constant Event_Id := Nodes (I).Column_Events.Element (Positive (Change.Subitem + 1));
+                              begin
+                                 if E /= No_Event then Events.Append (E); end if;
+                              end;
+                           end if;
+                        end;
                      elsif Header.Code = LVN_Itemactivate then
                         if Nodes (I).Activation /= No_Event
                           and then Send_Message (Header.Source, LVM_Getnextitem, No_Index, LVNI_Selected) /= No_Index
@@ -2435,21 +2450,36 @@ package body NAT.GUI.Backend.Win32 is
       end if;
    end Set_Cell;
 
-   procedure Local_Table_Add_Column (Driver : in out Native_State; Handle : Handle_Type; Title : String; Width : Positive) is
+   procedure Local_Table_Add_Column (Driver : in out Native_State; Handle : Handle_Type; Title : String; Width : Positive; Click_Event : Event_Id) is
       pragma Unreferenced (Driver);
       Target : constant HWND := Get_Node (Handle).Native;
       Buffer : aliased constant C.wchar_array := C.To_C (UTF.Convert (Title));
       Column : aliased LV_Column := (Mask => LVCF_Width or LVCF_Text, Width => C.int (Width),
                                    Text => Buffer'Address, others => <>);
-      Result : constant Word := Silent_Message (Target, LVM_Insertcolumn, Word (Column_Count (Target)),
-                                                SSE.To_Integer (Column'Address));
+      Result : Word;
+      Index : constant Positive := Find (Handle);
    begin
-      if Result > Word (Natural'Last) then raise Backend_Error with "LVM_INSERTCOLUMNW failed"; end if;
+      Nodes (Index).Column_Events.Append (Click_Event);
+      Result := Silent_Message (Target, LVM_Insertcolumn, Word (Column_Count (Target)), SSE.To_Integer (Column'Address));
+      if Result > Word (Natural'Last) then
+         Nodes (Index).Column_Events.Delete_Last;
+         raise Backend_Error with "LVM_INSERTCOLUMNW failed";
+      end if;
       -- Ensure a header created lazily with the first column uses the row font.
       if Result = 0 and then Get_Node (Handle).Font /= System.Null_Address then
          Set_Control_Font (Target, Table, Get_Node (Handle).Font, Repaint => not Is_Updating (Handle));
       end if;
    end Local_Table_Add_Column;
+
+   procedure Local_Table_Set_Column_Title (Driver : in out Native_State; Handle : Handle_Type; Column : Column_Index; Title : String) is
+      pragma Unreferenced (Driver);
+      Buffer : aliased constant C.wchar_array := C.To_C (UTF.Convert (Title));
+      Data : aliased LV_Column := (Mask => LVCF_Text, Text => Buffer'Address, others => <>);
+   begin
+      if Silent_Message (Get_Node (Handle).Native, LVM_Setcolumn, Word (Column - 1), SSE.To_Integer (Data'Address)) = 0 then
+         raise Backend_Error with "LVM_SETCOLUMNW failed";
+      end if;
+   end Local_Table_Set_Column_Title;
 
    procedure Local_Table_Set_Column_Width (Driver : in out Native_State; Handle : Handle_Type; Column, Width : Positive) is
       pragma Unreferenced (Driver);
@@ -2872,7 +2902,8 @@ package body NAT.GUI.Backend.Win32 is
       begin
          if In_Closing_Dialog /= null and then In_Closing_Dialog.all (Event) then return True; end if;
          for I in 1 .. Natural (Nodes.Length) loop
-            if Nodes (I).Event = Event or else Nodes (I).Activation = Event then
+            if Nodes (I).Event = Event or else Nodes (I).Activation = Event
+              or else Nodes (I).Column_Events.Contains (Event) then
                Current := I;
                while Current /= 0 loop
                   if Nodes (Current).Handle = Handle then return True; end if;
@@ -3121,7 +3152,12 @@ package body NAT.GUI.Backend.Win32 is
    overriding procedure Table_Add_Column
      (Item : in out Native_Table;
       Title : String;
-      Width : Positive);
+      Width : Positive;
+      Click_Event : Event_Id);
+   overriding procedure Table_Set_Column_Title
+     (Item : in out Native_Table;
+      Column : Column_Index;
+      Title : String);
    overriding procedure Table_Set_Column_Width
      (Item : in out Native_Table;
       Column : Column_Index;
@@ -3425,15 +3461,29 @@ package body NAT.GUI.Backend.Win32 is
    overriding procedure Table_Add_Column
      (Item : in out Native_Table;
       Title : String;
-      Width : Positive) is
+      Width : Positive;
+      Click_Event : Event_Id) is
       H : constant Object_Handle := Live_Handle (Item);
    begin
       Check_Text (Title);
       if Local_Table_Row_Count (Backend_State, H) /= 0 then
          raise Backend_Error with "Table is not empty";
       end if;
-      Local_Table_Add_Column (Backend_State, H, Title, Width);
+      Local_Table_Add_Column (Backend_State, H, Title, Width, Click_Event);
    end Table_Add_Column;
+
+   overriding procedure Table_Set_Column_Title
+     (Item : in out Native_Table;
+      Column : Column_Index;
+      Title : String) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      Check_Text (Title);
+      if Column > Local_Table_Column_Count (Backend_State, H) then
+         raise Backend_Error with "Invalid table column";
+      end if;
+      Local_Table_Set_Column_Title (Backend_State, H, Column, Title);
+   end Table_Set_Column_Title;
 
    overriding procedure Table_Set_Column_Width
      (Item : in out Native_Table;

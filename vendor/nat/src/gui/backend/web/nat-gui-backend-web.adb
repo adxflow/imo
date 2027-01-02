@@ -202,7 +202,7 @@ package body NAT.GUI.Backend.Web is
 
    procedure Process_Event (Request : Requests.Request_Type) is
       Target : Handle_Type := No_Handle;
-      Row : Natural := 0;
+      Row, Column : Natural := 0;
       Changes : Updates.Vector;
       Events : Pending_Events.Vector;
       Action : Event_Id := No_Event;
@@ -224,6 +224,12 @@ package body NAT.GUI.Backend.Web is
          Target := Handle_Type'Value (Requests.Get_Parameter (Request, "event_target"));
          Parameter := To_Unbounded_String ("event_row");
          Row := Natural'Value (Requests.Get_Parameter (Request, "event_row"));
+         Parameter := To_Unbounded_String ("event_column");
+         declare
+            Value : constant String := Requests.Get_Parameter (Request, "event_column");
+         begin
+            if Value /= "" then Column := Natural'Value (Value); end if;
+         end;
          if Target = No_Handle then
             Stop_Requested := True;
             return;
@@ -232,10 +238,17 @@ package body NAT.GUI.Backend.Web is
          declare
             N : constant Parent_Data := Instance.Parents.Element (Target);
          begin
+            if Column /= 0 and then (N.Kind /= Table or else Row /= 0) then return; end if;
             case N.Kind is
                when Table =>
-                  if Row = 0 or else Row > Widgets.Table_Row_Count (Instance, Target) then return; end if;
-                  Action := N.Event;
+                  if Column /= 0 then
+                     if Column > Widgets.Table_Column_Count (Instance, Target) then return; end if;
+                     Action := Instance.Tables_Data (Target).Events.Element (Column);
+                     if Action = No_Event then return; end if;
+                  else
+                     if Row = 0 or else Row > Widgets.Table_Row_Count (Instance, Target) then return; end if;
+                     Action := N.Event;
+                  end if;
                when Tab_Bar =>
                   if Row = 0 or else Row > Natural (Instance.Tabs.Element (Target).Pages.Length) then return; end if;
                   Action := N.Event;
@@ -324,7 +337,7 @@ package body NAT.GUI.Backend.Web is
          end;
       end loop;
       if Instance.Parents.Element (Target).Kind = Table then
-         Widgets.Table_Set_Selected_Row (Instance, Target, Row);
+         if Column = 0 then Widgets.Table_Set_Selected_Row (Instance, Target, Row); end if;
       elsif Instance.Parents.Element (Target).Kind = Tab_Bar then
          Widgets.Tab_Bar_Set_Selected (Instance, Target, Row);
       end if;
@@ -490,7 +503,12 @@ package body NAT.GUI.Backend.Web is
    overriding procedure Table_Add_Column
      (Item : in out Native_Table;
       Title : String;
-      Width : Positive);
+      Width : Positive;
+      Click_Event : Event_Id);
+   overriding procedure Table_Set_Column_Title
+     (Item : in out Native_Table;
+      Column : Column_Index;
+      Title : String);
    overriding procedure Table_Set_Column_Width
      (Item : in out Native_Table;
       Column : Column_Index;
@@ -790,15 +808,29 @@ package body NAT.GUI.Backend.Web is
    overriding procedure Table_Add_Column
      (Item : in out Native_Table;
       Title : String;
-      Width : Positive) is
+      Width : Positive;
+      Click_Event : Event_Id) is
       H : constant Object_Handle := Live_Handle (Item);
    begin
       Check_Text (Title);
       if Widgets.Table_Row_Count (Instance, H) /= 0 then
          raise Backend_Error with "Table is not empty";
       end if;
-      Widgets.Table_Add_Column (Instance, H, Title, Width);
+      Widgets.Table_Add_Column (Instance, H, Title, Width, Click_Event);
    end Table_Add_Column;
+
+   overriding procedure Table_Set_Column_Title
+     (Item : in out Native_Table;
+      Column : Column_Index;
+      Title : String) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      Check_Text (Title);
+      if Column > Widgets.Table_Column_Count (Instance, H) then
+         raise Backend_Error with "Invalid table column";
+      end if;
+      Widgets.Table_Set_Column_Title (Instance, H, Column, Title);
+   end Table_Set_Column_Title;
 
    overriding procedure Table_Set_Column_Width
      (Item : in out Native_Table;

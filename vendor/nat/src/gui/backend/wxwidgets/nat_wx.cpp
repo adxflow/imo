@@ -59,6 +59,7 @@ struct Node { Widget_Kind kind; wxWindow* window; long long event; nat_click cli
     // Omitted aggregate members are value-initialized (C++11).
     wxSizer* grid_cell; // owned by the parent's grid sizer
     bool grid_grow_row;
+    std::vector<long long> column_events;
 };
 std::map<int, Node> nodes;
 
@@ -133,7 +134,8 @@ bool loop_active() { return running || active_modal; }
 // Determine the dialog incarnation at signal receipt, before CallAfter.
 int event_dialog(long long event) {
     for (const auto& pair : nodes) {
-        if (pair.second.event != event && pair.second.activation != event) continue;
+        if (pair.second.event != event && pair.second.activation != event &&
+            std::find(pair.second.column_events.begin(), pair.second.column_events.end(), event) == pair.second.column_events.end()) continue;
         auto it = nodes.find(pair.first);
         while (it != nodes.end()) {
             if (it->second.kind == Kind_Dialog) return it->first;
@@ -393,6 +395,12 @@ extern "C" int nat_wx_create(int kind_id, int parent, const char* text,
             // A change of selected row may generate both deselect and select.
             control->Bind(wxEVT_LIST_ITEM_SELECTED, changed);
             control->Bind(wxEVT_LIST_ITEM_DESELECTED, changed);
+            control->Bind(wxEVT_LIST_COL_CLICK, [id, click](wxListEvent& e) {
+                auto it = nodes.find(id);
+                const int col = e.GetColumn();
+                if (it != nodes.end() && col >= 0 && static_cast<size_t>(col) < it->second.column_events.size())
+                    post_event(it->second.column_events[col], click);
+            });
             control->Bind(wxEVT_LIST_ITEM_ACTIVATED, [activate_event, click](wxListEvent&) {
                 post_event(activate_event, click);
             });
@@ -1101,12 +1109,29 @@ wxListCtrl* table_control(int handle) {
 }
 }
 
-extern "C" int nat_wx_table_add_column(int handle, const char* title, int width) {
+extern "C" int nat_wx_table_add_column(int handle, const char* title, int width, long long event) {
     try {
         auto table = table_control(handle);
         if (!table || table->GetItemCount() != 0 || width <= 0) return 0;
-        return table->InsertColumn(table->GetColumnCount(), wxString::FromUTF8(title),
-                                   wxLIST_FORMAT_LEFT, width) >= 0;
+        auto text = wxString::FromUTF8(title);
+        auto& events = nodes.at(handle).column_events;
+        events.push_back(event);
+        try {
+            if (table->InsertColumn(table->GetColumnCount(), text, wxLIST_FORMAT_LEFT, width) < 0) {
+                events.pop_back(); return 0;
+            }
+        } catch (...) { events.pop_back(); return 0; }
+        return 1;
+    } catch (...) { return 0; }
+}
+extern "C" int nat_wx_table_title(int handle, int column, const char* title) {
+    try {
+        auto table = table_control(handle);
+        if (!table || column < 0 || column >= table->GetColumnCount()) return 0;
+        wxListItem item;
+        item.SetMask(wxLIST_MASK_TEXT);
+        item.SetText(wxString::FromUTF8(title));
+        return table->SetColumn(column, item);
     } catch (...) { return 0; }
 }
 extern "C" int nat_wx_table_width(int handle, int column, int width) {

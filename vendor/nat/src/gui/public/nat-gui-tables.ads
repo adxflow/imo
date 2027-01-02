@@ -12,7 +12,9 @@ package NAT.GUI.Tables is
                      Parent : in out Containers.Container_Type'Class)
      with Post => Item.Is_Alive;
    -- Add columns while the table has no rows. Clear preserves columns.
-   procedure Add_Column (Item : in out Table_Type; Title : String; Width : Positive := 120);
+   procedure Add_Column (Item : in out Table_Type; Title : String; Width : Positive := 120;
+                         Clickable : Boolean := False);
+   procedure Set_Column_Title (Item : in out Table_Type; Column : Positive; Title : String);
    procedure Set_Column_Width (Item : in out Table_Type; Column, Width : Positive);
    procedure Add_Row (Item : in out Table_Type; Cells : Cell_Array);
    procedure Remove_Row (Item : in out Table_Type; Row : Positive);
@@ -26,6 +28,8 @@ package NAT.GUI.Tables is
    -- Selection and activation are user events; setters are silent.
    procedure On_Select (Item : in out Table_Type);
    procedure On_Activate (Item : in out Table_Type);
+   -- Clickable column headers emit their one-based index. NAT does not sort rows.
+   procedure On_Column_Click (Item : in out Table_Type; Column : Positive);
 private
    type Table_Type is new Widgets.Widget_Type with null record;
 end NAT.GUI.Tables;

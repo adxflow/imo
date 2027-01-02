@@ -240,13 +240,18 @@ package body NAT.GUI.Backend.Web.Widgets is
      (Get_Widget_Selection (Driver, Handle));
    function Tab_Bar_Get_Selected (Driver : in out Native_State; Handle : Object_Handle) return Tab_Selection is
      (Get_Widget_Selection (Driver, Handle));
-   procedure Table_Add_Column (Driver : in out Native_State; Handle : Object_Handle; Title : String; Width : Positive) is
+   procedure Table_Add_Column (Driver : in out Native_State; Handle : Object_Handle; Title : String; Width : Positive; Click_Event : Event_Id) is
       T : constant Table_Values.Reference_Type := Driver.Tables_Data.Reference (Handle);
    begin
       T.Columns := T.Columns + 1;
       T.Titles.Append (To_Unbounded_String (Title));
       T.Widths.Append (Width);
+      T.Events.Append (Click_Event);
    end Table_Add_Column;
+   procedure Table_Set_Column_Title (Driver : in out Native_State; Handle : Object_Handle; Column : Column_Index; Title : String) is
+   begin
+      Driver.Tables_Data (Handle).Titles.Replace_Element (Column, To_Unbounded_String (Title));
+   end Table_Set_Column_Title;
    procedure Table_Set_Column_Width (Driver : in out Native_State; Handle : Object_Handle; Column : Column_Index; Width : Positive) is
    begin
       Driver.Tables_Data (Handle).Widths.Replace_Element (Column, Width);

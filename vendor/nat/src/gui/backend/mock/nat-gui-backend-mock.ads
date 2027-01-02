@@ -13,6 +13,8 @@ package NAT.GUI.Backend.Mock is
    function Last_Handle return Handle_Type;
    function Last_Event return Event_Id;
    function Last_Activation return Event_Id;
+   function Column_Event (Handle : Handle_Type; Column : Positive) return Event_Id;
+   function Column_Title (Handle : Handle_Type; Column : Positive) return String;
    procedure Click (Event : Event_Id);
    procedure Queue_Click (Event : Event_Id);
    procedure Set_Dialog_Result (Result : Dialog_Result_Type);

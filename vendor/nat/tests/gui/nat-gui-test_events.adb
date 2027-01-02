@@ -55,11 +55,12 @@ procedure NAT.GUI.Test_Events is
    end On_Change;
    Choice : Test_Selector;
    type Test_Table is new NAT.GUI.Tables.Table_Type with record
-      Count, Activations : Natural := 0;
+      Count, Activations, Column_Clicks, Last_Column : Natural := 0;
       Remove : Boolean := False;
    end record;
    overriding procedure On_Select (Item : in out Test_Table);
    overriding procedure On_Activate (Item : in out Test_Table);
+   overriding procedure On_Column_Click (Item : in out Test_Table; Column : Positive);
    overriding procedure On_Select (Item : in out Test_Table) is
    begin
       Item.Count := Item.Count + 1;
@@ -69,6 +70,12 @@ procedure NAT.GUI.Test_Events is
    begin
       Item.Activations := Item.Activations + 1;
    end On_Activate;
+   overriding procedure On_Column_Click (Item : in out Test_Table; Column : Positive) is
+   begin
+      Item.Column_Clicks := Item.Column_Clicks + 1;
+      Item.Last_Column := Column;
+      if Item.Remove then Item.Destroy; end if;
+   end On_Column_Click;
    Grid : Test_Table;
    Bar : NAT.GUI.Menus.Menu_Bar_Type;
    File_Menu : NAT.GUI.Menus.Menu_Type;
@@ -88,7 +95,8 @@ procedure NAT.GUI.Test_Events is
    function U (Source : String) return Ada.Strings.Unbounded.Unbounded_String
      renames Ada.Strings.Unbounded.To_Unbounded_String;
    Old_Handle : Mock.Handle_Type;
-   Old_Event, New_Event, Old_Activation : NAT.GUI.Backend.Event_Id;
+   Old_Event, New_Event, Old_Activation, First_Header, Second_Header : NAT.GUI.Backend.Event_Id;
+   use type NAT.GUI.Backend.Event_Id;
    use type Mock.Handle_Type;
    procedure Check (Condition : Boolean) is
    begin
@@ -203,12 +211,31 @@ begin
    Check (Choice.Count = 3 and not Choice.Is_Alive);
    Panel.Create (Window);
    Grid.Create (Panel);
-   Grid.Add_Column ("Text");
+   Grid.Add_Column ("Text", Clickable => True);
+   Grid.Add_Column ("Number", Clickable => True);
+   Grid.Add_Column ("Non-clickable");
    Old_Handle := Mock.Last_Handle;
    Old_Event := Mock.Last_Event;
    Old_Activation := Mock.Last_Activation;
-   Grid.Add_Row ((1 => U ("One")));
+   First_Header := Mock.Column_Event (Old_Handle, 1);
+   Second_Header := Mock.Column_Event (Old_Handle, 2);
+   Check (First_Header /= Second_Header and First_Header /= Backend.No_Event and
+          Second_Header /= Backend.No_Event and Mock.Column_Event (Old_Handle, 3) = Backend.No_Event);
+   Grid.Add_Row ((U ("One"), U ("1"), U ("X")));
    Grid.Select_Row (1);
+   Grid.Set_Column_Title (1, "Text updated");
+   Check (Mock.Column_Title (Old_Handle, 1) = "Text updated" and Grid.Selected_Row = 1 and
+          Mock.Column_Event (Old_Handle, 1) = First_Header and Grid.Column_Clicks = 0);
+   begin
+      Grid.Add_Column ("Rejected", Clickable => True);
+      raise Program_Error with "Nonempty table accepted a column";
+   exception when GUI_Error => null;
+   end;
+   Check (Grid.Column_Count = 3 and Grid.Row_Count = 1);
+   Mock.Click (Second_Header);
+   Check (Grid.Last_Column = 2 and Grid.Column_Clicks = 1 and Grid.Selected_Row = 1);
+   Mock.Click (First_Header);
+   Check (Grid.Last_Column = 1 and Grid.Column_Clicks = 2 and Grid.Count = 0);
    Check (Grid.Count = 0);
    Mock.Click (Old_Event);
    Check (Grid.Count = 1);
@@ -217,12 +244,19 @@ begin
    Grid.Remove := True;
    Mock.Click (Old_Event);
    Check (Grid.Count = 2 and not Grid.Is_Alive);
+   -- Both captured header events from the old incarnation are stale.
    Mock.Reuse_Next_Handle (Old_Handle);
    Grid.Create (Panel);
-   Grid.Add_Column ("Text");
+   Grid.Add_Column ("Text", Clickable => True);
    Check (Mock.Last_Handle = Old_Handle and Grid.Row_Count = 0);
    New_Event := Mock.Last_Event;
    Grid.Remove := False;
+   Mock.Click (First_Header);
+   Mock.Click (Second_Header);
+   Check (Grid.Column_Clicks = 2);
+   Mock.Queue_Click (Mock.Column_Event (Old_Handle, 1));
+   App.Run;
+   Check (Grid.Column_Clicks = 3 and Grid.Last_Column = 1);
    Mock.Click (Old_Event);
    Check (Grid.Count = 2);
    Mock.Click (Old_Activation);
@@ -232,6 +266,9 @@ begin
    Mock.Queue_Click (New_Event);
    App.Run;
    Check (Grid.Count = 3);
+   Grid.Remove := True;
+   Mock.Click (Mock.Column_Event (Old_Handle, 1));
+   Check (Grid.Column_Clicks = 4 and not Grid.Is_Alive);
    Panel.Destroy;
    Mock.Click (New_Event);
    Check (Grid.Count = 3 and not Grid.Is_Alive);

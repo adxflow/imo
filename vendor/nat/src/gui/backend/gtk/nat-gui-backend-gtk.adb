@@ -1,5 +1,6 @@
 with Interfaces.C.Strings;
 with Ada.Containers.Ordered_Maps;
+with Ada.Containers.Vectors;
 with Ada.Containers.Doubly_Linked_Lists;
 with Ada.Task_Identification;
 with Ada.Exceptions;
@@ -212,6 +213,8 @@ package body NAT.GUI.Backend.GTK is
      with Import, Convention => C, External_Name => "gtk_tree_view_column_set_sizing";
    procedure Column_Width (Column : Pointer; Width : C.int)
      with Import, Convention => C, External_Name => "gtk_tree_view_column_set_fixed_width";
+   procedure Column_Clickable (Column : Pointer; Clickable : C.int)
+     with Import, Convention => C, External_Name => "gtk_tree_view_column_set_clickable";
    procedure Column_Resizable (Column : Pointer; Resizable : C.int)
      with Import, Convention => C, External_Name => "gtk_tree_view_column_set_resizable";
    function View_Selection (View : Pointer) return Pointer
@@ -322,6 +325,7 @@ package body NAT.GUI.Backend.GTK is
    type Style_Providers is array (Style_Property) of Pointer;
    use type C.unsigned;
    use type C.unsigned_long;
+   package Column_Events is new Ada.Containers.Vectors (Positive, Event_Id);
    type Node is record
       Kind : Kind_Type;
       Widget, Box : Pointer;
@@ -335,6 +339,7 @@ package body NAT.GUI.Backend.GTK is
       Table_Selection : Pointer := Null_Pointer;
       Activation : Event_Id := No_Event;
       Providers : Style_Providers := (others => Null_Pointer);
+      Headers : Column_Events.Vector;
    end record;
    package Nodes is new Ada.Containers.Ordered_Maps (Handle_Type, Node);
    Tree : Nodes.Map;
@@ -422,6 +427,29 @@ package body NAT.GUI.Backend.GTK is
    exception
       when E : others => Save_Failure (E);
    end Click;
+
+   procedure Header_Click (Widget, Data : Pointer) with Convention => C;
+   procedure Header_Click (Widget, Data : Pointer) is
+      pragma Unreferenced (Data);
+   begin
+      if not Loop_Active or Failed or Stop_Requested or Updating_Text then return; end if;
+      for N of Tree loop
+         if N.Kind = Table then
+            for I in N.Headers.First_Index .. N.Headers.Last_Index loop
+               if N.Headers.Element (I) /= No_Event and then View_Column (N.Box, C.int (I - 1)) = Widget then
+                  Queue.Append (N.Headers.Element (I));
+                  if Idle = 0 then
+                     Idle := Idle_Add (Dispatch'Address, Null_Pointer);
+                     if Idle = 0 then raise Backend_Error with "GTK idle registration failed"; end if;
+                  end if;
+                  return;
+               end if;
+            end loop;
+         end if;
+      end loop;
+   exception
+      when E : others => Save_Failure (E);
+   end Header_Click;
 
    procedure Switch_Page (Widget, Page : Pointer; Index : C.unsigned; Data : Pointer)
      with Convention => C;
@@ -1079,13 +1107,14 @@ package body NAT.GUI.Backend.GTK is
    end Table_Node;
    -- GtkListStore owns the rows. A new empty store is needed when its
    -- column schema changes; Add_Column is only allowed on empty tables.
-   procedure Local_Table_Add_Column (Driver : in out Native_State; Handle : Object_Handle; Title : String; Width : Positive) is
+   procedure Local_Table_Add_Column (Driver : in out Native_State; Handle : Object_Handle; Title : String; Width : Positive; Click_Event : Event_Id) is
       pragma Unreferenced (Driver);
       N : constant Node := Table_Node (Handle);
       Count : constant Positive := Natural (View_Column_Count (N.Box)) + 1;
       Types : Type_Array (1 .. Count) := (others => G_Type_String);
       Store, Col, Renderer : Pointer := Null_Pointer;
       Status : C.int;
+      Added_Event : Boolean := False;
    begin
       Store := New_Store (C.int (Count), Types (1)'Address);
       if Store = Null_Pointer then raise Backend_Error with "GTK: Table_Add_Column failed"; end if;
@@ -1100,6 +1129,14 @@ package body NAT.GUI.Backend.GTK is
       Column_Sizing (Col, 2); -- GTK_TREE_VIEW_COLUMN_FIXED
       Column_Width (Col, C.int (Width));
       Column_Resizable (Col, 1);
+      if Click_Event /= No_Event then
+         Column_Clickable (Col, 1);
+         if Connect (Col, C.To_C ("clicked"), Header_Click'Address, Null_Pointer, Null_Pointer, 0) = 0 then
+            raise Backend_Error with "GTK: column signal connection failed";
+         end if;
+      end if;
+      Tree (Handle).Headers.Append (Click_Event);
+      Added_Event := True;
       Updating_Text := True;
       Status := View_Append (N.Box, Col);
       if Status <= 0 then raise Backend_Error with "GTK: Table_Add_Column failed"; end if;
@@ -1110,10 +1147,18 @@ package body NAT.GUI.Backend.GTK is
    exception
       when others =>
          Updating_Text := False;
+         if Added_Event then Tree (Handle).Headers.Delete_Last; end if;
          if Col /= Null_Pointer then Unref (Col); end if;
          if Store /= Null_Pointer then Unref (Store); end if;
          raise;
    end Local_Table_Add_Column;
+   procedure Local_Table_Set_Column_Title (Driver : in out Native_State; Handle : Object_Handle; Column : Column_Index; Title : String) is
+      pragma Unreferenced (Driver);
+      Col : constant Pointer := View_Column (Table_Node (Handle).Box, C.int (Column - 1));
+   begin
+      if Col = Null_Pointer then raise Backend_Error with "GTK: invalid table column"; end if;
+      Column_Title (Col, C.To_C (Title));
+   end Local_Table_Set_Column_Title;
    procedure Local_Table_Set_Column_Width (Driver : in out Native_State; Handle : Object_Handle; Column : Column_Index; Width : Positive) is
       pragma Unreferenced (Driver);
       N : constant Node := Table_Node (Handle);
@@ -1711,7 +1756,12 @@ package body NAT.GUI.Backend.GTK is
    overriding procedure Table_Add_Column
      (Item : in out Native_Table;
       Title : String;
-      Width : Positive);
+      Width : Positive;
+      Click_Event : Event_Id);
+   overriding procedure Table_Set_Column_Title
+     (Item : in out Native_Table;
+      Column : Column_Index;
+      Title : String);
    overriding procedure Table_Set_Column_Width
      (Item : in out Native_Table;
       Column : Column_Index;
@@ -2005,15 +2055,29 @@ package body NAT.GUI.Backend.GTK is
    overriding procedure Table_Add_Column
      (Item : in out Native_Table;
       Title : String;
-      Width : Positive) is
+      Width : Positive;
+      Click_Event : Event_Id) is
       H : constant Object_Handle := Live_Handle (Item);
    begin
       Check_Text (Title);
       if Local_Table_Row_Count (Instance, H) /= 0 then
          raise Backend_Error with "Table is not empty";
       end if;
-      Local_Table_Add_Column (Instance, H, Title, Width);
+      Local_Table_Add_Column (Instance, H, Title, Width, Click_Event);
    end Table_Add_Column;
+
+   overriding procedure Table_Set_Column_Title
+     (Item : in out Native_Table;
+      Column : Column_Index;
+      Title : String) is
+      H : constant Object_Handle := Live_Handle (Item);
+   begin
+      Check_Text (Title);
+      if Column > Local_Table_Column_Count (Instance, H) then
+         raise Backend_Error with "Invalid table column";
+      end if;
+      Local_Table_Set_Column_Title (Instance, H, Column, Title);
+   end Table_Set_Column_Title;
 
    overriding procedure Table_Set_Column_Width
      (Item : in out Native_Table;

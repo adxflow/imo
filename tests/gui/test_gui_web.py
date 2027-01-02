@@ -177,7 +177,7 @@ def check_payment_filters(page):
     page = answer(dialog, "accept")
     assert "2 Zahlungen gelöscht." in page and "0 Zahlungen" in page
     page = click(page, "Kontoumsätze")
-    assert "4 Kontoumsätze" in page
+    assert "6 Kontoumsätze" in page
     page = click(page, "Zahlungen")
     page = click(page, "Bankumsätze zuordnen")
     assert "2 neu, 0 zugeordnet" in page and page.count("<td>850,50</td>") == 2
@@ -210,6 +210,58 @@ def check_assignment(page, create, persisted):
     return page
 
 
+def transaction_rows(page):
+    from html import unescape
+    body = re.search(r"<tbody>(.*?)</tbody>", page, re.S).group(1)
+    return [[unescape(cell) for cell in re.findall(r"<td>(.*?)</td>", row, re.S)]
+            for row in re.findall(r"<tr[^>]*>(.*?)</tr>", body, re.S)]
+
+
+def column_click(page, column, target=None):
+    if target is None:
+        target = re.search(rf"onclick='natSend\((\d+),0,{column}\)'", page).group(1)
+    return request(dict(form_values(page), revision=revision(page), event_target=target,
+                        event_row=0, event_column=column))
+
+
+def check_bank_sorting(page):
+    rows = transaction_rows(page)
+    assert len(rows) == 6 and "Buchungstag ↑" in page
+    assert [row[2] for row in rows] == sorted(row[2] for row in rows)
+    previous = page
+    page = column_click(page, 3)
+    assert "Buchungstag ↓" in page and transaction_rows(page) == rows[::-1]
+    replay = column_click(previous, 3)
+    assert "Previous view expired" in replay and transaction_rows(replay) == rows[::-1]
+    page = column_click(replay, 4)
+    names = [row[3] for row in transaction_rows(page)]
+    assert "Zahlungspartner ↑" in page and names == ["alpha", "Müller", "Müller", "Müller", "Müller", "Zebra"]
+    page = column_click(page, 4)
+    assert "Zahlungspartner ↓" in page and [row[3] for row in transaction_rows(page)] == names[::-1]
+    before = transaction_rows(page)
+    target = re.search(r"onclick='natSend\((\d+),0,4\)'", page).group(1)
+    page = column_click(page, 5, target)  # non-clickable column
+    assert transaction_rows(page) == before
+    page = column_click(page, 999, target)
+    assert transaction_rows(page) == before
+    page = column_click(page, 8)
+    dates = [row[7] for row in transaction_rows(page)]
+    assert "Wertstellung ↑" in page and dates == sorted(dates)
+    page = column_click(page, 6)
+    from decimal import Decimal
+    amounts = [Decimal(row[5].replace(".", "").replace(",", ".")) for row in transaction_rows(page)]
+    assert "Betrag ↑" in page and amounts == sorted(amounts)
+    page = select_row(page, "alpha")
+    assert re.search(r"<tr class='selected'", page)
+    page = column_click(page, 1)
+    ids = [int(row[0]) for row in transaction_rows(page)]
+    assert ids == sorted(ids) and "ID ↑" in page and "<tr class='selected'" not in page
+    assert re.search(r"<input type='text'[^>]*value=''", page)
+    page = column_click(page, 3)
+    assert "Buchungstag ↑" in page and transaction_rows(page) == rows
+    return page
+
+
 def check_banking(page, create, persisted):
     page = click(page, "Bankkonten")
     account = "Synthetic bank account"
@@ -227,11 +279,15 @@ def check_banking(page, create, persisted):
         assert "4 neu, 0 bereits vorhanden, 1 vorgemerkt" in page
         page = click(page, "Importieren", **{field: filename})
         assert "0 neu, 4 bereits vorhanden, 1 vorgemerkt" in page
+        filename = str(Path(__file__).resolve().parents[1] / "fixtures" / "bank_camt_v8_sorting.csv")
+        page = click(page, "Importieren", **{field: filename})
+        assert "2 neu, 0 bereits vorhanden, 0 vorgemerkt" in page
     page = click(page, "Kontoumsätze")
-    expected = 4 if create or persisted else 0
+    expected = 6 if create or persisted else 0
     assert f"{expected} Kontoumsätze" in page
-    assert (page.count("<td>Müller</td>") == 4) == (expected == 4)
+    assert (page.count("<td>Müller</td>") == 4) == (expected == 6)
     if expected:
+        page = check_bank_sorting(page)
         # Select a table row, copy its IBAN (the default field) and choose
         # another column. The detached text entry must reflect the actual cell.
         page = select_row(page, "Müller")
@@ -311,4 +367,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         check_session(executable, work, create=True, persisted=False)
         check_session(executable, work, create=False, persisted=persistent)
-    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, modal cancel/accept/replay, bank import, cell copy, payment assignment, lease/year filters, scoped deletion and reassignment, reopen and shutdown")
+    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, modal cancel/accept/replay, bank import, cell copy, typed bank column sorting, payment assignment, lease/year filters, scoped deletion and reassignment, reopen and shutdown")

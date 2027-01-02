@@ -276,6 +276,13 @@ backends or path on the local IMO host in the experimental browser frontend).
 Browser file upload is not implemented by NAT. Select a transaction row and
 the desired column in **Feld zum Kopieren** to select and copy its detached
 cell value (Ctrl+C); local edits to that entry do not modify the bank data.
+Bank transactions initially show the oldest booking date first. Click **ID**,
+**Buchungstag**, **Zahlungspartner**, **Betrag**, or **Wertstellung** to sort
+ascending, and click again to reverse the direction. The active heading
+shows an arrow. IMO compares the typed dates and amounts, and uses
+case-insensitive Unicode name ordering with booking date/ID as tie-breakers;
+it clears row selection when the order changes. Account and year filters
+retain the active sort order. NAT only reports the header click.
 
 On the existing **Zahlungen** page, **Bankumsätze zuordnen** creates payments
 for positive booked EUR transactions with a valid payer IBAN matching exactly

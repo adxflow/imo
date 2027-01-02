@@ -7,7 +7,7 @@ package body IMO.Database is
    Owner : Task_Id := Null_Task_Id;
 
    Application_Id : constant NAT.Database.Backend.Integer_Type := 16#494D4F31#;
-   Schema_Version : constant NAT.Database.Backend.Integer_Type := 16;
+   Schema_Version : constant NAT.Database.Backend.Integer_Type := 17;
 
    function Read_Number (DB : in out NAT.Database.Backend.Connection_Type'Class; SQL : String) return NAT.Database.Backend.Integer_Type is
       Stmt : Statement_Type'Class := DB.Prepare (SQL);
@@ -66,8 +66,10 @@ package body IMO.Database is
         ("CREATE TABLE invoices ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), building_id INTEGER NOT NULL " &
          "REFERENCES buildings(id) ON DELETE RESTRICT, number TEXT NOT NULL, date TEXT NOT NULL, due_date TEXT NOT " &
          "NULL, supplier TEXT NOT NULL, amount TEXT NOT NULL, info TEXT NOT NULL, allocatable INTEGER NOT NULL " &
-         "DEFAULT 0 CHECK(typeof(allocatable) = 'integer' AND allocatable IN (0, 1)))");
+         "DEFAULT 0 CHECK(typeof(allocatable) = 'integer' AND allocatable IN (0, 1)), bank_transaction_id INTEGER " &
+         "REFERENCES bank_transactions(id) ON DELETE RESTRICT)");
       DB.Execute ("CREATE INDEX invoices_building ON invoices(building_id)");
+      DB.Execute ("CREATE UNIQUE INDEX invoices_bank_transaction ON invoices(bank_transaction_id)");
       DB.Execute
         ("CREATE TABLE tenants ( id INTEGER PRIMARY KEY AUTOINCREMENT CHECK(id > 0), salutation TEXT NOT NULL, " &
          "first_name TEXT NOT NULL, last_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL, " &
@@ -113,7 +115,7 @@ package body IMO.Database is
          "CHECK(typeof(booked) = 'integer' AND booked IN (0, 1)))");
       DB.Execute ("CREATE INDEX bank_transactions_account ON bank_transactions(bank_account_id)");
       DB.Execute ("PRAGMA application_id = 1229803313");
-      DB.Execute ("PRAGMA user_version = 16");
+      DB.Execute ("PRAGMA user_version = 17");
    end Create_Schema;
 
    procedure Initialize_Schema (DB : in out NAT.Database.Backend.Connection_Type'Class) is
@@ -152,6 +154,9 @@ package body IMO.Database is
          elsif File_Id = Application_Id and then Version = 15 then
             raise Data_Error with
               "IMO schema 15 requires migration/sqlite/016_payment_bank_transaction.py";
+         elsif File_Id = Application_Id and then Version = 16 then
+            raise Data_Error with
+              "IMO schema 16 requires migration/sqlite/017_invoice_bank_transaction.py";
          elsif File_Id /= Application_Id or else Version /= Schema_Version then
             raise Data_Error with "Unsupported IMO database schema (no automatic migration)";
          end if;

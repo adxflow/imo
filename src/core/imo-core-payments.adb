@@ -1,8 +1,10 @@
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Database.Payment;
+with IMO.Database.Invoice;
 with IMO.Database.Bank_Transaction;
 with IMO.Database.Tenant;
 with IMO.Model.Leases; use IMO.Model.Leases;
+with IMO.Model.Invoices;
 with IMO.Model.Tenants; use IMO.Model.Tenants;
 with IMO.Model.Bank_Transactions; use IMO.Model.Bank_Transactions;
 with IMO.Core.Bank_Accounts;
@@ -14,6 +16,7 @@ package body IMO.Core.Payments is
    procedure Assign_Bank_Transactions (Result : out Assignment_Result_Type) is
       Stats : Assignment_Result_Type;
       Existing : constant Payment_Vectors.Vector := IMO.Database.Payment.Get_List;
+      Invoices : constant Model.Invoices.Invoice_Vectors.Vector := IMO.Database.Invoice.Get_List;
       Transactions : constant Bank_Transaction_Vectors.Vector := IMO.Database.Bank_Transaction.Get_List;
       All_Leases : constant Lease_Vectors.Vector := Leases.Get_Lease_List;
       Tenants : constant Tenant_Vectors.Vector := IMO.Database.Tenant.Get_List;
@@ -56,6 +59,12 @@ package body IMO.Core.Payments is
             Stats.Ineligible := Stats.Ineligible + 1;
             return;
          end if;
+         for Invoice of Invoices loop
+            if Invoice.Bank_Transaction_Id = Tx.Id then
+               Stats.Ineligible := Stats.Ineligible + 1;
+               return;
+            end if;
+         end loop;
          if not Bank_Accounts.Valid_IBAN (IBAN) then
             Stats.Unmatched := Stats.Unmatched + 1;
             return;

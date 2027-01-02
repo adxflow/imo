@@ -6,6 +6,8 @@ with IMO.Types; use IMO.Types;
 with IMO.Properties; use IMO.Properties;
 with IMO.Buildings; use IMO.Buildings;
 with IMO.Invoices;
+with IMO.Bank_Accounts;
+with IMO.Bank_Transactions;
 
 procedure Test_Invoices is
    package I renames IMO.Invoices;
@@ -118,6 +120,54 @@ begin
       Reopened.Save;
       List.Load (B);
       Check (not List.First_Element.Allocatable, "False update persisted in memory");
+   end;
+   declare
+      Bank : IMO.Bank_Accounts.Bank_Account_Type;
+      Tx : IMO.Bank_Transactions.Bank_Transaction_Type;
+      Sources : IMO.Bank_Transactions.Bank_Transaction_List_Type;
+      Linked, Duplicate, Detached : I.Invoice_Type;
+      Linked_Id : Id_Type;
+   begin
+      Bank.Create;
+      Bank.Set_Name ("Synthetic account");
+      Bank.Set_IBAN ("DE89370400440532013000");
+      Bank.Set_Currency ("EUR");
+      Bank.Save;
+      Tx.Create (Bank);
+      Tx.Set_Booking_Date (Date);
+      Tx.Set_Value_Date (Date);
+      Tx.Set_Counterparty_Name ("Synthetic supplier");
+      Tx.Set_Purpose ("Synthetic expense");
+      Tx.Set_Amount (-123.45);
+      Tx.Set_Currency ("EUR");
+      Tx.Set_Booked (True);
+      Tx.Save;
+      Linked.Create (B, Tx);
+      Check (Linked.Get_Id = No_Id and Linked.Get_Bank_Transaction_Id = Tx.Get_Id
+             and Linked.Get_Amount = 123.45 and Linked.Get_Date = Date
+             and Linked.Get_Supplier = "Synthetic supplier"
+             and Linked.Get_Info = "Synthetic expense", "Bank invoice draft");
+      Linked.Set_Number ("BANK-001");
+      Linked.Save;
+      Linked_Id := Linked.Get_Id;
+      begin
+         Duplicate.Create (B, Tx);
+         raise Program_Error with "Duplicate bank invoice accepted";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      begin
+         Tx.Delete;
+         raise Program_Error with "Linked source deletion accepted";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      Sources.Load;
+      IMO.Bank_Transactions.Delete_Bank_Transactions (Sources);
+      Detached.Open (Linked_Id);
+      Check (Detached.Get_Bank_Transaction_Id = No_Id and Detached.Get_Amount = 123.45
+             and Detached.Get_Number = "BANK-001", "Bulk source deletion preserves invoice");
+      Detached.Delete;
    end;
    Pending.Create (B);
    Pending.Set_Number ("Pending"); Pending.Set_Supplier ("Supplier");

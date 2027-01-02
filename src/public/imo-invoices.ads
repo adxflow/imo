@@ -1,6 +1,7 @@
 with IMO.Types; use IMO.Types;
 with IMO.Model.Invoices; use IMO.Model.Invoices;
 with IMO.Buildings; use IMO.Buildings;
+with IMO.Bank_Transactions;
 
 package IMO.Invoices is
    subtype Amount_Type is Model.Invoices.Amount_Type;
@@ -17,6 +18,14 @@ package IMO.Invoices is
                        raise State_Error with "Object is already bound",
           Post'Class => Is_Current (Item) and then Get_Id (Object_Type'Class (Item)) = No_Id;
 
+   -- Create a detached draft from an eligible, saved and unassigned expense.
+   -- The actual invoice number and any corrections are supplied before Save.
+   procedure Create (Item : in out Invoice_Type; Building : Building_Type;
+                     Transaction : IMO.Bank_Transactions.Bank_Transaction_Type)
+     with Pre'Class  => Is_Unbound (Item) or else
+                       raise State_Error with "Object is already bound",
+          Post'Class => Is_Current (Item) and then Get_Id (Object_Type'Class (Item)) = No_Id;
+
    function Get_Building_Id (Item : Invoice_Type) return Id_Type;
    function Get_Number     (Item : Invoice_Type) return String;
    function Get_Date       (Item : Invoice_Type) return Time_Type;
@@ -25,6 +34,7 @@ package IMO.Invoices is
    function Get_Amount     (Item : Invoice_Type) return Amount_Type;
    function Get_Info       (Item : Invoice_Type) return String;
    function Get_Allocatable (Item : Invoice_Type) return Boolean;
+   function Get_Bank_Transaction_Id (Item : Invoice_Type) return Id_Type;
 
    procedure Set_Number     (Item : in out Invoice_Type; Value : String);
    procedure Set_Date       (Item : in out Invoice_Type; Value : Time_Type);

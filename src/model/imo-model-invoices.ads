@@ -15,6 +15,7 @@ package IMO.Model.Invoices is
       Amount      : Amount_Type := 0.0;
       Info        : Unbounded_String;
       Allocatable : Boolean := False;
+      Bank_Transaction_Id : Id_Type := No_Id;
    end record;
 
    package Invoice_Vectors is new Ada.Containers.Vectors

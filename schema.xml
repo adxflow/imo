@@ -65,6 +65,7 @@
         <field name="Amount" type="Amount_Type" label="Betrag (€)" />
         <field name="Info" type="Unbounded_String" label="Info" />
         <field name="Allocatable" type="Boolean" label="Umlagefähig" />
+        <field name="Bank_Transaction_Id" type="Id_Type" label="Kontoumsatz" />
     </record>
     <record name="Tenant" label="Mieter" new_label="Neuer Mieter" description="Verwaltung der Mieter">
         <id name="Id" type="Id_Type" label="ID" />

@@ -19,6 +19,7 @@ package body IMO.Database.Invoice is
       Bind (DB, 6, Item.Amount);
       Bind (DB, 7, Item.Info);
       Bind (DB, 8, Item.Allocatable);
+      Bind (DB, 9, Item.Bank_Transaction_Id, Null_If_Unassigned => True);
    end Bind_Record;
 
    function Read_Record (DB : Statement_Type'Class) return Invoice_Record_Type is
@@ -31,14 +32,15 @@ package body IMO.Database.Invoice is
               Supplier => Read_Text (DB, 6),
               Amount => Read_Amount (DB, 7),
               Info => Read_Text (DB, 8),
-              Allocatable => Read_Boolean (DB, 9));
+              Allocatable => Read_Boolean (DB, 9),
+              Bank_Transaction_Id => Read_Optional_Id (DB, 10));
    end Read_Record;
 
    package Storage is new IMO.Database.Storage
      (Record_Type => Invoice_Record_Type,
       Vectors     => Invoice_Vectors,
       Table_Name  => "invoices",
-      Columns     => "building_id, number, date, due_date, supplier, amount, info, allocatable",
+      Columns     => "building_id, number, date, due_date, supplier, amount, info, allocatable, bank_transaction_id",
       Entity_Name => "Invoice",
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,
@@ -50,6 +52,16 @@ package body IMO.Database.Invoice is
    function Get (Id : Id_Type) return Invoice_Record_Type
      renames Storage.Get;
    procedure Delete (Id : Id_Type) renames Storage.Delete;
+   procedure Unlink_Bank_Transaction (Id : Id_Type) is
+      Stmt : Statement_Type'Class := Connection.all.Prepare
+        ("UPDATE invoices SET bank_transaction_id = NULL WHERE bank_transaction_id = ?");
+   begin
+      Bind (Stmt, 1, Id);
+      Stmt.Execute;
+      if Stmt.Next or else Stmt.Affected_Rows > 1 then
+         raise Data_Error with "Unexpected invoice unlink result";
+      end if;
+   end Unlink_Bank_Transaction;
    function Get_List return Invoice_Vectors.Vector
      renames Storage.Get_List;
 end IMO.Database.Invoice;

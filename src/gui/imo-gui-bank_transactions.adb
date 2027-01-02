@@ -10,6 +10,7 @@ with IMO.Types; use IMO.Types;
 with IMO.Bank_Accounts;
 with IMO.Bank_Transactions; use IMO.Bank_Transactions;
 with IMO.Payments;
+with IMO.Invoices;
 with NAT.GUI.Layout;
 with NAT.GUI.Buttons;
 with NAT.GUI.Labels;
@@ -62,7 +63,7 @@ package body IMO.GUI.Bank_Transactions is
       (Text ("Kundenreferenz"), 180),
       (Text ("Gebucht"), 80));
    Accounts : IMO.Bank_Accounts.Bank_Account_List_Type;
-   Items : Bank_Transaction_List_Type;
+   Items, Visible_Items : Bank_Transaction_List_Type;
    package Year_Vectors is new Ada.Containers.Vectors (Positive, Ada.Calendar.Year_Number);
    Years : Year_Vectors.Vector;
 
@@ -152,9 +153,10 @@ package body IMO.GUI.Bank_Transactions is
       Account_Id : constant Id_Type := Selected_Account;
       Filter_Year : constant Natural := Selected_Year;
       package Transaction_Id_Sets is new Ada.Containers.Ordered_Sets (Id_Type);
-      Linked : Transaction_Id_Sets.Set;
+      Linked, Invoice_Links : Transaction_Id_Sets.Set;
       Payments : IMO.Payments.Payment_List_Type;
-      Count, Assigned_Count : Natural := 0;
+      Invoices : IMO.Invoices.Invoice_List_Type;
+      Count, Assigned_Count, Invoice_Count : Natural := 0;
    begin
       -- Only an actual persisted payment-source link marks a transaction.
       Payments.Load;
@@ -163,8 +165,15 @@ package body IMO.GUI.Bank_Transactions is
             Linked.Include (Payment.Bank_Transaction_Id);
          end if;
       end loop;
+      Invoices.Load;
+      for Invoice of Invoices loop
+         if Invoice.Bank_Transaction_Id /= No_Id then
+            Invoice_Links.Include (Invoice.Bank_Transaction_Id);
+         end if;
+      end loop;
       Sorting.Sort (Bank_Transaction_Vectors.Vector (Items));
       Table.Clear;
+      Visible_Items.Clear;
       for Item of Items loop
          if (Account_Id = No_Id or else Item.Bank_Account_Id = Account_Id)
            and then (Filter_Year = 0 or else Year (Item.Booking_Date) = Filter_Year)
@@ -177,13 +186,19 @@ package body IMO.GUI.Bank_Transactions is
                             Item.Mandate_Reference, Item.End_To_End_Reference,
                             Text (if Item.Booked then "Ja" else "Nein")));
             Count := Count + 1;
-            if Linked.Contains (Item.Id) then
+            Visible_Items.Append (Item);
+            if Invoice_Links.Contains (Item.Id) then
+               Table.Set_Row_Background (Count, (224, 194, 158));
+               Invoice_Count := Invoice_Count + 1;
+            elsif Linked.Contains (Item.Id) then
                Table.Set_Row_Background (Count, (255, 242, 170));
                Assigned_Count := Assigned_Count + 1;
             end if;
          end if;
       end loop;
-      Status.Set_Text (Image (Count) & " Kontoumsätze – " & Image (Assigned_Count) & " zugeordnet (gelb)");
+      Status.Set_Text (Image (Count) & " Kontoumsätze – " & Image (Assigned_Count) &
+                       " zugeordnet (gelb) – " & Image (Invoice_Count) &
+                       (if Invoice_Count = 1 then " Rechnung (braun)" else " Rechnungen (braun)"));
       Delete_Status.Set_Text ("");
       Update_Copy_Value;
    end Refresh_Table;
@@ -240,6 +255,42 @@ package body IMO.GUI.Bank_Transactions is
       Refresh_Table;
    end Refresh;
 
+   function Selected_Invoice_Source return Bank_Transaction_Record_Type is
+      Row : constant Natural := Table.Selected_Row;
+      Invoices : IMO.Invoices.Invoice_List_Type;
+      Payments : IMO.Payments.Payment_List_Type;
+   begin
+      if Row = 0 or else Row > Visible_Items.Count then
+         raise Data_Error with "Bitte zuerst einen Kontoumsatz auswählen.";
+      end if;
+      declare
+         Tx : constant Bank_Transaction_Record_Type := Visible_Items.Element (Positive (Row));
+      begin
+         if not Tx.Booked or else Tx.Amount >= 0.0 or else To_String (Tx.Currency) /= "EUR" then
+            raise Data_Error with "Bitte eine gebuchte EUR-Ausgabe auswählen.";
+         end if;
+         Invoices.Load;
+         for Invoice of Invoices loop
+            if Invoice.Bank_Transaction_Id = Tx.Id then
+               raise Data_Error with "Dem Umsatz ist bereits eine Rechnung zugeordnet.";
+            end if;
+         end loop;
+         Payments.Load;
+         for Payment of Payments loop
+            if Payment.Bank_Transaction_Id = Tx.Id then
+               raise Data_Error with "Dem Umsatz ist bereits eine Zahlung zugeordnet.";
+            end if;
+         end loop;
+         return Tx;
+      end;
+   end Selected_Invoice_Source;
+
+   procedure Show_Invoice_Error (Message : String) is
+   begin
+      Delete_Status.Set_Foreground ((180, 35, 35));
+      Delete_Status.Set_Text (Message);
+   end Show_Invoice_Error;
+
    overriding procedure On_Click (Item : in out Delete_All_Button_Type) is
       pragma Unreferenced (Item);
       All_Items : Bank_Transaction_List_Type;
@@ -254,21 +305,22 @@ package body IMO.GUI.Bank_Transactions is
       if not IMO.GUI.Components.Dialog.Confirm_Delete
         ("Alle " & Image (All_Items.Count) & " Kontoumsätze wirklich löschen? " &
          "Dies betrifft alle Bankkonten und Jahre, unabhängig von den Filtern. " &
-         "Bankkonten und Zahlungen bleiben erhalten; ihre Umsatzverknüpfungen werden entfernt.")
+         "Bankkonten, Zahlungen und Rechnungen bleiben erhalten; ihre Umsatzverknüpfungen werden entfernt.")
       then
          return;
       end if;
       Delete_Bank_Transactions (All_Items);
       Refresh;
       Delete_Status.Set_Foreground (Green);
-      Delete_Status.Set_Text (Image (All_Items.Count) & " Kontoumsätze gelöscht. Zahlungen bleiben erhalten.");
+      Delete_Status.Set_Text (Image (All_Items.Count) & " Kontoumsätze gelöscht. Zahlungen und Rechnungen bleiben erhalten.");
    exception
       when E : others =>
          Delete_Status.Set_Foreground ((180, 35, 35));
          Delete_Status.Set_Text (Ada.Exceptions.Exception_Message (E));
    end On_Click;
 
-   procedure Build (Parent : in out NAT.GUI.Panels.Panel_Type) is
+   procedure Build (Parent : in out NAT.GUI.Panels.Panel_Type;
+                    New_Invoice_Button : in out NAT.GUI.Buttons.Button_Type'Class) is
    begin
       Card.Create (Parent);
       Card.Set_Layout (NAT.GUI.Layout.Vertical, Padding => 16, Spacing => 8);
@@ -317,6 +369,10 @@ package body IMO.GUI.Bank_Transactions is
       Copy_Value.Set_Expansion (Horizontal => True, Vertical => False);
       Delete_Row.Create (Card, Expand => False);
       Delete_Row.Set_Layout (NAT.GUI.Layout.Horizontal, Padding => 0, Spacing => 8);
+      New_Invoice_Button.Create (Delete_Row, "Neue Rechnung erstellen");
+      New_Invoice_Button.Set_Expansion (Horizontal => False, Vertical => False);
+      New_Invoice_Button.Set_Background ((41, 90, 130));
+      New_Invoice_Button.Set_Foreground (White);
       Delete_All_Button.Create (Delete_Row, "Alle löschen");
       Delete_All_Button.Set_Expansion (Horizontal => False, Vertical => False);
       Delete_All_Button.Set_Background ((180, 35, 35));

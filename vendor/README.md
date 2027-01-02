@@ -22,7 +22,7 @@ have been removed. Time values are passed directly to NAT.Database's
 typed interface.
 
 Storage selection remains independent of the GUI backend. Both temporary
-and persistent modes use SQLite through NAT.Database. The version-16 schema,
+and persistent modes use SQLite through NAT.Database. The then-current version-16 schema,
 IDs, time format and application-defined fixed-point text mappings are
 unchanged by this NAT update. No database migration is required.
 

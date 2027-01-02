@@ -1,5 +1,18 @@
 # SQLite migrations
 
+## Version 16 to 17: invoice source
+
+Close all IMO processes. Run from the repository root:
+
+```sh
+python3 migration/sqlite/017_invoice_bank_transaction.py demo.db
+```
+
+Adds a nullable unique foreign key from invoices to bank_transactions. Existing
+invoices are unchanged and have a NULL source, mapped to No_Id in Ada.
+The migration backs up committed data to demo.db.v16.bak, is atomic, refuses
+to overwrite backups, and is a no-op on version 17. Test: `python3 tests/sqlite/test_invoice_bank_migration.py`.
+
 ## Version 15 to 16: payment source
 
 Close all IMO processes. Run from the repository root:

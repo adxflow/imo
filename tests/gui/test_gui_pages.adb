@@ -29,6 +29,7 @@ with IMO.GUI.Bank_Accounts;
 with IMO.GUI.Bank_Transactions;
 with IMO.GUI.Bank_Import;
 with NAT.GUI.Application;
+with NAT.GUI.Buttons;
 with NAT.GUI.Checkboxes;
 with NAT.GUI.Layout;
 with NAT.GUI.Windows;
@@ -56,6 +57,12 @@ procedure Test_GUI_Pages is
    Field : IMO.GUI.Components.Field.Entry_Field_Type;
    Choice : IMO.GUI.Components.Selector.Selector_Field_Type;
    Allocatable : NAT.GUI.Checkboxes.Checkbox_Type;
+   New_Invoice_Button : NAT.GUI.Buttons.Button_Type;
+
+   procedure Build_Bank_Page (Parent : in out NAT.GUI.Panels.Panel_Type) is
+   begin
+      IMO.GUI.Bank_Transactions.Build (Parent, New_Invoice_Button);
+   end Build_Bank_Page;
 
    procedure Check (Condition : Boolean; Message : String) is
    begin
@@ -263,7 +270,7 @@ begin
    Check_Page (IMO.GUI.Deposits.Build'Access, IMO.GUI.Deposits.Refresh'Access);
    Check_Page (IMO.GUI.Billing.Build'Access, IMO.GUI.Billing.Refresh'Access);
    Check_Page (IMO.GUI.Bank_Accounts.Build'Access, IMO.GUI.Bank_Accounts.Refresh'Access);
-   Check_Page (IMO.GUI.Bank_Transactions.Build'Access, IMO.GUI.Bank_Transactions.Refresh'Access);
+   Check_Page (Build_Bank_Page'Access, IMO.GUI.Bank_Transactions.Refresh'Access);
    Check_Page (IMO.GUI.Bank_Import.Build'Access, IMO.GUI.Bank_Import.Refresh'Access);
    Window.Destroy;
 exception

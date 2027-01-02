@@ -13,6 +13,16 @@ package body IMO.Invoices is
       Item.Session := Session;
    end Create;
 
+   procedure Create (Item : in out Invoice_Type; Building : Buildings.Building_Type;
+                     Transaction : IMO.Bank_Transactions.Bank_Transaction_Type) is
+      Session : constant Session_Type := Prepare_Bind (Item);
+      Building_Id : constant Id_Type := Building.Get_Id;
+      Transaction_Id : constant Id_Type := Transaction.Get_Id;
+   begin
+      Item.Data := Core.Invoices.New_From_Bank_Transaction (Building_Id, Transaction_Id);
+      Item.Session := Session;
+   end Create;
+
    overriding function Stored_Id (Item : Invoice_Type; Key : Lifecycle_Key) return Id_Type is
       pragma Unreferenced (Key);
    begin
@@ -54,6 +64,8 @@ package body IMO.Invoices is
      (To_String (Item.Data.Info));
    function Get_Allocatable (Item : Invoice_Type) return Boolean is
      (Item.Data.Allocatable);
+   function Get_Bank_Transaction_Id (Item : Invoice_Type) return Id_Type is
+     (Item.Data.Bank_Transaction_Id);
 
    procedure Set_Number (Item : in out Invoice_Type; Value : String) is
    begin

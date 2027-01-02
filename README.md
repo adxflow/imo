@@ -285,14 +285,23 @@ it clears row selection when the order changes. Account and year filters
 retain the active sort order. NAT only reports the header click. Rows with an actual linked payment are highlighted
 in pale yellow, and the status line shows the number assigned in the current selection.
 Deleting a payment removes its marking on refresh.
+Select an unassigned booked EUR expense and click **Neue Rechnung erstellen**
+to open the existing invoice editor. The counterparty, absolute amount,
+booking date (a provisional invoice date) and purpose are prefilled; select
+a building, enter the actual invoice number and review the fields before saving.
+A unique optional source ID is saved with the invoice; the transaction then
+appears in brown. The new **Kontoumsatz** invoice column shows its source ID.
+Leaving the draft unsaved does not change any records. Deleting the invoice
+releases its source and removes the brown marking.
 **Alle löschen** confirms the total count and deletes the complete bank
 transaction snapshot across every account and year, regardless of filters.
-It clears linked payments' source references (`No_Id` / SQL NULL) in the
-same write transaction, retaining all payment data, bank accounts and ID
+It clears linked payments' and invoices' source references (`No_Id` / SQL NULL) in the
+same write transaction, retaining all payment and invoice data, bank accounts and ID
 sequences. If any record is stale or deletion fails, both the source rows
 and the links are restored. Individual source deletion remains restricted.
 Reimport is possible; detached payments participate in the existing
-conservative manual-match rule, so review assignments after reimport.
+conservative manual-match rule, so review assignments after reimport. Do not
+create duplicate invoices for detached expenses after reimport.
 
 On the existing **Zahlungen** page, **Bankumsätze zuordnen** creates payments
 for positive booked EUR transactions with a valid payer IBAN matching exactly
@@ -366,8 +375,8 @@ IMO.Application.SQLite.Initialize ("demo.imo");
 IMO.Application.Shutdown;
 ```
 
-The complete initial schema is embedded, with version 16 and the existing
-application ID, relational constraints and indexes. All 115 business column names match
+The complete initial schema is embedded, with version 17 and the existing
+application ID, relational constraints and indexes. All 116 business column names match
 the lowercased fields in schema.xml. Area, money and meter readings use
 NAT.Database's Text_Type with exactly 2, 2 and 4 decimal places respectively (e.g.
 `85.50`, `-50.25`, `12345.6789`). No floating-point conversion is used.
@@ -435,6 +444,14 @@ python3 migration/sqlite/016_payment_bank_transaction.py demo.db
 
 This adds the optional unique source reference to payments and creates
 `demo.db.v15.bak`. Existing payments remain manual (NULL source).
+For version 16, run:
+
+```sh
+python3 migration/sqlite/017_invoice_bank_transaction.py demo.db
+```
+
+This adds the optional unique source reference to invoices and creates
+`demo.db.v16.bak`. Existing invoice values and IDs are unchanged.
 All migration scripts refuse to overwrite backups. Keep the backups
 until the new executable and your data have been verified. See
 [migration/README.md](migration/README.md). There is no automatic migration

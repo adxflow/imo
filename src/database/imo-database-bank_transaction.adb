@@ -1,5 +1,6 @@
 with IMO.Database.Storage;
 with IMO.Database.Payment;
+with IMO.Database.Invoice;
 with IMO.Database.Values; use IMO.Database.Values;
 
 package body IMO.Database.Bank_Transaction is
@@ -47,6 +48,12 @@ package body IMO.Database.Bank_Transaction is
               Booked => Read_Boolean (DB, 15));
    end Read_Record;
 
+   procedure Unlink (Id : Id_Type) is
+   begin
+      IMO.Database.Payment.Unlink_Bank_Transaction (Id);
+      IMO.Database.Invoice.Unlink_Bank_Transaction (Id);
+   end Unlink;
+
    package Storage is new IMO.Database.Storage
      (Record_Type => Bank_Transaction_Record_Type,
       Vectors     => Bank_Transaction_Vectors,
@@ -57,7 +64,7 @@ package body IMO.Database.Bank_Transaction is
       Set_Id      => Set_Id,
       Bind_Record => Bind_Record,
       Read_Record => Read_Record,
-      Before_Batch_Delete => IMO.Database.Payment.Unlink_Bank_Transaction);
+      Before_Batch_Delete => Unlink);
 
    procedure Save (Item : in out Bank_Transaction_Record_Type)
      renames Storage.Save;

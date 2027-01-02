@@ -8,17 +8,21 @@ ROOT = Path(__file__).resolve().parents[2]
 DATABASE = ROOT / "src" / "database"
 
 
-def schema_commands(version=16):
+def schema_commands(version=17):
     source = (DATABASE / "sqlite" / "imo-database.adb").read_text()
     create = source.split("procedure Create_Schema", 1)[1].split("end Create_Schema;", 1)[0]
     commands = [
         "".join(re.findall(r'"([^"]*)"', expr))
         for expr in re.findall(r'DB\.Execute\s*\((.*?)\);', create, re.S)
     ]
+    if version < 17:
+        commands = [sql.replace(", bank_transaction_id INTEGER REFERENCES bank_transactions(id) ON DELETE RESTRICT", "")
+                    if sql.startswith("CREATE TABLE invoices ") else sql
+                    for sql in commands if "CREATE UNIQUE INDEX invoices_bank_transaction" not in sql]
+        commands = [sql.replace("PRAGMA user_version = 17", f"PRAGMA user_version = {version}") for sql in commands]
     if version < 16:
         commands = [sql.replace(", bank_transaction_id INTEGER REFERENCES bank_transactions(id) ON DELETE RESTRICT", "")
                     for sql in commands if "CREATE UNIQUE INDEX payments_bank_transaction" not in sql]
-        commands = [sql.replace("PRAGMA user_version = 16", f"PRAGMA user_version = {version}") for sql in commands]
     if version < 15:
         commands = [sql for sql in commands if not any(name in sql for name in ("bank_accounts", "bank_transactions"))]
     return commands
@@ -41,7 +45,7 @@ def run():
     for sql in commands:
         db.execute(sql)
     db.commit()
-    assert db.execute("PRAGMA user_version").fetchone() == (16,)
+    assert db.execute("PRAGMA user_version").fetchone() == (17,)
     assert db.execute("PRAGMA application_id").fetchone() == (0x494D4F31,)
     assert db.execute("PRAGMA foreign_keys").fetchone() == (1,)
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -84,7 +88,7 @@ def run():
                              for part in insert_parts.split("&"))
         db.execute("EXPLAIN " + insert_sql, (None,) * count).fetchall()
         tables.add(table)
-    assert len(tables) == 17 and matched == set(records) and field_count == 115
+    assert len(tables) == 17 and matched == set(records) and field_count == 116
     for table in tables:
         ddl = db.execute("SELECT sql FROM sqlite_master WHERE name=?", (table,)).fetchone()[0]
         assert "INTEGER PRIMARY KEY AUTOINCREMENT" in ddl, table
@@ -103,7 +107,7 @@ def run():
     else:
         raise AssertionError("foreign key accepted")
     db.close()
-    print("PASS: initial SQLite schema, 17 typed mappings, all 115 XML field names, one-based columns, INSERT placeholders, rollback and foreign keys")
+    print("PASS: initial SQLite schema, 17 typed mappings, all 116 XML field names, one-based columns, INSERT placeholders, rollback and foreign keys")
 
 
 if __name__ == "__main__":

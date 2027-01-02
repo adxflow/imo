@@ -4,8 +4,51 @@ with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with IMO.Model.Types; use IMO.Model.Types;
 with IMO.Core.Buildings;
+with IMO.Core.Bank_Transactions;
+with IMO.Model.Bank_Transactions;
+with IMO.Database.Payment;
 
 package body IMO.Core.Invoices is
+
+   function Source (Transaction_Id, Invoice_Id : Id_Type)
+     return Model.Bank_Transactions.Bank_Transaction_Record_Type is
+   begin
+      if Transaction_Id = No_Id then
+         raise Data_Error with "Kontoumsatz muss zuerst gespeichert werden";
+      end if;
+      declare
+         Tx : constant Model.Bank_Transactions.Bank_Transaction_Record_Type :=
+           Bank_Transactions.Get_Bank_Transaction (Transaction_Id);
+      begin
+         if not Tx.Booked or else Tx.Amount >= 0.0 or else To_String (Tx.Currency) /= "EUR" then
+            raise Data_Error with "Nur gebuchte EUR-Ausgaben können einer Rechnung zugeordnet werden";
+         end if;
+         for Invoice of Get_Invoice_List loop
+            if Invoice.Bank_Transaction_Id = Transaction_Id and then Invoice.Id /= Invoice_Id then
+               raise Data_Error with "Kontoumsatz ist bereits einer Rechnung zugeordnet";
+            end if;
+         end loop;
+         for Payment of IMO.Database.Payment.Get_List loop
+            if Payment.Bank_Transaction_Id = Transaction_Id then
+               raise Data_Error with "Kontoumsatz ist bereits einer Zahlung zugeordnet";
+            end if;
+         end loop;
+         return Tx;
+      end;
+   end Source;
+
+   function New_From_Bank_Transaction (Building_Id, Transaction_Id : Id_Type)
+     return Invoice_Record_Type is
+   begin
+      Buildings.Require_Building (Building_Id);
+      declare
+         Tx : constant Model.Bank_Transactions.Bank_Transaction_Record_Type := Source (Transaction_Id, No_Id);
+      begin
+         return (Building_Id => Building_Id, Bank_Transaction_Id => Transaction_Id,
+                 Supplier => Tx.Counterparty_Name, Date => Tx.Booking_Date,
+                 Amount => -Tx.Amount, Info => Tx.Purpose, others => <>);
+      end;
+   end New_From_Bank_Transaction;
 
    procedure Save_Invoice (Item : in out Invoice_Record_Type) is
    begin
@@ -25,8 +68,26 @@ package body IMO.Core.Invoices is
       if Item.Amount <= 0.0 then
          raise Data_Error with "Invoice amount must be positive";
       end if;
-      if Item.Id /= No_Id and then Get_Invoice (Item.Id).Building_Id /= Item.Building_Id then
-         raise Data_Error with "Invoice cannot be moved to another Building";
+      if Item.Id /= No_Id then
+         declare
+            Previous : constant Invoice_Record_Type := Get_Invoice (Item.Id);
+         begin
+            if Previous.Building_Id /= Item.Building_Id then
+               raise Data_Error with "Invoice cannot be moved to another Building";
+            end if;
+            if Previous.Bank_Transaction_Id /= Item.Bank_Transaction_Id then
+               raise Data_Error with "Invoice source has changed; reopen the invoice";
+            end if;
+         end;
+      end if;
+      if Item.Bank_Transaction_Id /= No_Id then
+         declare
+            Tx : constant Model.Bank_Transactions.Bank_Transaction_Record_Type :=
+              Source (Item.Bank_Transaction_Id, Item.Id);
+            pragma Unreferenced (Tx);
+         begin
+            null;
+         end;
       end if;
       IMO.Database.Invoice.Save (Item);
    end Save_Invoice;

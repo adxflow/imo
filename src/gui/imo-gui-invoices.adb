@@ -4,6 +4,7 @@ with Ada.Strings.Fixed;
 with IMO.Types; use IMO.Types;
 with IMO.Invoices;
 with IMO.Buildings;
+with IMO.Bank_Transactions;
 with Ada.Calendar;
 with NAT.GUI.Checkboxes;
 with IMO.GUI.Components.Field; use IMO.GUI.Components.Field;
@@ -27,6 +28,7 @@ package body IMO.GUI.Invoices is
    Info_Field : Entry_Field_Type;
    Allocatable_Field : NAT.GUI.Checkboxes.Checkbox_Type;
    Editor_Id : Id_Type := No_Id;
+   Pending_Transaction_Id : Id_Type := No_Id;
 
    function Amount_Image (Value : Amount_Type) return String is
       S : String := Ada.Strings.Fixed.Trim (Amount_Type'Image (Value), Both);
@@ -76,6 +78,7 @@ package body IMO.GUI.Invoices is
    begin
       Clear_Errors;
       Editor_Id := No_Id;
+      Pending_Transaction_Id := No_Id;
       Editor.Set_Title ("Neue Rechnung");
       Table.Select_Row (0);
       Number_Field.Set_Text ("");
@@ -88,6 +91,18 @@ package body IMO.GUI.Invoices is
       Building_Field.Select_Only_Item;
       Editor.Set_Status ("");
    end Reset_Form;
+
+   procedure Prepare_From_Bank_Transaction (Transaction : IMO.Bank_Transactions.Bank_Transaction_Record_Type) is
+   begin
+      Reset_Form;
+      Pending_Transaction_Id := Transaction.Id;
+      Editor.Set_Title ("Neue Rechnung aus Kontoumsatz #" & Image (Transaction.Id));
+      Supplier_Field.Set_Text (To_String (Transaction.Counterparty_Name));
+      Date_Field.Set_Text (Date_Image (Transaction.Booking_Date));
+      Amount_Field.Set_Text (Amount_Image (-Transaction.Amount));
+      Info_Field.Set_Text (To_String (Transaction.Purpose));
+      Editor.Set_Status ("Gebäude und Rechnungsnummer ergänzen; Rechnungsdatum prüfen und speichern.");
+   end Prepare_From_Bank_Transaction;
 
    procedure Load_Form is
       Row : constant Natural := Table.Selected_Row;
@@ -102,7 +117,10 @@ package body IMO.GUI.Invoices is
       begin
          Clear_Errors;
          Editor_Id := Item.Id;
-         Editor.Set_Title ("Rechnung #" & Image (Editor_Id));
+         Pending_Transaction_Id := No_Id;
+         Editor.Set_Title ("Rechnung #" & Image (Editor_Id) &
+                           (if Item.Bank_Transaction_Id = No_Id then "" else
+                              " – Kontoumsatz #" & Image (Item.Bank_Transaction_Id)));
          Editor.Set_Status ("");
          Number_Field.Set_Text (To_String (Item.Number));
          Date_Field.Set_Text (Date_Image (Item.Date));
@@ -136,7 +154,8 @@ package body IMO.GUI.Invoices is
                          Item.Supplier,
                          Text (Amount_Image (Item.Amount)),
                          Item.Info,
-                         Text (if Item.Allocatable then "Ja" else "Nein")));
+                         Text (if Item.Allocatable then "Ja" else "Nein"),
+                         Text (if Item.Bank_Transaction_Id = No_Id then "" else Image (Item.Bank_Transaction_Id))));
       end loop;
       Reset_Form;
    end Refresh;
@@ -206,7 +225,16 @@ package body IMO.GUI.Invoices is
 
       if Editor_Id = No_Id then
          Parent.Open (Parent_Id);
-         Item.Create (Parent);
+         if Pending_Transaction_Id = No_Id then
+            Item.Create (Parent);
+         else
+            declare
+               Source : IMO.Bank_Transactions.Bank_Transaction_Type;
+            begin
+               Source.Open (Pending_Transaction_Id);
+               Item.Create (Parent, Source);
+            end;
+         end if;
       else
          Item.Open (Editor_Id);
          if Item.Get_Building_Id /= Parent_Id then
@@ -252,6 +280,7 @@ package body IMO.GUI.Invoices is
       Table.Add_Column ("Betrag (€)", 115);
       Table.Add_Column ("Info", 160);
       Table.Add_Column ("Umlagefähig", 115);
+      Table.Add_Column ("Kontoumsatz", 110);
       Editor.Create (Parent, "Neue Rechnung", Perform'Access);
       Editor.Add_Selector (Building_Field, "Gebäude");
       Editor.Add_Field (Number_Field, "Rechnungsnummer");

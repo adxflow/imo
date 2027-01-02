@@ -1,4 +1,5 @@
 with Ada.Characters.Handling;
+with Ada.Exceptions;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with NAT.GUI.Application;
 with NAT.GUI.Windows;
@@ -29,6 +30,7 @@ with IMO.GUI.Billing;
 with IMO.GUI.Bank_Accounts;
 with IMO.GUI.Bank_Transactions;
 with IMO.GUI.Bank_Import;
+with IMO.Bank_Transactions;
 
 package body IMO.GUI.Main is
    Window : aliased NAT.GUI.Windows.Window_Type;
@@ -53,6 +55,17 @@ package body IMO.GUI.Main is
 
       type Build_Handler is not null access procedure (Parent : in out NAT.GUI.Panels.Panel_Type);
       type Refresh_Handler is not null access procedure;
+
+      -- Cross-page navigation remains the shell's responsibility. The bank
+      -- page owns the selected source and renders this shell-owned button.
+      type Invoice_Request_Button is new NAT.GUI.Buttons.Button_Type with null record;
+      overriding procedure On_Click (Item : in out Invoice_Request_Button);
+      New_Invoice_Button : Invoice_Request_Button;
+
+      procedure Build_Bank_Transactions (Parent : in out NAT.GUI.Panels.Panel_Type) is
+      begin
+         IMO.GUI.Bank_Transactions.Build (Parent, New_Invoice_Button);
+      end Build_Bank_Transactions;
 
       type Page_Descriptor is record
          Section  : Section_Kind;
@@ -132,7 +145,7 @@ package body IMO.GUI.Main is
                      IMO.GUI.Bank_Accounts.Build'Access, IMO.GUI.Bank_Accounts.Refresh'Access),
          Bank_Transactions_Page =>
            Describe (Bank_Section, "Kontoumsätze", "Gebuchte Kontoumsätze", "list",
-                     IMO.GUI.Bank_Transactions.Build'Access, IMO.GUI.Bank_Transactions.Refresh'Access),
+                     Build_Bank_Transactions'Access, IMO.GUI.Bank_Transactions.Refresh'Access),
          Bank_Import_Page =>
            Describe (Bank_Section, "Umsatzimport", "Import von Kontoumsätzen", "file-check",
                      IMO.GUI.Bank_Import.Build'Access, IMO.GUI.Bank_Import.Refresh'Access));
@@ -222,6 +235,21 @@ package body IMO.GUI.Main is
          end;
          Window.End_Update;
       end Navigate;
+
+      overriding procedure On_Click (Item : in out Invoice_Request_Button) is
+         pragma Unreferenced (Item);
+         Source : IMO.Bank_Transactions.Bank_Transaction_Record_Type;
+      begin
+         begin
+            Source := IMO.GUI.Bank_Transactions.Selected_Invoice_Source;
+         exception
+            when E : others =>
+               IMO.GUI.Bank_Transactions.Show_Invoice_Error (Ada.Exceptions.Exception_Message (E));
+               return;
+         end;
+         Navigate (Invoice_Page);
+         IMO.GUI.Invoices.Prepare_From_Bank_Transaction (Source);
+      end On_Click;
 
       procedure Add_Navigation (Kind : Page_Kind) is
       begin

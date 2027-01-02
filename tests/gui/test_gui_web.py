@@ -234,6 +234,7 @@ def check_assignment(page, create, persisted):
     page = click(page, "Zahlungen")
     if create:
         page = check_payment_filters(page)
+        page = check_invoice_from_bank(page)
         page = check_bank_delete(page)
     return page
 
@@ -250,6 +251,33 @@ def highlighted_transactions(page):
     return {re.search(r"<td>(\d+)</td>", cells).group(1)
             for attrs, cells in re.findall(r"<tr([^>]*)>(.*?)</tr>", body, re.S)
             if "background-color:rgb(255,242,170)" in attrs}
+
+
+def check_invoice_from_bank(page):
+    page = click(page, "Kontoumsätze")
+    page = click(page, "Neue Rechnung erstellen")
+    assert "Bitte zuerst einen Kontoumsatz auswählen." in page
+    page = select_row(page, "Gebühr")
+    source_id = next(row[0] for row in transaction_rows(page) if row[4] == "Gebühr")
+    page = click(page, "Neue Rechnung erstellen")
+    assert f"Neue Rechnung aus Kontoumsatz #{source_id}" in page
+    fields = re.findall(r"<input type='text' name='(v\d+)'", page)
+    values = form_values(page)
+    assert [values[field] for field in fields] == ["", "2026-02-03", "", "Müller", "1234,56", "Gebühr"]
+    # Leaving an unsaved draft must not mark the source or create an invoice.
+    page = click(page, "Kontoumsätze")
+    assert "0 Rechnungen (braun)" in page
+    page = select_row(page, "Gebühr")
+    page = click(page, "Neue Rechnung erstellen")
+    page = save_fields(page, ("INV-BANK-1", "2026-02-03", "", "Müller", "1234,56", "Gebühr"), ("1",))
+    assert any(row[1] == "INV-BANK-1" and row[-1] == source_id for row in transaction_rows(page))
+    page = click(page, "Kontoumsätze")
+    assert "1 Rechnung (braun)" in page and "background-color:rgb(224,194,158)" in page
+    assert len(highlighted_transactions(page)) == 2
+    page = select_row(page, "Gebühr")
+    page = click(page, "Neue Rechnung erstellen")
+    assert "bereits eine Rechnung zugeordnet" in page
+    return click(page, "Zahlungen")
 
 
 def column_click(page, column, target=None, **fields):
@@ -318,7 +346,7 @@ def check_bank_delete(page):
     page = choose(page, 0, 3)
     dialog = click(page, "Alle löschen")
     page = answer(dialog, "accept")
-    assert "6 Kontoumsätze gelöscht. Zahlungen bleiben erhalten." in page
+    assert "6 Kontoumsätze gelöscht. Zahlungen und Rechnungen bleiben erhalten." in page
     assert "0 Kontoumsätze" in page
     answer(dialog, "accept", expected_status=404)
     page = choose(page, 0, 1)
@@ -327,6 +355,8 @@ def check_bank_delete(page):
     assert "Keine Kontoumsätze vorhanden." in page and "<dialog id='nat-confirm'" not in page
     page = click(page, "Bankkonten")
     assert "<td>Synthetic bank account</td>" in page and "<td>Other deletion filter</td>" in page
+    page = click(page, "Rechnungen")
+    assert any(row[1] == "INV-BANK-1" and row[-1] == "" for row in transaction_rows(page))
     page = click(page, "Zahlungen")
     assert transaction_rows(page) == [row[:-1] + [""] for row in before]
     # Reimport with unchanged detached payments: do not duplicate them.

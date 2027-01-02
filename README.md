@@ -286,12 +286,13 @@ retain the active sort order. NAT only reports the header click. Rows with an ac
 in pale yellow, and the status line shows the number assigned in the current selection.
 Deleting a payment removes its marking on refresh.
 Select an unassigned booked EUR expense and click **Neue Rechnung erstellen**
-to open the existing invoice editor. The counterparty, absolute amount,
+to open a modal invoice form above the bank transactions. The counterparty, absolute amount,
 booking date (a provisional invoice date) and purpose are prefilled; select
 a building, enter the actual invoice number and review the fields before saving.
 A unique optional source ID is saved with the invoice; the transaction then
-appears in brown. The new **Kontoumsatz** invoice column shows its source ID.
-Leaving the draft unsaved does not change any records. Deleting the invoice
+appears in brown when the dialog closes after **Speichern**. The **Kontoumsatz**
+invoice column shows its source ID. **Abbrechen** or closing the dialog returns
+to the same bank view without changing any records. Deleting the invoice
 releases its source and removes the brown marking.
 **Alle löschen** confirms the total count and deletes the complete bank
 transaction snapshot across every account and year, regardless of filters.
@@ -569,8 +570,8 @@ directories remain separate. The browser adapter is a loopback-only,
 single-user experiment, not an authenticated or TLS-enabled Internet
 server. Standard confirmation dialogs appear over the dimmed, inactive
 application and support explicit cancel (including Escape) and accept,
-including deletion through the existing IMO business API. Native file
-dialogs and custom modal dialogs are not implemented.
+including deletion through the existing IMO business API. Custom modal forms use the same inactive background and isolated event loop.
+Native file dialogs are not implemented.
 Use the browser's **NAT Web beenden** button to shut down normally.
 Refreshing the page does not repeat the last submitted event; older tabs
 and replayed forms are rejected without dispatch and show the current view.

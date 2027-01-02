@@ -55,6 +55,11 @@ private package NAT.GUI.Backend.Web.Widgets is
       Font_Weight : Font_Weight_Type := Normal;
    end record;
    package Style_Maps is new Ada.Containers.Ordered_Maps (Handle_Type, Style_Data);
+   type Dialog_Response is record
+      Caption : Unbounded_String;
+      Result : Dialog_Result_Type;
+   end record;
+   package Dialog_Responses is new Ada.Containers.Vectors (Positive, Dialog_Response);
    type Parent_Data is record
       Parent : Handle_Type;
       Kind : Kind_Type;
@@ -68,6 +73,7 @@ private package NAT.GUI.Backend.Web.Widgets is
       Expand : Boolean := True;
       Expansion_Set, Expand_Horizontal, Expand_Vertical : Boolean := False;
       Alignment : Text_Alignment_Type := Center;
+      Responses : Dialog_Responses.Vector;
    end record;
    package Parent_Maps is new Ada.Containers.Ordered_Maps (Handle_Type, Parent_Data);
    type Native_State is record
@@ -154,7 +160,9 @@ private package NAT.GUI.Backend.Web.Widgets is
 
    procedure Menu_Add_Separator (Driver : in out Native_State; Handle : Object_Handle);
 
-   function In_View (State : Native_State; H : Handle_Type) return Boolean;
+   function In_View
+     (State : Native_State; H : Handle_Type; Scope : Handle_Type := No_Handle)
+      return Boolean;
    function Has_Window (State : Native_State) return Boolean;
    function Img (Value : Natural) return String;
    function Img (Value : Handle_Type) return String;

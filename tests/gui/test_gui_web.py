@@ -58,12 +58,12 @@ def form_values(html):
     return {key: unescape(value) for key, value in values.items()}
 
 
-def click(html, caption, **fields):
+def click(html, caption, *, path="/event", **fields):
     for target, content in re.findall(
             r"onclick='natSend\((\d+),0\)'[^>]*>(.*?)</button>", html, re.S):
         if re.sub(r"<[^>]+>", "", content) == caption:
             return request(dict(form_values(html) | fields, revision=revision(html),
-                                event_target=target, event_row=0))
+                                event_target=target, event_row=0), path=path)
     raise AssertionError(f"Missing button: {caption}")
 
 
@@ -259,20 +259,35 @@ def check_invoice_from_bank(page):
     assert "Bitte zuerst einen Kontoumsatz auswählen." in page
     page = select_row(page, "Gebühr")
     source_id = next(row[0] for row in transaction_rows(page) if row[4] == "Gebühr")
+    original = page
     page = click(page, "Neue Rechnung erstellen")
-    assert f"Neue Rechnung aus Kontoumsatz #{source_id}" in page
-    fields = re.findall(r"<input type='text' name='(v\d+)'", page)
-    values = form_values(page)
+    background, dialog = page.split("<dialog id='nat-custom'", 1)
+    assert "inert aria-hidden='true'" in background and "0 Rechnungen (braun)" in background
+    assert transaction_rows(background) == transaction_rows(original)
+    assert f"Neue Rechnung aus Kontoumsatz #{source_id}" in dialog
+    assert "action='/dialog-event'" in dialog
+    fields = re.findall(r"<input type='text' name='(v\d+)'", dialog)
+    values = form_values(dialog)
     assert [values[field] for field in fields] == ["", "2026-02-03", "", "Müller", "1234,56", "Gebühr"]
-    # Leaving an unsaved draft must not mark the source or create an invoice.
-    page = click(page, "Kontoumsätze")
-    assert "0 Rechnungen (braun)" in page
-    page = select_row(page, "Gebühr")
+    assert click(original, "Rechnungen") == page  # covered application remains inert
+    page = click(dialog, "Abbrechen", path="/dialog-event", **{fields[0]: "DISCARD"})
+    assert "<dialog id='nat-custom'" not in page and "0 Rechnungen (braun)" in page
+    assert transaction_rows(page) == transaction_rows(original)
+    assert "<tr class='selected'" in page
+    # Invalid data leaves the same dialog open without creating an invoice.
     page = click(page, "Neue Rechnung erstellen")
-    page = save_fields(page, ("INV-BANK-1", "2026-02-03", "", "Müller", "1234,56", "Gebühr"), ("1",))
+    dialog = page.split("<dialog id='nat-custom'", 1)[1]
+    selector = re.search(r"<select name='(v\d+)'", dialog).group(1)
+    page = click(dialog, "Speichern", path="/dialog-event", **{selector: "1"})
+    assert "Pflichtfeld" in page and "0 Rechnungen (braun)" in page
+    dialog = page.split("<dialog id='nat-custom'", 1)[1]
+    fields = re.findall(r"<input type='text' name='(v\d+)'", dialog)
+    page = click(dialog, "Speichern", path="/dialog-event", **{fields[0]: "INV-BANK-1"})
+    assert "<dialog id='nat-custom'" not in page
+    assert "1 Rechnung (braun)" in page and "background-color:rgb(224,194,158)" in page
+    page = click(page, "Rechnungen")
     assert any(row[1] == "INV-BANK-1" and row[-1] == source_id for row in transaction_rows(page))
     page = click(page, "Kontoumsätze")
-    assert "1 Rechnung (braun)" in page and "background-color:rgb(224,194,158)" in page
     assert len(highlighted_transactions(page)) == 2
     page = select_row(page, "Gebühr")
     page = click(page, "Neue Rechnung erstellen")

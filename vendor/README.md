@@ -3,8 +3,8 @@
 ## NAT — Native Ada Toolkit
 
 - Upstream: https://github.com/adxflow/nat
-- Snapshot: `f957a6bec2396f00dadf00df704dac15bbeb054e` (upstream main)
-- Upstream source tree SHA: `f0725705595dd22dfd0fbe6a6d640a2733a7201d`
+- Snapshot: `3767e30af6d0714698c8a0966a91de3168f6f563` (upstream main)
+- Upstream source tree SHA: `0c9e0af8570f7a13ca8b2c25588ba49978576fc6`
 - Source tree: `vendor/nat/`
 - Local patches: none
 
@@ -22,7 +22,7 @@ have been removed. Time values are passed directly to NAT.Database's
 typed interface.
 
 Storage selection remains independent of the GUI backend. Both temporary
-and persistent modes use SQLite through NAT.Database. The then-current version-16 schema,
+and persistent modes use SQLite through NAT.Database. The current version-17 schema,
 IDs, time format and application-defined fixed-point text mappings are
 unchanged by this NAT update. No database migration is required.
 
@@ -38,7 +38,7 @@ Run the IMO suites from the repository root:
 ./tests/run-gui-web.sh
 ```
 
-The current row-background update has not been built or tested, by request.
+The current custom modal and preceding row-background updates have not been built or tested, by request.
 For the preceding snapshot, the IMO business, Mock GUI and Web GUI suites passed,
 including the typed bank-table column sorting and the new NAT mock event and
 backend-contract tests. GTK/SQLite compiled and linked against installed GTK

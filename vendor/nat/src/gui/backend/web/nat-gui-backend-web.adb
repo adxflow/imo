@@ -65,24 +65,27 @@ package body NAT.GUI.Backend.Web is
 
    procedure Local_Dialog_Add_Response_Button (Driver : in out Native_State; Handle : Object_Handle;
       Text : String; Result : Dialog_Result_Type) is
-      pragma Unreferenced (Driver, Handle, Text, Result);
    begin
-      null;
+      Driver.Parents (Handle).Responses.Append
+        (Dialog_Response'(Caption => To_Unbounded_String (Text), Result => Result));
    end Local_Dialog_Add_Response_Button;
 
+   Active_Dialog : Handle_Type := No_Handle;
+   Dialog_Finished : Boolean := False;
+   Dialog_Result : Dialog_Result_Type := Cancelled;
+
    function Local_Dialog_Run_Modal (Driver : in out Native_State; Handle : Object_Handle)
-      return Dialog_Result_Type is
-      pragma Unreferenced (Driver, Handle);
-   begin
-      Notice := To_Unbounded_String ("Custom dialogs are not implemented in the Web experiment.");
-      return Cancelled;
-   end Local_Dialog_Run_Modal;
+      return Dialog_Result_Type;
 
    procedure Local_Dialog_End_Modal (Driver : in out Native_State; Handle : Object_Handle;
       Result : Dialog_Result_Type) is
-      pragma Unreferenced (Driver, Handle, Result);
+      pragma Unreferenced (Driver);
    begin
-      raise Backend_Error with "Custom dialogs are not implemented in the Web experiment";
+      if Active_Dialog /= Handle or else Dialog_Finished then
+         raise Backend_Error with "Web: dialog is not active";
+      end if;
+      Dialog_Result := Result;
+      Dialog_Finished := True;
    end Local_Dialog_End_Modal;
 
    Instance : aliased Native_State;
@@ -200,7 +203,9 @@ package body NAT.GUI.Backend.Web is
    end record;
    package Updates is new Ada.Containers.Vectors (Positive, Input_Update);
 
-   procedure Process_Event (Request : Requests.Request_Type) is
+   procedure Process_Event
+     (Request : Requests.Request_Type; Scope : Handle_Type := No_Handle;
+      Response_Only : Boolean := False) is
       Target : Handle_Type := No_Handle;
       Row, Column : Natural := 0;
       Changes : Updates.Vector;
@@ -220,50 +225,52 @@ package body NAT.GUI.Backend.Web is
             Notice := To_Unbounded_String ("Previous view expired. No action was performed; current view restored.");
             return;
          end if;
-         Parameter := To_Unbounded_String ("event_target");
-         Target := Handle_Type'Value (Requests.Get_Parameter (Request, "event_target"));
-         Parameter := To_Unbounded_String ("event_row");
-         Row := Natural'Value (Requests.Get_Parameter (Request, "event_row"));
-         Parameter := To_Unbounded_String ("event_column");
-         declare
-            Value : constant String := Requests.Get_Parameter (Request, "event_column");
-         begin
-            if Value /= "" then Column := Natural'Value (Value); end if;
-         end;
-         if Target = No_Handle then
-            Stop_Requested := True;
-            return;
-         end if;
-         if not Widgets.In_View (Instance, Target) then return; end if;
-         declare
-            N : constant Parent_Data := Instance.Parents.Element (Target);
-         begin
-            if Column /= 0 and then (N.Kind /= Table or else Row /= 0) then return; end if;
-            case N.Kind is
-               when Table =>
-                  if Column /= 0 then
-                     if Column > Widgets.Table_Column_Count (Instance, Target) then return; end if;
-                     Action := Instance.Tables_Data (Target).Events.Element (Column);
-                     if Action = No_Event then return; end if;
-                  else
-                     if Row = 0 or else Row > Widgets.Table_Row_Count (Instance, Target) then return; end if;
+         if not Response_Only then
+            Parameter := To_Unbounded_String ("event_target");
+            Target := Handle_Type'Value (Requests.Get_Parameter (Request, "event_target"));
+            Parameter := To_Unbounded_String ("event_row");
+            Row := Natural'Value (Requests.Get_Parameter (Request, "event_row"));
+            Parameter := To_Unbounded_String ("event_column");
+            declare
+               Value : constant String := Requests.Get_Parameter (Request, "event_column");
+            begin
+               if Value /= "" then Column := Natural'Value (Value); end if;
+            end;
+            if Target = No_Handle then
+               if Scope = No_Handle then Stop_Requested := True; end if;
+               return;
+            end if;
+            if not Widgets.In_View (Instance, Target, Scope) then return; end if;
+            declare
+               N : constant Parent_Data := Instance.Parents.Element (Target);
+            begin
+               if Column /= 0 and then (N.Kind /= Table or else Row /= 0) then return; end if;
+               case N.Kind is
+                  when Table =>
+                     if Column /= 0 then
+                        if Column > Widgets.Table_Column_Count (Instance, Target) then return; end if;
+                        Action := Instance.Tables_Data (Target).Events.Element (Column);
+                        if Action = No_Event then return; end if;
+                     else
+                        if Row = 0 or else Row > Widgets.Table_Row_Count (Instance, Target) then return; end if;
+                        Action := N.Event;
+                     end if;
+                  when Tab_Bar =>
+                     if Row = 0 or else Row > Natural (Instance.Tabs.Element (Target).Pages.Length) then return; end if;
                      Action := N.Event;
-                  end if;
-               when Tab_Bar =>
-                  if Row = 0 or else Row > Natural (Instance.Tabs.Element (Target).Pages.Length) then return; end if;
-                  Action := N.Event;
-               when Button => Action := N.Event;
-               when Menu_Item => Action := N.Activation;
-               when Text_Entry | Selector | Checkbox => null; -- queued only when changed
-               when others => return;
-            end case;
-         end;
+                  when Button => Action := N.Event;
+                  when Menu_Item => Action := N.Activation;
+                  when Text_Entry | Selector | Checkbox => null; -- queued only when changed
+                  when others => return;
+               end case;
+            end;
+         end if;
          for C in Instance.Parents.Iterate loop
             declare
                H : constant Object_Handle := Parent_Maps.Key (C);
                N : constant Parent_Data := Parent_Maps.Element (C);
             begin
-               if N.Kind in Text_Entry | Checkbox | Selector and then Widgets.In_View (Instance, H) then
+               if N.Kind in Text_Entry | Checkbox | Selector and then Widgets.In_View (Instance, H, Scope) then
                   Parameter := To_Unbounded_String ("v" & Img (H));
                   declare
                      Value : constant String := Requests.Get_Parameter (Request, "v" & Img (H));
@@ -336,20 +343,117 @@ package body NAT.GUI.Backend.Web is
             end case;
          end;
       end loop;
-      if Instance.Parents.Element (Target).Kind = Table then
-         if Column = 0 then Widgets.Table_Set_Selected_Row (Instance, Target, Row); end if;
-      elsif Instance.Parents.Element (Target).Kind = Tab_Bar then
-         Widgets.Tab_Bar_Set_Selected (Instance, Target, Row);
+      if not Response_Only then
+         if Instance.Parents.Element (Target).Kind = Table then
+            if Column = 0 then Widgets.Table_Set_Selected_Row (Instance, Target, Row); end if;
+         elsif Instance.Parents.Element (Target).Kind = Tab_Bar then
+            Widgets.Tab_Bar_Set_Selected (Instance, Target, Row);
+         end if;
+         Queue (Action);
       end if;
-      Queue (Action);
       Revision := Revision + 1;
       -- Never hold a map cursor/reference across a callback: a callback may
       -- destroy the current page or even close the window.
       for Id of Events loop
-         exit when Stop_Requested;
+         exit when Stop_Requested or else
+           (Scope /= No_Handle and then
+            (Dialog_Finished or else not Instance.Live.Contains (Scope)));
          if Emit_Event /= null then Emit_Event.all (Id); end if;
       end loop;
    end Process_Event;
+
+   function Local_Dialog_Run_Modal (Driver : in out Native_State; Handle : Object_Handle)
+      return Dialog_Result_Type is
+      Reply : Responses.Response_Type;
+
+      function Continue return Boolean is
+        (not Dialog_Finished and then not Stop_Requested and then
+         Driver.Live.Contains (Handle) and then Widgets.Has_Window (Driver));
+
+      procedure Handle_Dialog
+        (Request : Requests.Request_Type; Response : in out Responses.Response_Type) is
+         Target : constant String := Requests.Get_Target (Request);
+      begin
+         case Requests.Get_Method (Request) is
+            when NAT.Web.GET =>
+               if Target = "/" then
+                  Responses.Set_Content
+                    (Response, HTML.Render (Driver, Revision, To_String (Notice),
+                       Stop_Requested => False, Custom_Dialog => Handle));
+               else
+                  Reject (Response, 404, "404 Not Found");
+               end if;
+            when NAT.Web.POST =>
+               if not Valid_Post (Request, Response) then return; end if;
+               if Target = "/dialog-event" then
+                  Process_Event (Request, Scope => Handle);
+               elsif Target = "/dialog-result" then
+                  if Requests.Get_Parameter (Request, "revision") = Img (Revision) then
+                     declare
+                        Decision : constant String := Requests.Get_Parameter (Request, "decision");
+                        Previous_Revision : constant Natural := Revision;
+                        Can_Accept : Boolean := False;
+                     begin
+                        if Decision = "cancel" then
+                           Dialog_Result := Cancelled;
+                           Dialog_Finished := True;
+                        elsif Decision = "accept" then
+                           for B of Driver.Parents (Handle).Responses loop
+                              if B.Result = Accepted then Can_Accept := True; exit; end if;
+                           end loop;
+                           if Can_Accept then
+                              -- A response button must synchronize the modal's
+                              -- input controls just like an ordinary button.
+                              Process_Event (Request, Scope => Handle, Response_Only => True);
+                              if Revision /= Previous_Revision and then Continue then
+                                 Dialog_Result := Accepted;
+                                 Dialog_Finished := True;
+                              end if;
+                           end if;
+                        end if;
+                     end;
+                  end if;
+               elsif Target /= "/event" and then Target /= "/confirm" then
+                  Reject (Response, 404, "404 Not Found");
+                  return;
+               end if;
+               -- A background application event cannot reach the modal.
+               Redirect (Response);
+            when others =>
+               Responses.Set_Header (Response, "Allow", "GET, POST");
+               Reject (Response, 405, "405 Method Not Allowed");
+         end case;
+      end Handle_Dialog;
+   begin
+      if not Running then
+         Notice := To_Unbounded_String ("Custom dialog requires a running browser session; cancelled.");
+         return Cancelled;
+      end if;
+      if Active_Dialog /= No_Handle then
+         raise Backend_Error with "Nested modal dialog";
+      end if;
+      Active_Dialog := Handle;
+      Dialog_Finished := False;
+      Dialog_Result := Cancelled;
+      Notice := Null_Unbounded_String;
+      Revision := Revision + 1;
+      Redirect (Reply);
+      begin
+         NAT.Web.Server.Run_Nested (Server, Reply, Handle_Dialog'Access, Continue'Access);
+      exception
+         when others =>
+            Active_Dialog := No_Handle;
+            Revision := Revision + 1;
+            raise;
+      end;
+      Active_Dialog := No_Handle;
+      Revision := Revision + 1;
+      Notice := Null_Unbounded_String;
+      return (if Dialog_Finished and then not Stop_Requested then Dialog_Result else Cancelled);
+   exception
+      when E : NAT.Web.Server_Error =>
+         raise Backend_Error with Ada.Exceptions.Exception_Message (E);
+   end Local_Dialog_Run_Modal;
 
    -- The public HTTP server is general-purpose; only the GUI handler
    -- interprets these routes, requires a browser Origin and dispatches events.

@@ -247,8 +247,9 @@ package body IMO.GUI.Main is
                IMO.GUI.Bank_Transactions.Show_Invoice_Error (Ada.Exceptions.Exception_Message (E));
                return;
          end;
-         Navigate (Invoice_Page);
-         IMO.GUI.Invoices.Prepare_From_Bank_Transaction (Source);
+         if IMO.GUI.Invoices.Create_From_Bank_Transaction (Window, Source) then
+            IMO.GUI.Bank_Transactions.Refresh;
+         end if;
       end On_Click;
 
       procedure Add_Navigation (Kind : Page_Kind) is

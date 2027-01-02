@@ -60,9 +60,9 @@ runtime selector.
 
 The browser adapter is loopback-only by default, serves one application
 session and is not an authenticated or TLS-enabled Internet server.
-Standard confirmations use a modal HTML dialog over the visible, dimmed
-application while it waits synchronously. Native file selection and custom modal
-dialogs are unavailable in this adapter. Platform-specific
+Standard confirmations and custom modal forms use an HTML dialog over the
+visible, dimmed application while it waits synchronously. Native file selection
+is unavailable in this adapter. Platform-specific
 capabilities and native appearance can differ; verify the selected backend.
 
 ## Application and ownership
@@ -227,8 +227,10 @@ current dialog revision can accept; stale or malformed responses leave the
 dialog pending. Cancel returns False, accept returns True, and closing the
 browser without answering does not accept. Reopening the browser displays
 the pending dialog. A confirmation before the server runs cancels safely.
-Message remains a notice; custom modal dialogs and file selection are not
-implemented for the browser adapter.
+Message remains a notice; file selection is not implemented for the browser
+adapter. Custom modals render only their own controls in a separate form;
+background events and stale forms cannot dispatch. Response buttons and
+End_Modal close the dialog; Escape and the close button cancel.
 
 A Dialog_Type is a reusable controlled container. A modal return hides
 the dialog without destroying its children. Accepted and Cancelled are

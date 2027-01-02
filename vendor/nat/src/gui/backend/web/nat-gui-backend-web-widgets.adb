@@ -322,12 +322,17 @@ package body NAT.GUI.Backend.Web.Widgets is
    function Img (Value : Handle_Type) return String is
      (Img (Natural (Value)));
 
-   function In_View (State : Native_State; H : Handle_Type) return Boolean is
+   function In_View
+     (State : Native_State; H : Handle_Type; Scope : Handle_Type := No_Handle)
+      return Boolean is
       N : Parent_Data;
    begin
       if not State.Parents.Contains (H) then return False; end if;
       N := State.Parents.Element (H);
-      if not N.Visible or else N.Kind = Dialog then return False; end if;
+      -- Dialogs are always excluded from the application form. Their
+      -- descendants belong only to the currently active modal form.
+      if N.Kind = Dialog then return H = Scope; end if;
+      if not N.Visible then return False; end if;
       if N.Kind = Tab then
          declare
             T : constant Tab_Data := State.Tabs.Element (N.Parent);
@@ -337,7 +342,8 @@ package body NAT.GUI.Backend.Web.Widgets is
             end if;
          end;
       end if;
-      return N.Parent = No_Handle or else In_View (State, N.Parent);
+      return (if N.Parent = No_Handle then Scope = No_Handle
+              else In_View (State, N.Parent, Scope));
    end In_View;
 
    function Has_Window (State : Native_State) return Boolean is

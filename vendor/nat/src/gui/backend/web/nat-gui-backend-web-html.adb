@@ -75,8 +75,11 @@ package body NAT.GUI.Backend.Web.HTML is
    function Render
      (State : Native_State; Revision : Natural; Notice : String;
       Stop_Requested : Boolean; Confirmation : Boolean := False;
-      Dialog_Title, Dialog_Text : String := "") return String is
+      Dialog_Title, Dialog_Text : String := "";
+      Custom_Dialog : Widgets.Handle_Type := Widgets.No_Handle) return String is
       HTML : Unbounded_String;
+      Scope : Handle_Type := No_Handle;
+      Modal_Active : constant Boolean := Confirmation or else Custom_Dialog /= No_Handle;
       procedure Add (Text : String) is
       begin
          Append (HTML, Text);
@@ -96,7 +99,7 @@ package body NAT.GUI.Backend.Web.HTML is
          Style : constant String := " style='" & CSS (State, H) & "'";
          Id : constant String := Img (H);
       begin
-         if not In_View (State, H) then return; end if;
+         if not In_View (State, H, Scope) then return; end if;
          case N.Kind is
             when Application => Children (H);
             when Window | Panel | Tab =>
@@ -212,28 +215,34 @@ package body NAT.GUI.Backend.Web.HTML is
         "details{position:relative}.menu-items{position:absolute;z-index:10;min-width:210px;background:white;padding:6px;box-shadow:0 4px 16px #bcc5cf}" &
         ".menu-items button{display:block;width:100%;text-align:left}.notice{padding:10px;background:#fff0d0}" &
         "body.nat-modal{overflow:hidden}body.nat-modal::before{content:'';position:fixed;inset:0;background:rgba(17,29,44,.42);z-index:1000}" &
-        "#nat-confirm{position:fixed;inset:0;margin:auto;z-index:1001;width:min(440px,calc(100% - 32px));" &
+        "#nat-confirm,#nat-custom{position:fixed;inset:0;margin:auto;z-index:1001;width:min(440px,calc(100% - 32px));" &
         "max-height:calc(100% - 32px);overflow:auto;padding:24px;color:inherit;background:white;" &
         "border:1px solid #b7c1ca;border-radius:8px;box-shadow:0 12px 48px rgba(17,29,44,.25)}" &
-        "#nat-confirm::backdrop{background:transparent}#nat-confirm h2{font-size:20px;margin:0 0 16px}" &
+        "#nat-confirm::backdrop,#nat-custom::backdrop{background:transparent}" &
+        "#nat-confirm h2,#nat-custom h2{font-size:20px;margin:0 0 16px}" &
+        "#nat-custom form{display:flex;flex-direction:column;min-width:0}" &
+        "#nat-custom .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}" &
+        "#nat-custom .close-dialog{float:right;margin-left:12px}" &
         "#nat-confirm p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}" &
         "#nat-confirm .actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:24px}" &
         "#nat-confirm button{padding:9px 16px}#nat-confirm button[value=accept]{background:#295a82;color:white;border-color:#295a82}" &
         "</style><script>let natPending=false;" &
-        "function natSend(h,r,c=0){let f=document.getElementById('nat');if(natPending||f.hasAttribute('inert'))return;natPending=true;" &
+        "function natSend(h,r,c=0){let f=document.getElementById('nat-dialog-form')||document.getElementById('nat');if(natPending||f.hasAttribute('inert'))return;natPending=true;" &
         "f.elements.event_target.value=h;f.elements.event_row.value=r;f.elements.event_column.value=c;f.submit()}" &
+        "function natClose(decision){let f=document.getElementById('nat-dialog-form');if(natPending||!f)return;" &
+        "natPending=true;f.elements.decision.value=decision;f.action='/dialog-result';f.submit()}" &
         "function natConfirm(){if(natPending)return false;natPending=true;return true}" &
         "window.addEventListener('pageshow',e=>{if(e.persisted)window.location.reload()})" &
-        "</script></head><body" & (if Confirmation then " class='nat-modal'" else "") & ">");
+        "</script></head><body" & (if Modal_Active then " class='nat-modal'" else "") & ">");
       if not Has_Window (State) or else Stop_Requested then
          Add ("<p class='notice'>NAT Web session ended.</p></body></html>");
          return To_String (HTML);
       end if;
       Add ("<form id='nat' method='post' action='/event' onsubmit='return false'" &
-        (if Confirmation then " inert aria-hidden='true'" else "") & ">" &
+        (if Modal_Active then " inert aria-hidden='true'" else "") & ">" &
         "<input type='hidden' name='revision' value='" & Img (Revision) & "'>" &
         "<input type='hidden' name='event_target' value='0'><input type='hidden' name='event_row' value='0'><input type='hidden' name='event_column' value='0'>");
-      if Notice'Length /= 0 then Add ("<div class='notice'>" & Escape (Notice) & "</div>"); end if;
+      if Notice'Length /= 0 and then Custom_Dialog = No_Handle then Add ("<div class='notice'>" & Escape (Notice) & "</div>"); end if;
       for C in State.Parents.Iterate loop
          if Parent_Maps.Element (C).Kind = Application then Node (Parent_Maps.Key (C)); end if;
       end loop;
@@ -252,6 +261,35 @@ package body NAT.GUI.Backend.Web.HTML is
            "if(typeof modal.showModal==='function'){modal.close();modal.showModal()}" &
            "modal.addEventListener('cancel',e=>{e.preventDefault();modal.querySelector('button[value=cancel]').click()})" &
            "</script>");
+      elsif Custom_Dialog /= No_Handle then
+         declare
+            D : constant Parent_Data := State.Parents.Element (Custom_Dialog);
+         begin
+            Add ("<dialog id='nat-custom' open aria-modal='true' aria-labelledby='dialog-title' " &
+              "style='width:min(" & Img (D.Width) & "px,calc(100% - 32px));min-height:min(" &
+              Img (D.Height) & "px,calc(100% - 32px))'>" &
+              "<button type='button' class='close-dialog' aria-label='Schließen' onclick=""natClose('cancel')"">&#215;</button>" &
+              "<h2 id='dialog-title'>" & Escape (To_String (D.Caption)) & "</h2>" &
+              "<form id='nat-dialog-form' method='post' action='/dialog-event' onsubmit='return false'>" &
+              "<input type='hidden' name='revision' value='" & Img (Revision) & "'>" &
+              "<input type='hidden' name='event_target' value='0'><input type='hidden' name='event_row' value='0'>" &
+              "<input type='hidden' name='event_column' value='0'><input type='hidden' name='decision' value=''>");
+            if Notice'Length /= 0 then Add ("<div class='notice'>" & Escape (Notice) & "</div>"); end if;
+            Scope := Custom_Dialog;
+            Children (Custom_Dialog);
+            if not D.Responses.Is_Empty then
+               Add ("<div class='actions'>");
+               for B of D.Responses loop
+                  Add ("<button type='button' onclick=""natClose('" &
+                    (if B.Result = Accepted then "accept" else "cancel") & "')"">" &
+                    Escape (To_String (B.Caption)) & "</button>");
+               end loop;
+               Add ("</div>");
+            end if;
+            Add ("</form></dialog><script>const modal=document.getElementById('nat-custom');" &
+              "if(typeof modal.showModal==='function'){modal.close();modal.showModal()}" &
+              "modal.addEventListener('cancel',e=>{e.preventDefault();natClose('cancel')})</script>");
+         end;
       end if;
       Add ("</body></html>");
       return To_String (HTML);

@@ -1,4 +1,5 @@
 with IMO.Database.Storage;
+with IMO.Database.Payment;
 with IMO.Database.Values; use IMO.Database.Values;
 
 package body IMO.Database.Bank_Transaction is
@@ -55,13 +56,16 @@ package body IMO.Database.Bank_Transaction is
       Get_Id      => Get_Id,
       Set_Id      => Set_Id,
       Bind_Record => Bind_Record,
-      Read_Record => Read_Record);
+      Read_Record => Read_Record,
+      Before_Batch_Delete => IMO.Database.Payment.Unlink_Bank_Transaction);
 
    procedure Save (Item : in out Bank_Transaction_Record_Type)
      renames Storage.Save;
    function Get (Id : Id_Type) return Bank_Transaction_Record_Type
      renames Storage.Get;
    procedure Delete (Id : Id_Type) renames Storage.Delete;
+   procedure Delete_Batch (Items : Bank_Transaction_Vectors.Vector)
+     renames Storage.Delete_Batch;
    procedure Import_Batch (Items : Bank_Transaction_Vectors.Vector; Inserted, Skipped : out Natural)
      renames Storage.Insert_Batch;
    function Get_List return Bank_Transaction_Vectors.Vector

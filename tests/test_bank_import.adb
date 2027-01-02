@@ -102,15 +102,65 @@ begin
    Other.Delete;
    Accounts.Load;
    Check (Accounts.Count = 1 and then To_String (Accounts.First_Element.Currency) = "EUR", "failed update rolled back");
-   IMO.Application.Shutdown;
    if Persistent then
+      IMO.Application.Shutdown;
       IMO.Application.SQLite.Initialize (Ada.Command_Line.Argument (1));
       Verify_Imported;
       Import_CSV (File, Result);
       Check (Result.Inserted = 0 and Result.Duplicates = 4, "dedup after persistent reopen");
-      IMO.Application.Shutdown;
    end if;
-   Put_Line ("PASS: bank accounts, CSV parsing, exact amounts, filtering, repeat import, pending, rollback, protected account");
+
+   -- Delete the complete snapshot across two bank accounts. A failed second
+   -- row must restore the first row; neither the accounts nor the sequence
+   -- is removed. Reimport of the original file is possible afterwards.
+   declare
+      Second_Account : Bank_Account_Type;
+      Extra : Bank_Transaction_Type;
+      Selected : Bank_Transaction_List_Type;
+      Changed : Bank_Transaction_Record_Type;
+      Last_Id : Id_Type;
+   begin
+      Second_Account.Create;
+      Second_Account.Set_Name ("Second deletion account");
+      Second_Account.Set_IBAN ("DE12500105170648489890");
+      Second_Account.Save;
+      Extra.Create (Second_Account);
+      Extra.Set_Booking_Date (Transactions.First_Element.Booking_Date);
+      Extra.Set_Value_Date (Transactions.First_Element.Value_Date);
+      Extra.Set_Amount (-10.0);
+      Extra.Save;
+      Transactions.Load;
+      Check (Transactions.Count = 5, "second account transaction");
+      Last_Id := Transactions.Last_Element.Id;
+      Selected.Append (Transactions.First_Element);
+      Changed := Transactions.Last_Element;
+      Changed.Purpose := To_Unbounded_String ("Stale deletion snapshot");
+      Selected.Append (Changed);
+      begin
+         Delete_Bank_Transactions (Selected);
+         raise Program_Error with "changed bank snapshot accepted";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      Transactions.Load;
+      Check (Transactions.Count = 5, "rollback restores all bank transactions");
+      Delete_Bank_Transactions (Transactions);
+      Check (Transactions.Count = 5, "detached snapshot remains unchanged");
+      if Persistent then
+         IMO.Application.Shutdown;
+         IMO.Application.SQLite.Initialize (Ada.Command_Line.Argument (1));
+      end if;
+      Transactions.Load;
+      Accounts.Load;
+      Check (Transactions.Is_Empty and Accounts.Count = 2, "all transactions deleted, accounts retained");
+      Delete_Bank_Transactions (Transactions);
+      Import_CSV (File, Result);
+      Check (Result.Inserted = 4 and Result.Duplicates = 0, "bank statement can be reimported");
+      Verify_Imported;
+      Check (Transactions.First_Element.Id > Last_Id, "bank transaction IDs are never reused");
+   end;
+   IMO.Application.Shutdown;
+   Put_Line ("PASS: bank accounts, CSV parsing, exact amounts, filtering, repeat import, pending, rollback, protected account, atomic all-account deletion and reimport");
 exception
    when others =>
       IMO.Application.Shutdown;

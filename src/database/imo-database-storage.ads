@@ -13,6 +13,9 @@ private generic
    with procedure Set_Id (Item : in out Record_Type; Id : Id_Type);
    with procedure Bind_Record (DB : in out Statement_Type'Class; Item : Record_Type);
    with function Read_Record (DB : Statement_Type'Class) return Record_Type;
+   -- Entity-specific write hook, called only inside Delete_Batch's transaction
+   -- after confirming the record is unchanged; must not commit or roll back.
+   with procedure Before_Batch_Delete (Id : Id_Type) is null;
 
 package IMO.Database.Storage is
    procedure Save (Item : in out Record_Type);

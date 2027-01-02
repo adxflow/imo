@@ -1,6 +1,7 @@
 with Ada.Calendar;
 with Ada.Calendar.Formatting;
 with Ada.Containers.Vectors;
+with Ada.Exceptions;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Ada.Wide_Wide_Characters.Handling;
@@ -8,10 +9,12 @@ with IMO.Types; use IMO.Types;
 with IMO.Bank_Accounts;
 with IMO.Bank_Transactions; use IMO.Bank_Transactions;
 with NAT.GUI.Layout;
+with NAT.GUI.Buttons;
 with NAT.GUI.Labels;
 with NAT.GUI.Selectors;
 with NAT.GUI.Entries;
 with IMO.GUI.Components.Table;
+with IMO.GUI.Components.Dialog;
 with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
 with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
@@ -19,7 +22,11 @@ package body IMO.GUI.Bank_Transactions is
    type Filter_Type is new NAT.GUI.Selectors.Selector_Type with null record;
    overriding procedure On_Change (Item : in out Filter_Type);
    Card, Filter_Row, Account_Panel, Year_Panel : NAT.GUI.Panels.Panel_Type;
-   Account_Label, Year_Label, Status : NAT.GUI.Labels.Label_Type;
+   Account_Label, Year_Label, Status, Delete_Status : NAT.GUI.Labels.Label_Type;
+   type Delete_All_Button_Type is new NAT.GUI.Buttons.Button_Type with null record;
+   overriding procedure On_Click (Item : in out Delete_All_Button_Type);
+   Delete_Row : NAT.GUI.Panels.Panel_Type;
+   Delete_All_Button : Delete_All_Button_Type;
    Account_Filter, Year_Filter : Filter_Type;
    type Bank_Table_Type is new IMO.GUI.Components.Table.Table_Type with null record;
    overriding procedure On_Column_Click (Item : in out Bank_Table_Type; Column : Positive);
@@ -161,6 +168,7 @@ package body IMO.GUI.Bank_Transactions is
          end if;
       end loop;
       Status.Set_Text (Image (Count) & " Kontoumsätze");
+      Delete_Status.Set_Text ("");
       Update_Copy_Value;
    end Refresh_Table;
 
@@ -216,6 +224,34 @@ package body IMO.GUI.Bank_Transactions is
       Refresh_Table;
    end Refresh;
 
+   overriding procedure On_Click (Item : in out Delete_All_Button_Type) is
+      pragma Unreferenced (Item);
+      All_Items : Bank_Transaction_List_Type;
+   begin
+      Delete_Status.Set_Text ("");
+      All_Items.Load;
+      if All_Items.Is_Empty then
+         Delete_Status.Set_Foreground (Muted);
+         Delete_Status.Set_Text ("Keine Kontoumsätze vorhanden.");
+         return;
+      end if;
+      if not IMO.GUI.Components.Dialog.Confirm_Delete
+        ("Alle " & Image (All_Items.Count) & " Kontoumsätze wirklich löschen? " &
+         "Dies betrifft alle Bankkonten und Jahre, unabhängig von den Filtern. " &
+         "Bankkonten und Zahlungen bleiben erhalten; ihre Umsatzverknüpfungen werden entfernt.")
+      then
+         return;
+      end if;
+      Delete_Bank_Transactions (All_Items);
+      Refresh;
+      Delete_Status.Set_Foreground (Green);
+      Delete_Status.Set_Text (Image (All_Items.Count) & " Kontoumsätze gelöscht. Zahlungen bleiben erhalten.");
+   exception
+      when E : others =>
+         Delete_Status.Set_Foreground ((180, 35, 35));
+         Delete_Status.Set_Text (Ada.Exceptions.Exception_Message (E));
+   end On_Click;
+
    procedure Build (Parent : in out NAT.GUI.Panels.Panel_Type) is
    begin
       Card.Create (Parent);
@@ -263,8 +299,16 @@ package body IMO.GUI.Bank_Transactions is
       Style_Label (Copy_Value_Label, Muted);
       Copy_Value.Create (Copy_Value_Panel);
       Copy_Value.Set_Expansion (Horizontal => True, Vertical => False);
-      Status.Create (Card, "");
+      Delete_Row.Create (Card, Expand => False);
+      Delete_Row.Set_Layout (NAT.GUI.Layout.Horizontal, Padding => 0, Spacing => 8);
+      Delete_All_Button.Create (Delete_Row, "Alle löschen");
+      Delete_All_Button.Set_Expansion (Horizontal => False, Vertical => False);
+      Delete_All_Button.Set_Background ((180, 35, 35));
+      Delete_All_Button.Set_Foreground (White);
+      Status.Create (Delete_Row, "");
       Style_Label (Status, Muted);
+      Delete_Status.Create (Card, "");
+      Style_Label (Delete_Status, Muted);
       Refresh;
    end Build;
 end IMO.GUI.Bank_Transactions;

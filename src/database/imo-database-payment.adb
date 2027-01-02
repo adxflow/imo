@@ -50,6 +50,16 @@ package body IMO.Database.Payment is
      renames Storage.Insert_Batch;
    procedure Delete_Batch (Items : Payment_Vectors.Vector)
      renames Storage.Delete_Batch;
+   procedure Unlink_Bank_Transaction (Id : Id_Type) is
+      Stmt : Statement_Type'Class := Connection.all.Prepare
+        ("UPDATE payments SET bank_transaction_id = NULL WHERE bank_transaction_id = ?");
+   begin
+      Bind (Stmt, 1, Id);
+      Stmt.Execute;
+      if Stmt.Next or else Stmt.Affected_Rows > 1 then
+         raise Data_Error with "Unexpected payment unlink result";
+      end if;
+   end Unlink_Bank_Transaction;
    function Get_List return Payment_Vectors.Vector
      renames Storage.Get_List;
 end IMO.Database.Payment;

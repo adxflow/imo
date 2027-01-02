@@ -70,6 +70,18 @@ package body IMO.Core.Bank_Transactions is
       IMO.Database.Bank_Transaction.Delete (Id);
    end Delete_Bank_Transaction;
 
+   procedure Delete_Bank_Transactions (Items : Bank_Transaction_Vectors.Vector) is
+   begin
+      for Item of Items loop
+         if Item.Id = No_Id then
+            raise Data_Error with "Kontoumsatz muss zuerst gespeichert werden";
+         end if;
+      end loop;
+      -- The database removes source references and deletes the unchanged
+      -- transaction snapshot together. Single-object Delete remains protected.
+      IMO.Database.Bank_Transaction.Delete_Batch (Items);
+   end Delete_Bank_Transactions;
+
    function Get_Bank_Transaction_List return Bank_Transaction_Vectors.Vector is
      (IMO.Database.Bank_Transaction.Get_List);
 

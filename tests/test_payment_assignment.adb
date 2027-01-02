@@ -202,6 +202,55 @@ begin
       Assign_Bank_Transactions (Result);
       Check (Result.Created = 0 and then Result.Already_Linked = 3, "idempotent after reopen");
    end if;
+   -- Bulk source deletion is different from single-object Delete: detach
+   -- the linked payments, but keep every financial record and its other data.
+   declare
+      Original : constant Payment_List_Type := Payments;
+      Sources : Bank_Transaction_List_Type;
+      Changed : Bank_Transaction_Record_Type;
+      First_Source : constant Id_Type := Original.Element (2).Bank_Transaction_Id;
+   begin
+      Transactions.Load;
+      for Tx of Transactions loop
+         if Tx.Id = First_Source then Sources.Append (Tx); end if;
+      end loop;
+      Check (Sources.Count = 1, "linked source selected for rollback test");
+      Changed := Transactions.Last_Element;
+      Changed.Purpose := To_Unbounded_String ("Stale snapshot");
+      Sources.Append (Changed);
+      begin
+         Delete_Bank_Transactions (Sources);
+         raise Program_Error with "stale source deletion accepted";
+      exception
+         when IMO.Data_Error => null;
+      end;
+      Verify_Payments;
+      Check (Payments.Element (2) = Original.Element (2), "failed batch restores the removed payment link");
+      Delete_Bank_Transactions (Transactions);
+      if Persistent then
+         IMO.Application.Shutdown;
+         IMO.Application.SQLite.Initialize (Ada.Command_Line.Argument (1));
+      end if;
+      Transactions.Load;
+      Payments.Load;
+      Check (Transactions.Is_Empty and then Payments.Count = Original.Count,
+             "all source rows deleted, every payment remains");
+      for I in Original.First_Index .. Original.Last_Index loop
+         declare
+            Expected : Payment_Record_Type := Original.Element (I);
+         begin
+            Expected.Bank_Transaction_Id := No_Id;
+            Check (Payments.Element (I) = Expected, "only the source reference changed");
+         end;
+      end loop;
+      Import_CSV ("tests/fixtures/bank_camt_v8.csv", Imported);
+      Check (Imported.Inserted = 4, "source can be reimported after delete");
+      Assign_Bank_Transactions (Result);
+      Check (Result.Created = 0 and then Result.Manual_Match = 2,
+             "detached unchanged payments prevent duplicate creation on reimport");
+      Payments.Load;
+      Check (Payments.Count = Original.Count, "unchanged financial record count after reimport");
+   end;
    declare
       Bank_Count : Natural;
    begin
@@ -221,7 +270,7 @@ begin
       Check (Payments.Is_Empty, "bulk deletion persists after reopen");
       IMO.Application.Shutdown;
    end if;
-   Put_Line ("PASS: bank payment assignment, normalized IBAN, dates, partial payments, manual matches, ambiguity, unique provenance, correction, deletion, repeat and atomic bulk deletion");
+   Put_Line ("PASS: bank payment assignment, normalized IBAN, dates, partial payments, manual matches, ambiguity, unique provenance, correction, deletion, repeat, atomic bulk deletion and source unlinking");
 exception
    when others =>
       IMO.Application.Shutdown;

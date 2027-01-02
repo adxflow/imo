@@ -132,6 +132,11 @@ package body IMO.Bank_Transactions is
       Item.Data.Booked := Value;
    end Set_Booked;
 
+   procedure Delete_Bank_Transactions (Items : Bank_Transaction_List_Type) is
+   begin
+      Core.Bank_Transactions.Delete_Bank_Transactions (Bank_Transaction_Vectors.Vector (Items));
+   end Delete_Bank_Transactions;
+
    procedure Load (Item : in out Bank_Transaction_List_Type) is
       Data : Bank_Transaction_Vectors.Vector := Core.Bank_Transactions.Get_Bank_Transaction_List;
    begin

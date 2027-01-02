@@ -271,7 +271,7 @@ is provided, so partial exports containing indistinguishable transactions
 cannot always be resolved automatically.
 
 The GUI menu **Bankwesen** contains **Bankkonten**, **Kontoumsätze** (read-only
-table, account/year filters), and **Umsatzimport** (file selection on native
+cell values, account/year filters and explicit bulk deletion), and **Umsatzimport** (file selection on native
 backends or path on the local IMO host in the experimental browser frontend).
 Browser file upload is not implemented by NAT. Select a transaction row and
 the desired column in **Feld zum Kopieren** to select and copy its detached
@@ -283,6 +283,14 @@ shows an arrow. IMO compares the typed dates and amounts, and uses
 case-insensitive Unicode name ordering with booking date/ID as tie-breakers;
 it clears row selection when the order changes. Account and year filters
 retain the active sort order. NAT only reports the header click.
+**Alle löschen** confirms the total count and deletes the complete bank
+transaction snapshot across every account and year, regardless of filters.
+It clears linked payments' source references (`No_Id` / SQL NULL) in the
+same write transaction, retaining all payment data, bank accounts and ID
+sequences. If any record is stale or deletion fails, both the source rows
+and the links are restored. Individual source deletion remains restricted.
+Reimport is possible; detached payments participate in the existing
+conservative manual-match rule, so review assignments after reimport.
 
 On the existing **Zahlungen** page, **Bankumsätze zuordnen** creates payments
 for positive booked EUR transactions with a valid payer IBAN matching exactly

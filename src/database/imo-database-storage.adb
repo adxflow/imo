@@ -196,6 +196,7 @@ package body IMO.Database.Storage is
                if Id = No_Id or else Get (Id) /= Item then
                   raise Data_Error with "Batch delete requires unchanged saved records";
                end if;
+               Before_Batch_Delete (Id);
                declare
                   Stmt : Statement_Type'Class := DB.Prepare (Delete_SQL);
                begin

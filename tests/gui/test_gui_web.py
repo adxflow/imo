@@ -207,6 +207,7 @@ def check_assignment(page, create, persisted):
     assert page.count("<td>850,50</td>") == expected
     if create:
         page = check_payment_filters(page)
+        page = check_bank_delete(page)
     return page
 
 
@@ -259,6 +260,56 @@ def check_bank_sorting(page):
     assert re.search(r"<input type='text'[^>]*value=''", page)
     page = column_click(page, 3)
     assert "Buchungstag ↑" in page and transaction_rows(page) == rows
+    return page
+
+
+def check_bank_delete(page):
+    before = transaction_rows(page)
+    assert len(before) == 2 and all(row[-1] for row in before)
+    # A second, empty account makes the active filter hide all transactions.
+    page = click(page, "Bankkonten")
+    fields = re.findall(r"<input type='text' name='(v\d+)'", page)
+    page = click(page, "Speichern", **dict(zip(fields, (
+        "Other deletion filter", "Example bank", "Example holder", "DE12500105170648489890", "", "EUR", ""))))
+    assert "<td>Other deletion filter</td>" in page
+    page = click(page, "Kontoumsätze")
+    page = choose(page, 0, 3)
+    assert "0 Kontoumsätze" in page
+    dialog = click(page, "Alle löschen")
+    assert "Alle 6 Kontoumsätze wirklich löschen?" in dialog
+    assert "alle Bankkonten und Jahre" in dialog and "Umsatzverknüpfungen werden entfernt" in dialog
+    page = answer(dialog, "cancel")
+    page = choose(page, 0, 1)
+    assert "6 Kontoumsätze" in page
+    page = choose(page, 0, 3)
+    dialog = click(page, "Alle löschen")
+    page = answer(dialog, "accept")
+    assert "6 Kontoumsätze gelöscht. Zahlungen bleiben erhalten." in page
+    assert "0 Kontoumsätze" in page
+    answer(dialog, "accept", expected_status=404)
+    page = choose(page, 0, 1)
+    assert "0 Kontoumsätze" in page
+    page = click(page, "Alle löschen")
+    assert "Keine Kontoumsätze vorhanden." in page and "<dialog id='nat-confirm'" not in page
+    page = click(page, "Bankkonten")
+    assert "<td>Synthetic bank account</td>" in page and "<td>Other deletion filter</td>" in page
+    page = click(page, "Zahlungen")
+    assert transaction_rows(page) == [row[:-1] + [""] for row in before]
+    # Reimport with unchanged detached payments: do not duplicate them.
+    page = click(page, "Umsatzimport")
+    field = re.search(r"<input type='text' name='(v\d+)'", page).group(1)
+    for filename, count in (("bank_camt_v8.csv", 4), ("bank_camt_v8_sorting.csv", 2)):
+        path = str(Path(__file__).resolve().parents[1] / "fixtures" / filename)
+        page = click(page, "Importieren", **{field: path})
+        assert f"{count} neu, 0 bereits vorhanden" in page
+    page = click(page, "Zahlungen")
+    page = click(page, "Bankumsätze zuordnen")
+    assert "0 neu, 0 zugeordnet, 2 möglicherweise manuell" in page
+    assert page.count("<td>850,50</td>") == 2
+    # Restore the originally linked state for the subsequent reopen test.
+    page = answer(click(page, "Alle löschen"), "accept")
+    page = click(page, "Bankumsätze zuordnen")
+    assert "2 neu, 0 zugeordnet" in page and page.count("<td>850,50</td>") == 2
     return page
 
 
@@ -367,4 +418,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         check_session(executable, work, create=True, persisted=False)
         check_session(executable, work, create=False, persisted=persistent)
-    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, modal cancel/accept/replay, bank import, cell copy, typed bank column sorting, payment assignment, lease/year filters, scoped deletion and reassignment, reopen and shutdown")
+    print(f"PASS: IMO Web ({sys.argv[2]}), navigation, redirect, safe refresh and replay, selector zero, diagnostics, save, modal cancel/accept/replay, bank import, cell copy, typed bank column sorting, complete bank deletion and payment unlinking, payment assignment, lease/year filters, scoped deletion and reassignment, reopen and shutdown")

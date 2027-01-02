@@ -48,6 +48,11 @@ package IMO.Bank_Transactions is
 
    type Bank_Transaction_List_Type is new Bank_Transaction_Vectors.Vector with null record;
 
+   -- Explicit atomic deletion of exactly the unchanged saved records in the
+   -- provided snapshot. Detach linked payments in the same transaction;
+   -- retain their data and all accounts. Single-object Delete stays restricted.
+   procedure Delete_Bank_Transactions (Items : Bank_Transaction_List_Type);
+
    procedure Load (Item : in out Bank_Transaction_List_Type);
    procedure Load (Item : in out Bank_Transaction_List_Type; Bank_Account : Bank_Account_Type);
    procedure Load (Item : in out Bank_Transaction_List_Type; Bank_Account : Bank_Account_Record_Type);

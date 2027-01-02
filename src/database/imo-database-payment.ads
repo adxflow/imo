@@ -6,5 +6,8 @@ package IMO.Database.Payment is
    procedure Delete (Id : Id_Type);
    procedure Insert_Assignments (Items : Payment_Vectors.Vector; Inserted, Skipped : out Natural);
    procedure Delete_Batch (Items : Payment_Vectors.Vector);
+   -- Called exclusively by the bank snapshot deletion transaction. The
+   -- payment itself and every other field remain unchanged.
+   procedure Unlink_Bank_Transaction (Id : Id_Type);
    function Get_List return Payment_Vectors.Vector;
 end IMO.Database.Payment;

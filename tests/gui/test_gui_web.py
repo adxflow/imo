@@ -253,6 +253,62 @@ def highlighted_transactions(page):
             if "background-color:rgb(255,242,170)" in attrs}
 
 
+def check_invoice_filters(page):
+    # The bank-linked invoice belongs to the first building in 2026.
+    assert "Gesamt: 1234,56 €" in page and "Rechnungsdatum ↑" in page
+    page = click(page, "Gebäude")
+    page = save_fields(page, ("Second invoice building", "", "", ""), ("1",))
+    page = click(page, "Rechnungen")
+    page = save_fields(page, ("INV-FUTURE", "2027-01-04", "", "alpha", "25,44", ""),
+                       ("1", "1", "1"))
+    page = save_fields(page, ("INV-PAST", "2025-01-04", "", "Zebra", "40", ""),
+                       ("1", "1", "2"))
+    rows = transaction_rows(page)
+    assert [row[1] for row in rows] == ["INV-PAST", "INV-BANK-1", "INV-FUTURE"]
+    assert "Gesamt: 1300,00 €" in page
+    page = column_click(page, 4)
+    assert "Rechnungsdatum ↓" in page and transaction_rows(page) == rows[::-1]
+    page = select_row(page, "INV-FUTURE")
+    info = re.findall(r"<input type='text' name='(v\d+)'", page)[-1]
+    page = column_click(page, 6, **{info: "unsaved draft"})
+    assert "Lieferant ↑" in page and form_values(page)[info] == "unsaved draft"
+    assert [row[5] for row in transaction_rows(page)] == ["alpha", "Müller", "Zebra"]
+    assert re.search(r"<tr class='selected'[^>]*>.*?<td>INV-FUTURE</td>", page, re.S)
+    page = column_click(page, 6)
+    assert "Lieferant ↓" in page
+    assert [row[5] for row in transaction_rows(page)] == ["Zebra", "Müller", "alpha"]
+    page = choose(page, 0, 2)  # first building, all years
+    assert [row[1] for row in transaction_rows(page)] == ["INV-BANK-1", "INV-FUTURE"]
+    assert "Gesamt: 1260,00 €" in page
+    page = choose(page, 1, 2)  # 2027, first building
+    assert [row[1] for row in transaction_rows(page)] == ["INV-FUTURE"]
+    assert "Gesamt: 25,44 €" in page
+    page = choose(page, 0, 3)  # second building, 2027: empty
+    assert transaction_rows(page) == [] and "Gesamt: 0,00 €" in page
+    page = choose(page, 1, 4)  # second building, 2025
+    assert [row[1] for row in transaction_rows(page)] == ["INV-PAST"]
+    page = select_row(page, "INV-PAST")
+    amount = re.findall(r"<input type='text' name='(v\d+)'", page)[4]
+    page = click(page, "Speichern", **{amount: "41,00"})
+    assert "Gespeichert." in page and "Gesamt: 41,00 €" in page
+    assert "Lieferant ↓" in page and [row[1] for row in transaction_rows(page)] == ["INV-PAST"]
+    page = select_row(page, "INV-PAST")
+    page = answer(click(page, "Löschen"), "accept")
+    assert transaction_rows(page) == [] and "Gesamt: 0,00 €" in page
+    assert "<option value='4' selected>2025</option>" in page
+    page = choose(page, 0, 1)
+    page = choose(page, 1, 1)
+    page = select_row(page, "INV-FUTURE")
+    page = answer(click(page, "Löschen"), "accept")
+    assert [row[1] for row in transaction_rows(page)] == ["INV-BANK-1"]
+    assert "Gesamt: 1234,56 €" in page
+    # Remove the synthetic second building, leaving the original fixture intact.
+    page = click(page, "Gebäude")
+    page = select_row(page, "Second invoice building")
+    page = answer(click(page, "Löschen"), "accept")
+    return page
+
+
 def check_invoice_from_bank(page):
     page = click(page, "Kontoumsätze")
     page = click(page, "Neue Rechnung erstellen")
@@ -293,6 +349,7 @@ def check_invoice_from_bank(page):
     assert [form_values(page)[name] for name in filters] == [form_values(original)[name] for name in filters]
     page = click(page, "Rechnungen")
     assert any(row[1] == "INV-BANK-1" and row[-1] == source_id for row in transaction_rows(page))
+    page = check_invoice_filters(page)
     page = click(page, "Kontoumsätze")
     assert "Betrag ↓" in page and transaction_rows(page) == transaction_rows(original)
     assert len(highlighted_transactions(page)) == 2

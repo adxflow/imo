@@ -184,7 +184,15 @@ creation; a building with invoices cannot be deleted. Invoices are editable
 records, not yet posted accounting entries. Credit notes, payments, posting
 and cost allocation remain future features.
 
-The desktop page is **Finanzen → Rechnungen** in both navigation menus.
+The page is **Finanzen → Rechnungen** in both navigation menus.
+Building and invoice-year selectors initially show **Alle**; they can be
+combined and are retained on refresh and after Save or Delete. The total
+at the top right sums exactly the displayed invoice amounts in euros using
+decimal fixed-point arithmetic. A new invoice preselects the filtered building.
+Click **Rechnungsdatum** or **Lieferant** to sort in either direction; the
+default is oldest invoice date first, and equal values have date/ID
+tie-breakers. Supplier names are compared case-insensitively. Sorting
+preserves the selected invoice and any unsaved editor values.
 See `examples/invoice.adb` and `tests/test_invoices.adb`.
 
 ## Rental management and financial records

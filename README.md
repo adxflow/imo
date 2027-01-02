@@ -508,6 +508,7 @@ records. Clicking a row loads its fields; + Neu resets the editor. Creating a ch
 child's parent cannot be reassigned. Failed saves keep the entered values,
 and deletion requires confirmation. All business validation remains in IMO.
 The Mietforderungen page can display all rents or filter by a saved lease and/or year.
+The total at the top right sums the displayed base rent and service charges.
 Both filters are retained on refresh while their values exist; the lease filter
 preselects the lease for new rents. Years are derived from recorded rent months.
 Both Zählerstände Gebäude and Zählerstände Einheiten similarly filter by meter and

@@ -13,6 +13,7 @@ with IMO.GUI.Components.Field; use IMO.GUI.Components.Field;
 with IMO.GUI.Components.Editor; use IMO.GUI.Components.Editor;
 with NAT.GUI.Labels;
 with NAT.GUI.Layout;
+with NAT.GUI.Styles;
 with IMO.GUI.Components.Style; use IMO.GUI.Components.Style;
 with IMO.GUI.Components.Utils; use IMO.GUI.Components.Utils;
 
@@ -20,7 +21,7 @@ package body IMO.GUI.Rents is
    Items : IMO.Rents.Rent_List_Type;
    Table_Card : NAT.GUI.Panels.Panel_Type;
    Filter_Row, Lease_Filter_Panel, Year_Filter_Panel : NAT.GUI.Panels.Panel_Type;
-   Filter_Label, Year_Label : NAT.GUI.Labels.Label_Type;
+   Filter_Label, Year_Label, Total_Label : NAT.GUI.Labels.Label_Type;
    Filter_Leases : IMO.Leases.Lease_List_Type;
    package Year_Vectors is new Ada.Containers.Vectors
      (Index_Type => Positive, Element_Type => Ada.Calendar.Year_Number);
@@ -158,6 +159,7 @@ package body IMO.GUI.Rents is
       Row : constant Natural := Lease_Filter.Get_Selected;
       Year : constant Natural := Selected_Year;
       New_Items : IMO.Rents.Rent_List_Type;
+      Total : Amount_Type := 0.0;
    begin
       if Row <= 1 or else Row - 1 > Filter_Leases.Count then
          New_Items.Load;
@@ -170,6 +172,7 @@ package body IMO.GUI.Rents is
       for Item of New_Items loop
          if Year = 0 or else Rent_Year (Item.Month) = Year then
             Items.Append (Item);
+            Total := Total + IMO.Rents.Get_Total (Item);
             Table.Add_Row ((Text (Image (Item.Id)),
                             Text (Lease_Field.Get_Caption (Item.Lease_Id)),
                             Text (Date_Image (Item.Month)),
@@ -179,6 +182,7 @@ package body IMO.GUI.Rents is
                             Text (Money_Image (IMO.Rents.Get_Total (Item)))));
          end if;
       end loop;
+      Total_Label.Set_Text ("Gesamt: " & Money_Image (Total) & " €");
       Reset_Form;
    end Refresh_Table;
 
@@ -334,6 +338,11 @@ package body IMO.GUI.Rents is
       Year_Filter.Create (Year_Filter_Panel);
       Year_Filter.Set_Expansion (Horizontal => True, Vertical => False);
       Year_Filter.Set_Minimum_Size (100);
+      Total_Label.Create (Filter_Row, "Gesamt: 0,00 €");
+      Total_Label.Set_Expansion (Horizontal => True, Vertical => False);
+      Total_Label.Set_Text_Alignment (NAT.GUI.Styles.Right);
+      Total_Label.Set_Font_Weight (NAT.GUI.Styles.Bold);
+      Total_Label.Set_Foreground (Navy);
       Table.Create (Table_Card);
       Style_Table (Table);
       Table.Add_Column ("ID", 55);

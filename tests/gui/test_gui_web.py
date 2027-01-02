@@ -242,6 +242,27 @@ def create_matching_payments(page, check_cancel=False):
     return click(page, "Zahlungen")
 
 
+def check_rent_totals(page):
+    page = click(page, "Mietforderungen")
+    assert "Gesamt: 0,00 €" in page
+    page = save_fields(page, ("2026-01-01", "850", "120,50", "Total rent 2026"), ("1", "1", "1"))
+    page = save_fields(page, ("2025-01-01", "800", "100", "Total rent 2025"), ("1", "1", "2"))
+    assert "Gesamt: 1870,50 €" in page
+    page = choose(page, 0, 2)
+    assert "Gesamt: 970,50 €" in page
+    page = choose(page, 1, 2)  # 2025, first lease: no matching demands
+    assert "Gesamt: 0,00 €" in page
+    page = choose(page, 0, 1)
+    assert "Gesamt: 900,00 €" in page
+    page = select_row(page, "Total rent 2025")
+    page = answer(click(page, "Löschen"), "accept")
+    page = choose(page, 1, 1)
+    page = select_row(page, "Total rent 2026")
+    page = answer(click(page, "Löschen"), "accept")
+    assert "Gesamt: 0,00 €" in page
+    return page
+
+
 def check_assignment(page, create, persisted):
     if create:
         page = click(page, "Gebäude")
@@ -254,6 +275,7 @@ def check_assignment(page, create, persisted):
         page = click(page, "Mietverträge")
         page = save_fields(page, ("2026-01-01", "", "850", "0", "0", ""), ("1", "1"))
         page = save_fields(page, ("2025-01-01", "2025-12-31", "850", "0", "0", ""), ("1", "1"))
+        page = check_rent_totals(page)
     page = click(page, "Zahlungen")
     if create:
         assert "Gesamt: 0,00 €" in page
